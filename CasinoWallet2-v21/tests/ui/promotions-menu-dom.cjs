@@ -2,6 +2,7 @@
 const { JSDOM } = require('jsdom');
 const fs = require('node:fs');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '../../frontend');
@@ -32,7 +33,11 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
     const context = dom.getInternalVMContext();
     function load(filename) {
         if (modules.has(filename)) return modules.get(filename);
-        const module = new vm.SourceTextModule(stubs[path.basename(filename)] ?? fs.readFileSync(filename,'utf8'), {context, identifier:filename});
+        const module = new vm.SourceTextModule(stubs[path.basename(filename)] ?? fs.readFileSync(filename,'utf8'), {
+            context,
+            identifier:filename,
+            initializeImportMeta(meta) { meta.url = pathToFileURL(filename).href; }
+        });
         modules.set(filename,module);
         return module;
     }
@@ -44,6 +49,19 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
     const menu = document.querySelector('nav.menu');
     assert.ok(menu);
     assert.ok(menu.querySelector('[aria-current="page"]'));
+    const groups = [...menu.querySelectorAll('.menu__group')];
+    for (const group of groups) {
+        const title = group.querySelector('.menu__title');
+        const options = group.querySelector('.menu__options');
+        const selected = Boolean(options.querySelector('[aria-current="page"]'));
+        assert.equal(title.getAttribute('aria-expanded'), String(selected));
+        assert.equal(options.inert, !selected);
+        title.click();
+        assert.equal(title.getAttribute('aria-expanded'), String(!selected));
+        assert.equal(options.inert, selected);
+        title.click();
+        assert.equal(options.inert, !selected);
+    }
     const toggle = document.querySelector('.mobile-menu-toggle');
     toggle.click();
     assert.equal(toggle.getAttribute('aria-expanded'),'true');
