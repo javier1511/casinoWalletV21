@@ -40,17 +40,22 @@ class Menu {
         const options = document.createElement("div");
         options.className = "menu__options";
         options.id = `menu-group-${this.container.querySelectorAll(".menu__group").length + 1}`;
+        const optionsContent = document.createElement("div");
+        optionsContent.className = "menu__options-content";
         title.setAttribute("aria-controls", options.id);
         item.items.forEach((option) => {
-            return options.append(this.createLink(option));
+            return optionsContent.append(this.createLink(option));
         });
+        options.append(optionsContent);
         const selected = Boolean(
             options.querySelector('[aria-current="page"]'),
         );
         options.classList.toggle("menu__options--active", selected);
+        options.inert = !selected;
         title.setAttribute("aria-expanded", String(selected));
         title.addEventListener("click", () => {
             const open = options.classList.toggle("menu__options--active");
+            options.inert = !open;
             title.setAttribute("aria-expanded", String(open));
         });
         group.append(title, options);

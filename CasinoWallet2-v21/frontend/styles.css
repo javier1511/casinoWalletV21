@@ -1,4 +1,16 @@
 @import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap");
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+        navigation: auto;
+    }
+
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation-duration: 0.3s;
+        animation-timing-function: ease;
+    }
+}
+
 * {
     margin: 0;
     padding: 0;
@@ -5669,8 +5681,10 @@ button,
     cursor: pointer;
     white-space: normal;
     transition:
-        background-color 0.15s,
-        border-color 0.15s;
+        background-color 0.3s ease,
+        border-color 0.3s ease,
+        color 0.3s ease,
+        box-shadow 0.3s ease;
 }
 button:hover {
     background: var(--cw-primary-dark);
@@ -5712,6 +5726,11 @@ textarea {
     font: inherit;
     font-size: 0.94rem;
     text-align: left;
+    transition:
+        background-color 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease,
+        color 0.3s ease;
 }
 input:hover,
 input:focus,
@@ -5722,6 +5741,14 @@ textarea:focus {
     color: var(--cw-ink);
     background: #fff;
     border-color: var(--cw-primary);
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not(:disabled):not([readonly]):hover,
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not(:disabled):not([readonly]):focus,
+select:not(:disabled):hover,
+select:not(:disabled):focus,
+textarea:not(:disabled):not([readonly]):hover,
+textarea:not(:disabled):not([readonly]):focus {
+    background-color: #f3f8fc;
 }
 input::placeholder {
     color: #6c7e8b;
@@ -5889,11 +5916,18 @@ label {
     font-weight: 800;
 }
 .menu-container .menu__options {
-    display: none;
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows 0.3s ease, opacity 0.3s ease;
 }
 .menu-container .menu__options--active {
-    display: flex;
-    flex-direction: column;
+    grid-template-rows: 1fr;
+    opacity: 1;
+}
+.menu__options-content {
+    min-height: 0;
+    overflow: hidden;
 }
 .menu-container .recovery-alert {
     color: #e7f0f7;
@@ -7573,11 +7607,24 @@ body.ticket-print-page {
         min-height: 56px;
     }
     .menu-container .menu {
-        display: none;
-        max-height: calc(100dvh - 56px);
+        display: flex;
+        max-height: 0;
+        padding-top: 0;
+        padding-bottom: 0;
+        overflow: hidden;
+        opacity: 0;
+        visibility: hidden;
+        transition: max-height 0.35s ease, padding 0.35s ease,
+            opacity 0.3s ease, visibility 0s;
     }
     .menu-container.menu-container--open .menu {
-        display: flex;
+        max-height: calc(100dvh - 56px);
+        padding-bottom: 32px;
+        overflow-y: auto;
+        opacity: 1;
+        visibility: visible;
+        transition: max-height 0.35s ease, padding 0.35s ease,
+            opacity 0.3s ease, visibility 0s;
     }
 }
 
