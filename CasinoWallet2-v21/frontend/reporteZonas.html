@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Máquinas por zona | CasinoWallet2</title>
+    </head>
+    <body>
+        <a class="skip-link" href="#main">Ir al contenido</a>
+        <div class="ops-layout">
+            <aside class="menu-container"></aside>
+            <main id="main" class="ops-page">
+                <header class="ops-header">
+                    <div>
+                        <p class="ops-eyebrow">CASINOWALLET · OPERACIÓN</p>
+                        <h1>Máquinas por zona</h1>
+                        <p>
+                            Rendimiento por día operativo y estado actual de la
+                            sala, sin mezclar ambos periodos.
+                        </p>
+                    </div>
+                </header>
+                <p
+                    id="page-status"
+                    class="ops-status"
+                    role="status"
+                    aria-live="polite"
+                ></p>
+                <form id="filters" class="ops-filters">
+                    <label
+                        >Desde<input
+                            name="startDate"
+                            type="date"
+                            required /></label
+                    ><label
+                        >Hasta<input
+                            name="endDate"
+                            type="date"
+                            required /></label
+                    ><label
+                        >Zona<input
+                            name="zone"
+                            placeholder="Todas las zonas" /></label
+                    ><button>Consultar</button
+                    ><button id="export" type="button" class="button-secondary">
+                        Exportar CSV
+                    </button>
+                </form>
+                <p id="report-note" class="ops-note"></p>
+                <section id="summary" class="ops-kpis"></section>
+                <section id="analytics" class="analytics-chart-grid"></section>
+                <section id="rows" class="ops-table-wrap"></section>
+                <nav id="pager" class="ops-pager"></nav>
+            </main>
+        </div>
+        <script type="module" src="./reporteZonas.js"></script>
+    </body>
+</html>

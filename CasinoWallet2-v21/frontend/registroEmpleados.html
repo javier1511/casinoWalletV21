@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Registro de usuarios</title>
+    </head>
+    <body>
+        <div class="app-layout">
+            <div class="menu-container"></div>
+
+            <main class="usuarios" aria-labelledby="usuarios-titulo">
+                <section class="usuarios__panel">
+                    <header class="usuarios__encabezado">
+                        <h1 id="usuarios-titulo">Registro de usuarios</h1>
+                    </header>
+                    <form class="usuarios__formulario" autocomplete="off" novalidate>
+                        <div class="usuarios__campos"></div>
+                        <p id="usuarios-ayuda" class="usuarios__ayuda">Usa una contraseña de al menos 12 caracteres y hasta 72 bytes.</p>
+                        <button type="submit" class="usuarios__guardar">Crear usuario</button>
+                    </form>
+                </section>
+            </main>
+        </div>
+
+        <script type="module" src="./registroEmpleados.js"></script>
+    </body>
+</html>

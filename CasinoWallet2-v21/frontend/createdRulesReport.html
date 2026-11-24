@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Reporte de reglas creadas | CasinoWallet2</title>
+    </head>
+    <body>
+        <div class="rules__container">
+            <aside class="menu-container"></aside>
+            <main class="rules rule-report">
+                <div class="report__text-container"></div>
+                <form id="createdRulesFilters" class="rule-report__filters">
+                    <div id="createdRulesInputs"></div>
+                    <button
+                        type="submit"
+                        class="button-primary"
+                        id="searchRulesReport"
+                    >
+                        Consultar
+                    </button>
+                </form>
+                <p id="rulesReportStatus" role="status">
+                    Selecciona las fechas operativas de creación.
+                </p>
+                <div class="export__button-container"></div>
+                <div class="rule-report__table">
+                    <div id="rulesReportHeaders" class="rule-report__row"></div>
+                    <div id="rulesReportData"></div>
+                </div>
+                <nav
+                    class="rule-report__pagination"
+                    aria-label="Páginas del reporte"
+                >
+                    <button type="button" id="rulesReportPrevious" disabled>
+                        Anterior
+                    </button>
+                    <span id="rulesReportPage"></span>
+                    <button type="button" id="rulesReportNext" disabled>
+                        Siguiente
+                    </button>
+                </nav>
+            </main>
+        </div>
+        <script type="module" src="./createdRulesReport.js"></script>
+    </body>
+</html>

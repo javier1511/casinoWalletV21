@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Estado de la sala | CasinoWallet2</title>
+    </head>
+    <body>
+        <a class="skip-link" href="#main">Ir al contenido</a>
+        <div class="ops-layout">
+            <aside class="menu-container"></aside>
+            <main id="main" class="ops-page">
+                <header class="ops-header">
+                    <div>
+                        <p class="ops-eyebrow">CASINOWALLET · OPERACIÓN</p>
+                        <h1>Estado de la sala</h1>
+                        <p>
+                            Conectividad, frescura de lecturas, unidad contable
+                            y sesiones pendientes.
+                        </p>
+                    </div>
+                </header>
+                <p
+                    id="page-status"
+                    class="ops-status"
+                    role="status"
+                    aria-live="polite"
+                ></p>
+                <div class="ops-toolbar">
+                    <button id="refresh" type="button">Actualizar</button
+                    ><label class="ops-check"
+                        ><input id="live" type="checkbox" checked /> Actualizar
+                        cada 30 segundos</label
+                    >
+                </div>
+                <p class="ops-note">
+                    Un heartbeat reciente no convierte una lectura antigua de
+                    crédito en una lectura actual.
+                </p>
+                <section id="summary" class="ops-kpis"></section>
+                <section id="analytics" class="analytics-chart-grid"></section>
+                <div id="rows" class="ops-table-wrap"></div>
+            </main>
+        </div>
+        <script type="module" src="./saludSala.js"></script>
+    </body>
+</html>

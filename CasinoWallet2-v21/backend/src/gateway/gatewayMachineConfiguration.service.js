@@ -1,0 +1,167 @@
+import db from "../database/db.js";
+import gatewayRepository from "./gateway.repository.js";
+import machineRepository from "./machine.repository.js";
+import gatewayEventsService from "./gatewayEvents.service.js";
+
+/* Datos administrativos de la máquina vinculada al gateway.
+   No se obtienen del heartbeat, del número de serie de la Raspberry ni de .env. */
+const requiredFields = ["serial_number", "zone", "manufacturer", "name"];
+const labels = {
+    serial_number: "Número de serie",
+    zone: "Zona",
+    manufacturer: "Fabricante",
+    name: "Nombre de la máquina",
+    model: "Modelo",
+};
+
+/* Recibe una máquina o null. Devuelve los campos pendientes y si puede
+   autorizarse. Model es opcional y nunca bloquea la autorización. */
+export const machineConfigurationStatus = (machine) => {
+    const missingFields = requiredFields.filter((field) => {
+        return typeof machine?.[field] !== "string" || !machine[field].trim();
+    });
+    return { complete: missingFields.length === 0, missingFields };
+};
+
+/* Valida un formulario completo. Los límites evitan almacenar objetos,
+   controles invisibles o texto excesivo. No convierte objetos a texto. */
+export const validateMachineConfiguration = (payload = {}) => {
+    const data = {};
+    const errors = [];
+    for (const field of [...requiredFields, "model"]) {
+        const value = payload[field];
+        if (
+            field === "model" &&
+            (value === undefined ||
+                value === null ||
+                (typeof value === "string" && !value.trim()))
+        ) {
+            data.model = null;
+            continue;
+        }
+        if (typeof value !== "string" || !value.trim()) {
+            errors.push({
+                field,
+                message: `${labels[field]} es obligatorio y debe ser texto.`,
+            });
+            continue;
+        }
+        const text = value.trim();
+        if (text.length > 100 || /[\u0000-\u001f\u007f]/.test(text)) {
+            errors.push({
+                field,
+                message: `${labels[field]} debe tener hasta 100 caracteres, sin caracteres de control.`,
+            });
+            continue;
+        }
+        data[field] = text;
+    }
+    return { valid: errors.length === 0, data, errors };
+};
+
+/* Proyección común para listado, detalle y respuesta de guardar.
+   serial_number corresponde a la máquina; device_id identifica la Raspberry. */
+export const gatewayWithMachineConfiguration = (gateway, machine) => {
+    if (!gateway) return null;
+    const status = machineConfigurationStatus(machine);
+    return {
+        ...gateway,
+        machine_id: machine?.id ?? null,
+        machine_name: machine?.name ?? null,
+        serial_number: machine?.serial_number ?? null,
+        zone: machine?.zone ?? null,
+        manufacturer: machine?.manufacturer ?? null,
+        model: machine?.model ?? null,
+        configuration_complete: status.complete,
+        missing_configuration_fields: status.missingFields,
+    };
+};
+
+/* Guarda exclusivamente datos administrativos. Crea la máquina al guardar
+   por primera vez y conserva su identidad en las ediciones siguientes.
+   Máquina, nombre visible y evento de auditoría se confirman juntos. */
+export const saveGatewayMachineConfiguration = (gatewayId, payload, userId) => {
+    const validation = validateMachineConfiguration(payload);
+    if (!validation.valid) {
+        const error = new Error(
+            "Completa los datos obligatorios de la máquina.",
+        );
+        error.status = 400;
+        error.details = validation.errors;
+        throw error;
+    }
+    return db
+        .transaction(() => {
+            const gateway = gatewayRepository.findById(gatewayId);
+            if (!gateway) return null;
+            let machine = machineRepository.findByGatewayId(gatewayId);
+            const duplicate = db
+                .prepare(
+                    `
+            SELECT
+                id
+            FROM
+                machines
+            WHERE
+                serial_number = ? COLLATE NOCASE
+                AND id <> ?
+            LIMIT
+                1
+        `,
+                )
+                .get(validation.data.serial_number, machine?.id ?? -1);
+            if (duplicate) {
+                const error = new Error(
+                    "Ese número de serie ya pertenece a otra máquina.",
+                );
+                error.status = 409;
+                throw error;
+            }
+            const before = machine
+                ? {
+                      serial_number: machine.serial_number,
+                      zone: machine.zone,
+                      manufacturer: machine.manufacturer,
+                      model: machine.model,
+                      name: machine.name,
+                  }
+                : null;
+            if (!machine) {
+                const result = machineRepository.createMachine({
+                    gateway_id: gatewayId,
+                    machine_code: `GW-${gatewayId}`,
+                    ...validation.data,
+                    status: "not_configured",
+                });
+                machine = machineRepository.findById(
+                    Number(result.lastInsertRowid),
+                );
+            } else {
+                machineRepository.updateConfiguration({
+                    id: machine.id,
+                    configuration: validation.data,
+                });
+            }
+            db.prepare(
+                `
+            UPDATE gateways
+            SET
+                name = ?,
+                updated_at = ?
+            WHERE
+                id = ?
+        `,
+            ).run(validation.data.name, new Date().toISOString(), gatewayId);
+            gatewayEventsService.createGatewayEvent({
+                gatewayId,
+                eventType: "machine_configuration_saved",
+                description: JSON.stringify({ before, after: validation.data }),
+                userId,
+            });
+            return gatewayWithMachineConfiguration(
+                gatewayRepository.findById(gatewayId),
+                machineRepository.findByGatewayId(gatewayId),
+            );
+        })
+        .immediate();
+};

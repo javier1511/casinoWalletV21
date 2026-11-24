@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Clientes por máquina | CasinoWallet2</title>
+    </head>
+    <body>
+        <a class="skip-link" href="#main">Ir al contenido</a>
+        <div class="ops-layout">
+            <aside class="menu-container"></aside>
+            <main id="main" class="ops-page">
+                <header class="ops-header">
+                    <div>
+                        <p class="ops-eyebrow">CASINOWALLET · OPERACIÓN</p>
+                        <h1>Clientes por máquina</h1>
+                        <p>
+                            Distingue dinero cargado, volumen apostado, premios,
+                            retiros y las cuatro carteras.
+                        </p>
+                    </div>
+                </header>
+                <p
+                    id="page-status"
+                    class="ops-status"
+                    role="status"
+                    aria-live="polite"
+                ></p>
+                <form id="filters" class="ops-filters">
+                    <label>Desde<input name="startDate" type="date" /></label
+                    ><label>Hasta<input name="endDate" type="date" /></label
+                    ><label
+                        >Cliente ID<input
+                            name="clientId"
+                            type="number"
+                            min="1"
+                            placeholder="Todos" /></label
+                    ><label
+                        >Máquina ID<input
+                            name="machineId"
+                            type="number"
+                            min="1"
+                            placeholder="Todas" /></label
+                    ><label
+                        >Ordenar por<select name="sort">
+                            <option value="visits">Más días de visita</option>
+                            <option value="sessions">Más sesiones</option>
+                            <option value="games">Más giros</option>
+                            <option value="wagered">Mayor apuesta</option>
+                            <option value="play_time">Más tiempo jugado</option>
+                        </select></label
+                    ><button>Consultar</button
+                    ><button id="export" type="button" class="button-secondary">
+                        Exportar página CSV
+                    </button>
+                </form>
+                <p class="ops-note">
+                    Sin fechas: historial completo. Con fechas: sólo el rango
+                    elegido. El ranking y la gráfica usan la página consultada.
+                </p>
+                <p id="report-note" class="ops-note"></p>
+                <section id="summary" class="ops-kpis"></section>
+                <section id="analytics" class="analytics-chart-grid"></section>
+                <section id="time-chart" class="report-chart-view"></section>
+                <section id="rows" class="ops-table-wrap"></section>
+                <nav id="pager" class="ops-pager"></nav>
+            </main>
+        </div>
+        <script type="module" src="./reporteClienteMaquinas.js"></script>
+    </body>
+</html>

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Recuperación de sesiones | CasinoWallet2</title>
+    </head>
+    <body class="recovery-layout">
+        <div class="menu-container"></div>
+        <main class="recovery-panel">
+            <header>
+                <h1>Recuperación de sesiones y fondos</h1>
+                <p>
+                    Detección automática de cargas atascadas y recuperación
+                    individual o por lote. El diagnóstico identifica la etapa;
+                    no reenvía créditos.
+                </p>
+                <p class="recovery-note">
+                    Los montos cargados o solicitados no son el crédito físico
+                    actual. Solo una respuesta AFT verificada permite
+                    contabilizar un retiro. Las promociones conservan sus
+                    restricciones.
+                </p>
+            </header>
+            <p class="recovery-note">
+                <a href="./reporteCompensacionesSas.html"
+                    >Ver reporte de compensaciones administrativas SAS</a
+                >
+            </p>
+            <section class="recovery-filters" aria-label="Filtros de sesiones">
+                <div id="filter-session"></div>
+                <div id="filter-machine"></div>
+                <div id="filter-client"></div>
+                <div id="filter-date"></div>
+                <label
+                    ><input type="checkbox" id="show-all" /> Incluir sesiones
+                    completadas</label
+                >
+                <button id="search" type="button">Consultar</button>
+                <button id="diagnose-visible" type="button">
+                    Diagnosticar visibles
+                </button>
+            </section>
+            <p id="recovery-status" role="status" aria-live="polite"></p>
+            <section class="recovery-summary" aria-label="Resumen"></section>
+            <div class="recovery-actions">
+                <button type="button" id="select-visible">
+                    Seleccionar activas visibles
+                </button>
+                <button type="button" id="recover-selected" disabled>
+                    Recuperar seleccionadas
+                </button>
+                <button type="button" id="resume-batch" hidden>
+                    Reanudar lote
+                </button>
+            </div>
+            <p class="recovery-note">
+                Máximo 350 sesiones por lote. Se procesan individualmente; un
+                caso sin evidencia queda en revisión sin impedir los demás.
+            </p>
+            <div
+                class="recovery-table"
+                role="region"
+                aria-label="Sesiones y recuperaciones"
+                tabindex="0"
+            >
+                <div class="recovery-table__headers"></div>
+                <div class="recovery-table__body"></div>
+            </div>
+            <section
+                id="batch-progress"
+                class="recovery-details"
+                hidden
+            ></section>
+            <section
+                id="session-detail"
+                class="recovery-details"
+                hidden
+                aria-live="polite"
+            ></section>
+        </main>
+        <script type="module" src="./operacionesSas.js"></script>
+    </body>
+</html>

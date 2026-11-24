@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Reporte mensual por maquina</title>
+    </head>
+    <body>
+        <div class="machinesMonthly-container">
+            <div class="menu-container"></div>
+
+            <div class="machinesMonthly">
+                <div class="report__text-container"></div>
+                <div class="machinesMonthly__search-container">
+                    <div class="machinesMonthly__search-input-container"></div>
+                    <div class="machinesMonthly__search-button-container">
+                        <button class="machinesMonthly__search-button">
+                            Buscar
+                        </button>
+                    </div>
+                    <div class="machinesMonthly__export-container"></div>
+                </div>
+
+                <div class="machinesMonthly__table-container">
+                    <div class="machinesMonthly__headers-container"></div>
+                    <div class="machinesMonthly__data-container"></div>
+                </div>
+                <p class="ops-note">
+                    Sin ID de máquina se agregan todas las máquinas del filtro.
+                    Los importes corresponden a sesiones liquidadas por mes
+                    operativo. Usa la leyenda y el desplazamiento para consultar
+                    cada indicador.
+                </p>
+                <div class="machinesMonthly__charts-container">
+                    <div class="machinesMonthly__chart-section">
+                        <div
+                            id="monthlyGeneralChart"
+                            class="machinesMonthly__chart-container"
+                        ></div>
+                    </div>
+
+                    <div class="machinesMonthly__chart-section">
+                        <div
+                            id="monthlyFundsChart"
+                            class="machinesMonthly__chart-container"
+                        ></div>
+                    </div>
+
+                    <div class="machinesMonthly__chart-section">
+                        <div
+                            id="monthlyWalletsChart"
+                            class="machinesMonthly__chart-container"
+                        ></div>
+                    </div>
+
+                    <div class="machinesMonthly__chart-section">
+                        <div
+                            id="monthlyActivityChart"
+                            class="machinesMonthly__chart-container"
+                        ></div>
+                    </div>
+
+                    <div class="machinesMonthly__chart-section">
+                        <div
+                            id="monthlySessionsChart"
+                            class="machinesMonthly__chart-container"
+                        ></div>
+                    </div>
+                    <section class="machinesMonthly__chart-section">
+                        <div
+                            id="monthlyDurationChart"
+                            class="machinesMonthly__chart-container"
+                        ></div>
+                    </section>
+                </div>
+            </div>
+        </div>
+
+        <script type="module" src="./machinesSessionsMonthlyReport.js"></script>
+    </body>
+</html>

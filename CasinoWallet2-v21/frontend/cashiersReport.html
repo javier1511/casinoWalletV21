@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Reporte de cajas</title>
+    </head>
+    <body>
+        <div class="cashiersReport-container">
+            <div class="menu-container"></div>
+
+            <div class="cashiersReport">
+                <div class="cajeros__sesion-data-container"></div>
+
+                <div class="report__text-container"></div>
+
+                <div class="cashierReport__dates-container">
+                    <div
+                        class="cashierReport__startAndEndDates-container"
+                    ></div>
+
+                    <div class="cashierReport__buttons-container">
+                        <div class="cashierReport__search-button-container">
+                            <button class="cashierReport__search-button">
+                                Buscar
+                            </button>
+                        </div>
+
+                        <div class="export__button-container"></div>
+                    </div>
+                </div>
+
+                <div class="cashierReport__chart-container"></div>
+
+                <div
+                    class="report-scroll-table cashierReport__table-container"
+                    role="region"
+                    aria-label="Resultados: desplaza la tabla para consultar todas las columnas"
+                    tabindex="0"
+                >
+                    <div class="cashierReport__headers-container"></div>
+
+                    <div class="cashierReport__data-container"></div>
+                </div>
+            </div>
+        </div>
+
+        <script type="module" src="./cashiersReport.js"></script>
+    </body>
+</html>

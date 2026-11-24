@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Crm</title>
+    </head>
+    <body>
+        <div class="crm__container">
+            <div class="menu-container"></div>
+
+            <div class="crm">
+                <div class="report__text-container"></div>
+
+                <div class="crm__main-search-container">
+                    <div class="crm__main-search-inputs-container"></div>
+                    <div class="crm__main-search-button-container">
+                        <button
+                            id="searchClient"
+                            class="crm__main-search-button"
+                        >
+                            Buscar
+                        </button>
+                        <button
+                            id="addCategory"
+                            class="crm__main-search-button"
+                        >
+                            Añadir categoria
+                        </button>
+                        <button id="addSMS" class="crm__main-search-button">
+                            Enviar SMS
+                        </button>
+                    </div>
+                </div>
+
+                <div class="crm__table-container">
+                    <div class="crm__table-headers-container"></div>
+                    <div class="crm__table-data-container"></div>
+                </div>
+            </div>
+        </div>
+        <script type="module" src="./crm.js"></script>
+    </body>
+</html>

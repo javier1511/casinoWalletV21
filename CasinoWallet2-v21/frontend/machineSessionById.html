@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Expediente de sesión | CasinoWallet2</title>
+    </head>
+    <body>
+        <a class="skip-link" href="#main">Ir al contenido</a>
+        <div class="ops-layout">
+            <aside class="menu-container"></aside>
+            <main id="main" class="ops-page">
+                <header class="ops-header">
+                    <div>
+                        <p class="ops-eyebrow">CASINOWALLET · OPERACIÓN</p>
+                        <h1>Expediente de sesión</h1>
+                        <p>
+                            Toda la evidencia, aunque la sesión esté pendiente,
+                            fallida o cerrada.
+                        </p>
+                    </div>
+                </header>
+                <p
+                    id="page-status"
+                    class="ops-status"
+                    role="status"
+                    aria-live="polite"
+                ></p>
+
+                <form id="session-search" class="ops-filters">
+                    <label
+                        >Sesión ID<input
+                            name="sessionId"
+                            type="number"
+                            min="1"
+                            required /></label
+                    ><button>Consultar expediente</button
+                    ><a class="ops-link" href="./machineSessions.html"
+                        >Todas las sesiones</a
+                    >
+                </form>
+                <section
+                    id="session-heading"
+                    class="ops-panel"
+                    hidden
+                ></section>
+                <section id="summary" class="ops-kpis"></section>
+                <section class="ops-panel">
+                    <h2>Resumen completo de machine_sessions</h2>
+                    <p class="ops-note">
+                        Todas las columnas de la sesión. Los importes pendientes
+                        mantienen su valor guardado, sin confundirse con cifras
+                        liquidadas. Los datos no desaparecen si existe una
+                        incidencia.
+                    </p>
+                    <div id="session-fields"></div>
+                </section>
+                <div class="ops-toolbar">
+                    <button id="release-session" type="button" hidden>
+                        Recuperar saldo y liberar máquina</button
+                    ><label class="ops-check"
+                        ><input id="live" type="checkbox" /> Actualizar cada 30
+                        segundos</label
+                    ><button
+                        id="export"
+                        type="button"
+                        class="button-secondary"
+                        disabled
+                    >
+                        Exportar expediente JSON
+                    </button>
+                </div>
+                <section class="ops-panel">
+                    <h2>Carteras de esta sesión</h2>
+                    <p class="ops-note">
+                        El balance actual del cliente se muestra aparte. Una
+                        atribución pendiente no se rellena con ceros.
+                    </p>
+                    <div id="wallets" class="ops-table-wrap"></div>
+                    <div id="current-wallets" class="ops-kpis"></div>
+                </section>
+                <section class="ops-panel">
+                    <h2>Avance de wagering por sesión</h2>
+                    <p class="ops-note">
+                        Cada aporte se registra una sola vez por promoción y
+                        sesión. El avance observado sin atribución segura no se
+                        abona.
+                    </p>
+                    <div id="promotion-wager-summary" class="ops-kpis"></div>
+                    <div
+                        id="promotion-wager-history"
+                        class="ops-table-wrap"
+                    ></div>
+                </section>
+                <section class="ops-panel">
+                    <h2>Cronología completa</h2>
+                    <p class="ops-note">
+                        Los eventos SAS y gateway se correlacionan por máquina e
+                        intervalo. No prueban por sí solos una transferencia.
+                    </p>
+                    <label
+                        >Fuente<select id="source">
+                            <option value="cashouts">Retiros</option>
+                            <option value="reviews">Revisiones</option>
+                            <option value="all" selected>
+                                Todas las fuentes
+                            </option>
+                            <option value="administrative_resolution">
+                                Ajustes administrativos
+                            </option>
+                            <option value="recovery">Recuperación</option>
+                            <option value="wallets">Carteras</option>
+                            <option value="promotion_progress">
+                                Wagering promoción
+                            </option>
+                            <option value="sas">Eventos SAS</option>
+                            <option value="gateway">Eventos gateway</option>
+                            <option value="meters">Medidores</option>
+                            <option value="telemetry">
+                                Crédito y estado SAS
+                            </option>
+                            <option value="loads">Cargas</option>
+                            <option value="commands">Comandos</option>
+                            <option value="session">Errores de sesión</option>
+                        </select></label
+                    >
+                    <div id="timeline"></div>
+                    <nav
+                        id="timeline-pager"
+                        class="ops-pager"
+                        aria-label="Páginas de eventos"
+                    ></nav>
+                </section>
+                <section class="ops-panel">
+                    <h2>Evidencia y registros</h2>
+                    <p class="ops-note">
+                        Los datos originales permanecen disponibles para
+                        auditoría. Consultarlos no dispara un retiro ni una
+                        carga.
+                    </p>
+                    <div id="evidence"></div>
+                </section>
+            </main>
+        </div>
+        <script type="module" src="./machineSessionById.js"></script>
+    </body>
+</html>

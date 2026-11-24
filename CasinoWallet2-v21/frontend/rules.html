@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Reglas | CasinoWallet2</title>
+    </head>
+    <body>
+        <div class="rules__container">
+            <aside class="menu-container"></aside>
+            <main class="rules">
+                <div class="report__text-container"></div>
+                <p class="rules__intro-text">
+                    Elige cuándo evaluar, qué datos consultar y qué beneficio
+                    entregar. Usa los botones ? para ver ejemplos.
+                </p>
+                <section class="rules__form-container" id="ruleEditor">
+                    <h2>Configurar regla</h2>
+                    <div
+                        id="ruleGeneralInputs"
+                        class="rules__general-inputs"
+                    ></div>
+                    <h3>Condiciones: deben cumplirse todas</h3>
+                    <p>
+                        Usa “dentro de una lista” para aceptar varias categorías
+                        o días de la semana.
+                    </p>
+                    <div id="ruleConditionsContainer"></div>
+                    <button
+                        id="addConditionButton"
+                        type="button"
+                        class="button-secondary"
+                    >
+                        Agregar condición
+                    </button>
+                    <h3>Acciones</h3>
+                    <div id="ruleActionsContainer"></div>
+                    <button
+                        id="addActionButton"
+                        type="button"
+                        class="button-secondary"
+                    >
+                        Agregar acción
+                    </button>
+                    <div class="rules__form-actions">
+                        <button
+                            id="saveRuleButton"
+                            type="button"
+                            class="button-primary"
+                        >
+                            Guardar regla
+                        </button>
+                        <button
+                            id="clearRuleButton"
+                            type="button"
+                            class="button-secondary"
+                        >
+                            Limpiar formulario
+                        </button>
+                    </div>
+                </section>
+                <section
+                    class="ops-panel rule-demo"
+                    aria-labelledby="demoTitle"
+                >
+                    <h2 id="demoTitle">Probar esta regla</h2>
+                    <p>
+                        Usa la configuración del formulario. La prueba muestra
+                        el resultado sin cambiar categorías, saldos ni
+                        promociones.
+                    </p>
+                    <div class="ops-form-grid" id="ruleDemoInputs"></div>
+                    <button
+                        id="simulateRuleButton"
+                        type="button"
+                        class="button-secondary"
+                    >
+                        Simular evaluación
+                    </button>
+                    <p id="ruleDemoStatus" role="status" aria-live="polite"></p>
+                    <div id="ruleDemoResults"></div>
+                </section>
+                <section class="ops-panel" aria-labelledby="pendingTitle">
+                    <h2 id="pendingTitle">
+                        Entregas pendientes de confirmación
+                    </h2>
+                    <p>
+                        Son beneficios reservados por una regla. Confirmar
+                        registra la entrega; la activación puede esperar a que
+                        el cliente esté disponible.
+                    </p>
+                    <button
+                        id="refreshPendingGrants"
+                        type="button"
+                        class="button-secondary"
+                    >
+                        Actualizar pendientes
+                    </button>
+                    <div id="pendingRuleGrants"></div>
+                </section>
+                <section class="rules__list-container">
+                    <div class="rules__list-header">
+                        <h2>Reglas guardadas</h2>
+                        <button
+                            id="newRuleButton"
+                            type="button"
+                            class="button-secondary"
+                        >
+                            Nueva regla
+                        </button>
+                    </div>
+                    <div id="rulesList"></div>
+                </section>
+            </main>
+        </div>
+        <script type="module" src="./rules.js"></script>
+    </body>
+</html>

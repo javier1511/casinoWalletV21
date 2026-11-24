@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Crear promoción | CasinoWallet2</title>
+    </head>
+    <body>
+        <div class="ops-layout">
+            <aside class="menu-container"></aside>
+            <main class="ops-page">
+                <header class="ops-header">
+                    <div>
+                        <p class="ops-eyebrow">PROMOCIONES</p>
+                        <h1>Crear promoción</h1>
+                        <p>
+                            Define el beneficio. Las condiciones de entrega se
+                            configuran en Reglas.
+                        </p>
+                    </div>
+                    <a class="ops-link" href="./rules.html"
+                        >Configurar reglas y probar</a
+                    >
+                </header>
+                <p
+                    id="page-status"
+                    class="ops-status"
+                    role="status"
+                    aria-live="polite"
+                ></p>
+                <form id="promotion-form" class="ops-panel" novalidate>
+                    <div class="ops-form-grid">
+                        <label
+                            >Nombre
+                            <input
+                                id="promotionName"
+                                name="name"
+                                maxlength="120"
+                                autocomplete="off"
+                                required
+                            />
+                            <small
+                                data-error="name"
+                                class="ops-field-error"
+                            ></small>
+                        </label>
+                        <label
+                            >Importe promocional
+                            <input
+                                id="promotionAmount"
+                                name="amount"
+                                type="number"
+                                min="0.01"
+                                step="0.01"
+                                inputmode="decimal"
+                                required
+                            />
+                            <small
+                                data-error="amount"
+                                class="ops-field-error"
+                            ></small>
+                        </label>
+                        <label
+                            >Fecha operativa de inicio
+                            <input
+                                name="valid_from_date"
+                                type="date"
+                                required
+                            />
+                            <small
+                                data-error="valid_from_date"
+                                class="ops-field-error"
+                            ></small>
+                        </label>
+                        <label
+                            >Fecha operativa final
+                            <input
+                                name="valid_until_date"
+                                type="date"
+                                required
+                            />
+                            <small
+                                data-error="valid_until_date"
+                                class="ops-field-error"
+                            ></small>
+                        </label>
+                        <label
+                            >Hora de inicio de campaña (opcional)
+                            <input name="valid_from_time" type="time" />
+                            <small
+                                data-error="valid_from_time"
+                                class="ops-field-error"
+                            ></small>
+                        </label>
+                        <label
+                            >Hora de vencimiento (opcional)
+                            <input name="valid_until_time" type="time" />
+                            <small
+                                data-error="valid_until_time"
+                                class="ops-field-error"
+                            ></small>
+                        </label>
+                        <label
+                            >Entrega
+                            <select name="delivery_mode">
+                                <option value="operator">Por operador</option>
+                                <option value="rule_manual">
+                                    Por regla, con confirmación del operador
+                                </option>
+                                <option value="rule_automatic">
+                                    Automática por regla
+                                </option>
+                            </select>
+                            <small
+                                data-error="delivery_mode"
+                                class="ops-field-error"
+                            ></small>
+                        </label>
+                        <label
+                            >Activación del saldo
+                            <select name="auto_activate">
+                                <option value="1">
+                                    Cuando el cliente esté disponible
+                                </option>
+                                <option value="0">Por operador</option>
+                            </select>
+                            <small
+                                data-error="auto_activate"
+                                class="ops-field-error"
+                            ></small>
+                        </label>
+                        <label
+                            >Ganancias bloqueadas al vencer
+                            <select name="forfeit_winnings_on_expiration">
+                                <option value="1">
+                                    Confiscar al vencer la campaña
+                                </option>
+                                <option value="0">
+                                    Conservar bloqueadas para resolución
+                                </option>
+                            </select>
+                            <small
+                                data-error="forfeit_winnings_on_expiration"
+                                class="ops-field-error"
+                            ></small>
+                        </label>
+                        <label
+                            >Estado
+                            <select name="status">
+                                <option value="draft">Borrador</option>
+                                <option value="active">Activa</option>
+                                <option value="inactive">Inactiva</option>
+                            </select>
+                            <small
+                                data-error="status"
+                                class="ops-field-error"
+                            ></small>
+                        </label>
+                        <label class="promotion-description"
+                            >Descripción (opcional)
+                            <textarea
+                                name="description"
+                                maxlength="2000"
+                                rows="3"
+                            ></textarea>
+                            <small
+                                data-error="description"
+                                class="ops-field-error"
+                            ></small>
+                        </label>
+                    </div>
+                    <p id="preview" class="ops-note" aria-live="polite"></p>
+                    <button id="submit" type="submit" class="button-primary">
+                        Crear promoción
+                    </button>
+                </form>
+            </main>
+        </div>
+        <script type="module" src="./createPromotion.js"></script>
+    </body>
+</html>

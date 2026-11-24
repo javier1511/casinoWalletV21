@@ -1,0 +1,717 @@
+[
+  {
+    "method": "POST",
+    "path": "/auth/signin",
+    "file": "src/routes/auth.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/auth/signup",
+    "file": "src/routes/auth.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/auth/session",
+    "file": "src/routes/auth.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/auth/reauthenticate",
+    "file": "src/routes/auth.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/auth/signout",
+    "file": "src/routes/auth.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/auth/password",
+    "file": "src/routes/auth.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/countRegisterClientes",
+    "file": "src/routes/countRegisterClients.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/register",
+    "file": "src/routes/register.routes.js"
+  },
+  {
+    "method": "PUT",
+    "path": "/register/update/:id",
+    "file": "src/routes/register.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/searchClient",
+    "file": "src/routes/clients.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/kpis",
+    "file": "src/routes/clientsKpis.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/kpis/daily",
+    "file": "src/routes/clientsKpis.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/reporteMensual",
+    "file": "src/routes/reporteMensual.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/ocr",
+    "file": "src/routes/ocr.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/rfid/:card_uid",
+    "file": "src/routes/rfid.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/rfid/replace",
+    "file": "src/routes/rfid.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/sales/requests/:key",
+    "file": "src/routes/sales.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/sales/:id/receipt",
+    "file": "src/routes/sales.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/sales",
+    "file": "src/routes/sales.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/sales/audit",
+    "file": "src/routes/sales.routes.js"
+  },
+  {
+    "method": "PUT",
+    "path": "/sales/:id",
+    "file": "src/routes/sales.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/days",
+    "file": "src/routes/businessDays.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/days/current",
+    "file": "src/routes/businessDays.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/days/open",
+    "file": "src/routes/businessDays.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/days/operationDate",
+    "file": "src/routes/businessDays.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/days/reopen",
+    "file": "src/routes/businessDays.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/days/close",
+    "file": "src/routes/businessDays.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/cashier/reportByDate",
+    "file": "src/routes/cashierSessions.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/cashier/open",
+    "file": "src/routes/cashierSessions.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/cashier/close",
+    "file": "src/routes/cashierSessions.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/cashier/currentSession",
+    "file": "src/routes/cashierSessions.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/cashier/allSessionsPerDay",
+    "file": "src/routes/cashierSessions.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/cashier/cashBalance",
+    "file": "src/routes/cashierSessions.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/cashier/countOpenSessions",
+    "file": "src/routes/cashierSessions.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/cashier/countClosedSessions",
+    "file": "src/routes/cashierSessions.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/transacciones",
+    "file": "src/routes/transaccciones.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/dailyReport",
+    "file": "src/routes/dailyReport.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/sas/status",
+    "file": "src/routes/sas.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/gateway/ping",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/gateway/register",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/gateway/heartbeat",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/gateway/:gatewayId/commands/pending",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/gateway/commands/:commandId/processing",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/gateway/commands/:commandId/completed",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/gateway/commands/:commandId/failed",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/gateway/commands/:commandId/dispatch-report",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/gateway/meter-snapshots",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/gateway/sas-events",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/gateway/sas-events",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/gateway",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/gateway/:gatewayId/commands",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/gateway/:gatewayId/commands/history",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/gateway/:id/sas-events",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/gateway/:id",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "PUT",
+    "path": "/gateway/:id",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "PUT",
+    "path": "/gateway/:id/authorization",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "PUT",
+    "path": "/gateway/:id/machine-status",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/gateway/:id/events",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/machines",
+    "file": "src/gateway/machine.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/machines/:machineId/sas-events",
+    "file": "src/gateway/machine.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/machines/:machineId/rfid",
+    "file": "src/gateway/machine.routes.js"
+  },
+  {
+    "method": "PUT",
+    "path": "/machines/:id/status",
+    "file": "src/gateway/machine.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/machines/:id",
+    "file": "src/gateway/machine.routes.js"
+  },
+  {
+    "method": "PUT",
+    "path": "/machines/:id",
+    "file": "src/gateway/machine.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/machine-sessions/machine/:machineId",
+    "file": "src/gateway/machineSessions.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/machine-sessions/:sessionId/load-funds",
+    "file": "src/gateway/machineSessions.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/machine-sessions/:id/close",
+    "file": "src/gateway/machineSessions.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/machine-sessions/:id/cancel",
+    "file": "src/gateway/machineSessions.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/machine-sessions",
+    "file": "src/gateway/machineSessions.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/machine-sessions/dailyReport",
+    "file": "src/gateway/machineSessions.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/machine-sessions/monthlyReport",
+    "file": "src/gateway/machineSessions.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/machine-sessions/machine/:machineId",
+    "file": "src/gateway/machineSessions.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/machine-sessions/client/:clientId",
+    "file": "src/gateway/machineSessions.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/machine-sessions/:id",
+    "file": "src/gateway/machineSessions.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/analytics/sessions",
+    "file": "src/operations/operations.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/analytics/sessions/:id",
+    "file": "src/operations/operations.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/analytics/sessions/:id/timeline",
+    "file": "src/operations/operations.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/analytics/registrations",
+    "file": "src/operations/operations.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/analytics/zones",
+    "file": "src/operations/operations.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/analytics/client-machines",
+    "file": "src/operations/operations.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/analytics/health",
+    "file": "src/operations/operations.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/analytics/promotions",
+    "file": "src/operations/operations.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/analytics/incidents",
+    "file": "src/operations/operations.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/promotions",
+    "file": "src/promotions/promotions.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/promotions",
+    "file": "src/promotions/promotions.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/promotions/allPromotions",
+    "file": "src/promotions/promotions.routes.js"
+  },
+  {
+    "method": "PATCH",
+    "path": "/promotions/:promotionId/catalog-status",
+    "file": "src/promotions/promotions.routes.js"
+  },
+  {
+    "method": "DELETE",
+    "path": "/promotions/:promotionId",
+    "file": "src/promotions/promotions.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/promotions/clients/reportByDate",
+    "file": "src/promotions/promotions.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/promotions/:promotionId/clients/:clientId/assign",
+    "file": "src/promotions/promotions.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/promotions/clients/:clientId",
+    "file": "src/promotions/promotions.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/promotions/clients/:clientId/sync",
+    "file": "src/promotions/promotions.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/promotions/clients/:clientId/active",
+    "file": "src/promotions/promotions.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/promotions/clients/:clientId/:clientPromotionId/activate",
+    "file": "src/promotions/promotions.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/promotions/clients/:clientId/:clientPromotionId/cancel",
+    "file": "src/promotions/promotions.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/promotions/clients/:clientId/:clientPromotionId/replay",
+    "file": "src/promotions/promotions.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/promotions/clients/:clientId/:clientPromotionId/replay-policy",
+    "file": "src/promotions/promotions.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/rules/catalog",
+    "file": "src/routes/rules.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/rules",
+    "file": "src/routes/rules.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/rules/:ruleId",
+    "file": "src/routes/rules.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/rules",
+    "file": "src/routes/rules.routes.js"
+  },
+  {
+    "method": "PATCH",
+    "path": "/rules/:ruleId/status",
+    "file": "src/routes/rules.routes.js"
+  },
+  {
+    "method": "DELETE",
+    "path": "/rules/:ruleId",
+    "file": "src/routes/rules.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/rules/test/event",
+    "file": "src/routes/rules.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/crm",
+    "file": "src/routes/crm.routes.js"
+  },
+  {
+    "method": "PUT",
+    "path": "/crm/updateCategory",
+    "file": "src/routes/crm.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/recovery/alerts",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/recovery/sessions",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/recovery/sessions/:id",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/recovery/sessions/:id/exceptional-reviews",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/recovery/sessions/:id/exceptional-reviews",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/recovery/exceptional-reviews/:id/acknowledge",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/recovery/sessions/:id/diagnose",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/recovery/sessions/:id",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/recovery/jobs/:id/reconcile-loads",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/recovery/jobs/:id/run",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/recovery/batches",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/recovery/batches/:id",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/recovery/batches/:id/run",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/recovery/compensations",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/recovery/compensations.csv",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/recovery/sessions/:id/resolution-options",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/recovery/sessions/:id/resolutions",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/recovery/resolutions/:id/approve",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/recovery/sessions/:id/settlement",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/recovery/sessions/:id/settlement-preview",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/recovery/settlements/:id/approve",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/recovery/settlements/:id/resume",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/recovery/settlements/:id/release",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/recovery/settlements/:id/collect-residual",
+    "file": "src/recovery/recovery.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/card-security/:id",
+    "file": "src/security/cardSecurity.routes.js"
+  },
+  {
+    "method": "PUT",
+    "path": "/card-security/:id/enable",
+    "file": "src/security/cardSecurity.routes.js"
+  },
+  {
+    "method": "PUT",
+    "path": "/card-security/:id/revoke",
+    "file": "src/security/cardSecurity.routes.js"
+  },
+  {
+    "method": "PUT",
+    "path": "/card-security/:id/pin",
+    "file": "src/security/cardSecurity.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/card-security/:id/authorize",
+    "file": "src/security/cardSecurity.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/health",
+    "file": "src/app.js"
+  },
+  {
+    "method": "GET",
+    "path": "/rules/pending-grants",
+    "file": "src/routes/rules.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/rules/pending-grants/:claimId/confirm",
+    "file": "src/routes/rules.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/rules/created-report",
+    "file": "src/routes/rules.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/rules/created-report/:ruleId",
+    "file": "src/routes/rules.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/rules/created-report/:ruleId/executions",
+    "file": "src/routes/rules.routes.js"
+  },
+  {
+    "method": "PUT",
+    "path": "/gateway/:id/machine-configuration",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/gateway/player-display",
+    "file": "src/gateway/gateway.routes.js"
+  }
+]

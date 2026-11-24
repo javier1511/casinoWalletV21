@@ -1,0 +1,1731 @@
+[
+  {
+    "method": "POST",
+    "route": "/auth/signin",
+    "authenticated": false,
+    "status": 200,
+    "message": "Inicio de sesión exitoso"
+  },
+  {
+    "method": "POST",
+    "route": "/auth/signin",
+    "authenticated": false,
+    "status": 400,
+    "message": "El usuario y la contraseña son requeridos"
+  },
+  {
+    "method": "POST",
+    "route": "/auth/signup",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/auth/session",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/auth/reauthenticate",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/auth/signout",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/auth/password",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/countRegisterClientes",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/register",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "PUT",
+    "route": "/register/update/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/searchClient",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/kpis",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/kpis/daily",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/reporteMensual",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/ocr",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/rfid/AABBCCDD",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/rfid/replace",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/sales/requests/request-not-created",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/sales/1/receipt",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/sales",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/sales/audit",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "PUT",
+    "route": "/sales/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/days",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/days/current",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/days/open",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/days/operationDate",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/days/reopen",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/days/close",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/cashier/reportByDate",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/cashier/open",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/cashier/close",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/cashier/currentSession",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/cashier/allSessionsPerDay",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/cashier/cashBalance",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/cashier/countOpenSessions",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/cashier/countClosedSessions",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/transacciones",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/dailyReport",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/sas/status",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/gateway/ping",
+    "authenticated": false,
+    "status": 200,
+    "message": "Servidor central disponible"
+  },
+  {
+    "method": "POST",
+    "route": "/gateway/register",
+    "authenticated": false,
+    "status": 401,
+    "message": "La firma o la fecha de la solicitud no son válidas."
+  },
+  {
+    "method": "POST",
+    "route": "/gateway/heartbeat",
+    "authenticated": false,
+    "status": 401,
+    "message": "La firma o la fecha de la solicitud no son válidas."
+  },
+  {
+    "method": "GET",
+    "route": "/gateway/1/commands/pending",
+    "authenticated": false,
+    "status": 401,
+    "message": "La firma o la fecha de la solicitud no son válidas."
+  },
+  {
+    "method": "POST",
+    "route": "/gateway/commands/1/processing",
+    "authenticated": false,
+    "status": 401,
+    "message": "La firma o la fecha de la solicitud no son válidas."
+  },
+  {
+    "method": "POST",
+    "route": "/gateway/commands/1/completed",
+    "authenticated": false,
+    "status": 401,
+    "message": "La firma o la fecha de la solicitud no son válidas."
+  },
+  {
+    "method": "POST",
+    "route": "/gateway/commands/1/failed",
+    "authenticated": false,
+    "status": 401,
+    "message": "La firma o la fecha de la solicitud no son válidas."
+  },
+  {
+    "method": "POST",
+    "route": "/gateway/commands/1/dispatch-report",
+    "authenticated": false,
+    "status": 401,
+    "message": "La firma o la fecha de la solicitud no son válidas."
+  },
+  {
+    "method": "POST",
+    "route": "/gateway/meter-snapshots",
+    "authenticated": false,
+    "status": 401,
+    "message": "La firma o la fecha de la solicitud no son válidas."
+  },
+  {
+    "method": "POST",
+    "route": "/gateway/sas-events",
+    "authenticated": false,
+    "status": 401,
+    "message": "La firma o la fecha de la solicitud no son válidas."
+  },
+  {
+    "method": "GET",
+    "route": "/gateway/sas-events",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/gateway",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/gateway/1/commands",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/gateway/1/commands/history",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/gateway/1/sas-events",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/gateway/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "PUT",
+    "route": "/gateway/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "PUT",
+    "route": "/gateway/1/authorization",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "PUT",
+    "route": "/gateway/1/machine-status",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/gateway/1/events",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/machines",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/machines/1/sas-events",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/machines/1/rfid",
+    "authenticated": false,
+    "status": 401,
+    "message": "La firma o la fecha de la solicitud no son válidas."
+  },
+  {
+    "method": "PUT",
+    "route": "/machines/1/status",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/machines/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "PUT",
+    "route": "/machines/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/machine-sessions/machine/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/machine-sessions/1/load-funds",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/machine-sessions/9/close",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/machine-sessions/9/cancel",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/machine-sessions",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/machine-sessions/dailyReport",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/machine-sessions/monthlyReport",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/machine-sessions/machine/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/machine-sessions/client/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/machine-sessions/9",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/analytics/sessions",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/analytics/sessions/9",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/analytics/sessions/9/timeline",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/analytics/registrations",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/analytics/zones",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/analytics/client-machines",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/analytics/health",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/analytics/promotions",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/analytics/incidents",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/promotions",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/promotions",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/promotions/allPromotions",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "PATCH",
+    "route": "/promotions/1/catalog-status",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "DELETE",
+    "route": "/promotions/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/promotions/clients/reportByDate",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/promotions/1/clients/1/assign",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/promotions/clients/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/promotions/clients/1/sync",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/promotions/clients/1/active",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/promotions/clients/1/1/activate",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/promotions/clients/1/1/cancel",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/promotions/clients/1/1/replay",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/promotions/clients/1/1/replay-policy",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/rules/catalog",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/rules",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/rules/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/rules",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "PATCH",
+    "route": "/rules/1/status",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "DELETE",
+    "route": "/rules/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/rules/test/event",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/crm",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "PUT",
+    "route": "/crm/updateCategory",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/recovery/alerts",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/recovery/sessions",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/recovery/sessions/9",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/recovery/sessions/9/exceptional-reviews",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/recovery/sessions/9/exceptional-reviews",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/recovery/exceptional-reviews/1/acknowledge",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/recovery/sessions/9/diagnose",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/recovery/sessions/9",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/recovery/jobs/1/reconcile-loads",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/recovery/jobs/1/run",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/recovery/batches",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/recovery/batches/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/recovery/batches/1/run",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/recovery/compensations",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/recovery/compensations.csv",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/recovery/sessions/9/resolution-options",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/recovery/sessions/9/resolutions",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/recovery/resolutions/1/approve",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/recovery/sessions/9/settlement",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/recovery/sessions/9/settlement-preview",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/recovery/settlements/1/approve",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/recovery/settlements/1/resume",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/recovery/settlements/1/release",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/recovery/settlements/1/collect-residual",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/card-security/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "PUT",
+    "route": "/card-security/1/enable",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "PUT",
+    "route": "/card-security/1/revoke",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "PUT",
+    "route": "/card-security/1/pin",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/card-security/1/authorize",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/health",
+    "authenticated": false,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/rules/pending-grants",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/rules/pending-grants/1/confirm",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/rules/created-report",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/rules/created-report/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/rules/created-report/1/executions",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "PUT",
+    "route": "/gateway/1/machine-configuration",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/gateway/player-display",
+    "authenticated": false,
+    "status": 401,
+    "message": "La firma o la fecha de la solicitud no son válidas."
+  },
+  {
+    "method": "GET",
+    "route": "/auth/session?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/countRegisterClientes?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/searchClient?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": "Clientes encontrados"
+  },
+  {
+    "method": "GET",
+    "route": "/kpis?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/kpis/daily?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/reporteMensual?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/rfid/AABBCCDD?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/sales/requests/request-not-created?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 404,
+    "message": "Solicitud aún no registrada"
+  },
+  {
+    "method": "GET",
+    "route": "/sales/1/receipt?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 404,
+    "message": "Comprobante no disponible"
+  },
+  {
+    "method": "GET",
+    "route": "/sales/audit?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/days?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/days/current?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/days/operationDate?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/cashier/reportByDate?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/cashier/currentSession?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 404,
+    "message": "No tienes una sesión de caja abierta"
+  },
+  {
+    "method": "GET",
+    "route": "/cashier/allSessionsPerDay?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/cashier/cashBalance?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/cashier/countOpenSessions?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/cashier/countClosedSessions?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/transacciones?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/dailyReport?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/sas/status?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/gateway/ping?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": "Servidor central disponible"
+  },
+  {
+    "method": "GET",
+    "route": "/gateway/1/commands/pending?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 401,
+    "message": "La firma o la fecha de la solicitud no son válidas."
+  },
+  {
+    "method": "GET",
+    "route": "/gateway/sas-events?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": "Eventos SAS obtenidos correctamente"
+  },
+  {
+    "method": "GET",
+    "route": "/gateway?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": "Gateways obtenidos correctamente"
+  },
+  {
+    "method": "GET",
+    "route": "/gateway/1/commands/history?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": "Historial de comandos obtenido"
+  },
+  {
+    "method": "GET",
+    "route": "/gateway/1/sas-events?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": "Eventos SAS obtenidos correctamente"
+  },
+  {
+    "method": "GET",
+    "route": "/gateway/1?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": "Gateway obtenido correctamente"
+  },
+  {
+    "method": "GET",
+    "route": "/gateway/1/events?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": "Historial obtenido correctamente"
+  },
+  {
+    "method": "GET",
+    "route": "/machines?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/machines/1/sas-events?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": "Eventos SAS obtenidos correctamente"
+  },
+  {
+    "method": "GET",
+    "route": "/machines/1?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/machine-sessions?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/machine-sessions/dailyReport?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/machine-sessions/monthlyReport?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/machine-sessions/machine/1?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/machine-sessions/client/1?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/machine-sessions/9?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/analytics/sessions?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/analytics/sessions/9?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/analytics/sessions/9/timeline?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/analytics/registrations?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/analytics/zones?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/analytics/client-machines?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/analytics/health?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/analytics/promotions?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/analytics/incidents?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/promotions?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/promotions/allPromotions?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/promotions/clients/reportByDate?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/promotions/clients/1?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/promotions/clients/1/active?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/promotions/clients/1/1/replay?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/rules/catalog?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/rules?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/rules/1?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 404,
+    "message": "Regla no encontrada"
+  },
+  {
+    "method": "GET",
+    "route": "/crm?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": "Clientes encontrados"
+  },
+  {
+    "method": "GET",
+    "route": "/recovery/alerts?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/recovery/sessions?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/recovery/sessions/9?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/recovery/sessions/9/exceptional-reviews?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/recovery/batches/1?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 409,
+    "message": "BATCH_NOT_FOUND"
+  },
+  {
+    "method": "GET",
+    "route": "/recovery/compensations?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/recovery/compensations.csv?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/recovery/sessions/9/resolution-options?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/recovery/sessions/9/settlement?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/card-security/1?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/health?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/rules/pending-grants?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/rules/created-report?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/rules/created-report/1?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 404,
+    "message": "Regla no encontrada."
+  },
+  {
+    "method": "GET",
+    "route": "/rules/created-report/1/executions?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 404,
+    "message": "Regla no encontrada."
+  },
+  {
+    "method": "GET",
+    "route": "/gateway/player-display?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 401,
+    "message": "La firma o la fecha de la solicitud no son válidas."
+  },
+  {
+    "method": "GET",
+    "route": "/sas/status?machineId=1",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/sas/status?machineId=1",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/sas/status?machineId=texto",
+    "authenticated": true,
+    "status": 400,
+    "message": "ID de máquina inválido"
+  },
+  {
+    "method": "GET",
+    "route": "/sas/status?machineId=999999",
+    "authenticated": true,
+    "status": 404,
+    "message": "Máquina no encontrada"
+  },
+  {
+    "method": "POST",
+    "route": "/promotions",
+    "authenticated": true,
+    "status": 201,
+    "message": "Promoción creada correctamente"
+  },
+  {
+    "method": "POST",
+    "route": "/auth/reauthenticate",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "PATCH",
+    "route": "/promotions/2/catalog-status",
+    "authenticated": true,
+    "status": 200,
+    "message": "Campaña actualizada"
+  },
+  {
+    "method": "DELETE",
+    "route": "/promotions/2",
+    "authenticated": true,
+    "status": 200,
+    "message": "Promoción sin asignaciones eliminada; auditoría conservada"
+  },
+  {
+    "method": "POST",
+    "route": "/rules",
+    "authenticated": true,
+    "status": 201,
+    "message": "Regla creada correctamente"
+  },
+  {
+    "method": "GET",
+    "route": "/rules/1",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "POST",
+    "route": "/rules/test/event",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "PATCH",
+    "route": "/rules/1/status",
+    "authenticated": true,
+    "status": 200,
+    "message": "Estado actualizado correctamente"
+  },
+  {
+    "method": "DELETE",
+    "route": "/rules/1",
+    "authenticated": true,
+    "status": 200,
+    "message": "Regla archivada correctamente"
+  },
+  {
+    "method": "GET",
+    "route": "/rules/pending-grants",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "POST",
+    "route": "/rules/pending-grants/1/confirm",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "POST",
+    "route": "/rules/pending-grants/1/confirm",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "POST",
+    "route": "/rules/pending-grants/abc/confirm",
+    "authenticated": true,
+    "status": 400,
+    "message": "Solicitud inválida"
+  },
+  {
+    "method": "POST",
+    "route": "/rules/pending-grants/999999/confirm",
+    "authenticated": true,
+    "status": 404,
+    "message": "Solicitud de promoción no encontrada"
+  },
+  {
+    "method": "POST",
+    "route": "/rules/test/event",
+    "authenticated": true,
+    "status": 404,
+    "message": "Cliente no encontrado"
+  },
+  {
+    "method": "POST",
+    "route": "/rules/test/event",
+    "authenticated": true,
+    "status": 400,
+    "message": "El evento debe coincidir con el de la regla"
+  },
+  {
+    "method": "POST",
+    "route": "/rules",
+    "authenticated": true,
+    "status": 201,
+    "message": "Regla creada correctamente"
+  },
+  {
+    "method": "GET",
+    "route": "/rules/created-report?startDate=2026-10-15&endDate=2026-10-15&search=3",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "DELETE",
+    "route": "/rules/3",
+    "authenticated": true,
+    "status": 200,
+    "message": "Regla archivada correctamente"
+  },
+  {
+    "method": "GET",
+    "route": "/rules/created-report/3",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/rules/created-report/3/executions",
+    "authenticated": true,
+    "status": 400,
+    "message": "Selecciona fecha inicial y final en formato AAAA-MM-DD."
+  },
+  {
+    "method": "GET",
+    "route": "/rules/created-report/3/executions?startDate=2026-10-15&endDate=2026-10-15&search=3",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/rules/created-report?startDate=2026-02-30&endDate=2026-03-01",
+    "authenticated": true,
+    "status": 400,
+    "message": "La fecha seleccionada no existe."
+  },
+  {
+    "method": "GET",
+    "route": "/rules/created-report/abc",
+    "authenticated": true,
+    "status": 400,
+    "message": "El identificador o la paginación no son válidos."
+  },
+  {
+    "method": "GET",
+    "route": "/promotions/clients/reportByDate?startDate=2026-10-15&endDate=2026-10-15&search=3",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  }
+]

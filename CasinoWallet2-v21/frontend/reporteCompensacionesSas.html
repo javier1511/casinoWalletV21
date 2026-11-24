@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Reporte de compensaciones SAS | CasinoWallet2</title>
+    </head>
+    <body class="recovery-layout">
+        <div class="menu-container"></div>
+        <main class="recovery-panel">
+            <header>
+                <h1>Compensaciones administrativas SAS</h1>
+                <p>
+                    Abonos extraordinarios autorizados por dos administradores
+                    cuando una carga AFT quedó con resultado desconocido.
+                </p>
+                <p class="recovery-note">
+                    Estos importes son gastos extraordinarios del casino. No son
+                    recuperaciones SAS confirmadas ni prueban que el dinero
+                    original nunca llegó a la máquina.
+                </p>
+                <a href="./operacionesSas.html">← Volver a Operaciones SAS</a>
+            </header>
+            <form id="report-filters" class="compensation-filters">
+                <label
+                    >Desde (día operativo) <input id="from" type="date"
+                /></label>
+                <label
+                    >Hasta (día operativo) <input id="to" type="date"
+                /></label>
+                <label
+                    >Sesión <input id="sessionId" type="number" min="1"
+                /></label>
+                <label
+                    >Máquina <input id="machineId" type="number" min="1"
+                /></label>
+                <label
+                    >Cliente <input id="clientId" type="number" min="1"
+                /></label>
+                <button type="submit">Consultar</button>
+                <button type="button" id="export-csv">Exportar CSV</button>
+            </form>
+            <p id="report-status" role="status" aria-live="polite"></p>
+            <section class="compensation-totals" aria-label="Totales">
+                <div>
+                    <strong id="report-count">0</strong
+                    ><span>Compensaciones</span>
+                </div>
+                <div>
+                    <strong id="report-total">$0.00</strong
+                    ><span>Total acreditado MXN</span>
+                </div>
+            </section>
+            <div class="compensation-table-wrap">
+                <table class="compensation-table">
+                    <thead>
+                        <tr>
+                            <th>Día operativo</th>
+                            <th>Sesión</th>
+                            <th>Máquina</th>
+                            <th>Cliente</th>
+                            <th>Importe</th>
+                            <th>Concepto</th>
+                            <th>Saldo antes</th>
+                            <th>Transferencia original</th>
+                        </tr>
+                    </thead>
+                    <tbody id="report-rows"></tbody>
+                </table>
+            </div>
+        </main>
+        <script type="module" src="./reporteCompensacionesSas.js"></script>
+    </body>
+</html>

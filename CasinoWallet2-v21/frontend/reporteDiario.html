@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Reporte diario</title>
+    </head>
+    <body>
+        <div class="report-container">
+            <div class="menu-container"></div>
+
+            <div class="Report">
+                <div class="sesion-data-container"></div>
+
+                <div class="report__text-container"></div>
+
+                <div class="report__dates-container">
+                    <div class="report__startAndEndDates-container"></div>
+                    <div class="report__search-button-container">
+                        <button class="report__search-button">Buscar</button>
+                    </div>
+                    <div class="export__button-container"></div>
+                </div>
+
+                <div class="daily-report__filter" id="daily-chart-options" hidden>
+                    <label for="daily-chart-section">Indicadores de la gráfica</label>
+                    <select id="daily-chart-section"></select>
+                </div>
+                <div class="report__chart-container"></div>
+
+                <div class="daily-report__filter">
+                    <label for="daily-table-section">Ir a una sección de la tabla</label>
+                    <select id="daily-table-section"></select>
+                </div>
+
+                <div
+                    class="report__table-container mobile-report-scroll daily-report-table"
+                    role="region"
+                    aria-label="Importes por día operativo"
+                    tabindex="0"
+                >
+                    <div class="daily-report__groups-container"></div>
+                    <div class="report__headers-container"></div>
+
+                    <div class="report__data-container"></div>
+                </div>
+            </div>
+        </div>
+
+        <script type="module" src="./reporteDiario.js"></script>
+    </body>
+</html>

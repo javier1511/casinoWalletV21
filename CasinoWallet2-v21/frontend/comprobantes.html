@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Comprobantes</title>
+        <link rel="stylesheet" href="styles.css" />
+    </head>
+    <body>
+        <div class="page-shell">
+            <div class="menu-container"></div>
+            <main class="page-content">
+                <h1>Comprobantes digitales</h1>
+                <p>
+                    Consulta por día operativo. Ver o imprimir el comprobante no
+                    realiza otro cobro.
+                </p>
+                <form id="receipt-search">
+                    <label
+                        >Día operativo<input
+                            id="receipt-date"
+                            type="date"
+                            required /></label
+                    ><button>Buscar</button>
+                </form>
+                <p id="receipt-status" role="status"></p>
+                <div id="receipt-list" class="receipt-list"></div>
+            </main>
+        </div>
+        <script type="module" src="comprobantes.js"></script>
+    </body>
+</html>

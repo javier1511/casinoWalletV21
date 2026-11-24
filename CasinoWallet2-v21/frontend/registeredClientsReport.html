@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Altas de clientes | CasinoWallet2</title>
+    </head>
+    <body>
+        <a class="skip-link" href="#main">Ir al contenido</a>
+        <div class="ops-layout">
+            <aside class="menu-container"></aside>
+            <main id="main" class="ops-page">
+                <header class="ops-header">
+                    <div>
+                        <p class="ops-eyebrow">CASINOWALLET · OPERACIÓN</p>
+                        <h1>Altas de clientes</h1>
+                        <p>
+                            Descubre qué fechas, días de la semana y horas
+                            generan más registros.
+                        </p>
+                    </div>
+                </header>
+                <p
+                    id="page-status"
+                    class="ops-status"
+                    role="status"
+                    aria-live="polite"
+                ></p>
+                <form id="filters" class="ops-filters">
+                    <label
+                        >Desde<input
+                            name="startDate"
+                            type="date"
+                            required /></label
+                    ><label
+                        >Hasta<input
+                            name="endDate"
+                            type="date"
+                            required /></label
+                    ><input
+                        type="hidden"
+                        name="basis"
+                        value="operating"
+                    /><label
+                        >Categoría<input
+                            name="category"
+                            type="number"
+                            min="1"
+                            max="20"
+                            placeholder="Todas" /></label
+                    ><button>Consultar</button
+                    ><button id="export" type="button" class="button-secondary">
+                        Exportar CSV
+                    </button>
+                </form>
+                <p id="report-note" class="ops-note"></p>
+                <section id="summary" class="ops-kpis"></section>
+                <section
+                    id="registrations-chart"
+                    class="analytics-chart-grid"
+                ></section>
+                <section id="rows" class="ops-table-wrap"></section>
+                <nav id="pager" class="ops-pager"></nav>
+                <section class="ops-panel">
+                    <h2>Comparación por día de la semana</h2>
+                    <p class="ops-note">
+                        Promedio por ocurrencia, incluyendo días sin registros.
+                    </p>
+                    <div id="weekdays"></div>
+                </section>
+                <section class="ops-panel">
+                    <h2>Hora real de registro</h2>
+                    <div id="hours"></div>
+                </section>
+            </main>
+        </div>
+        <script type="module" src="./registeredClientsReport.js"></script>
+    </body>
+</html>

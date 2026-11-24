@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Auditoría de operaciones</title>
+    </head>
+    <body>
+        <div class="page-shell">
+            <div class="menu-container"></div>
+            <main class="page-content audit-page" aria-labelledby="audit-title">
+                <header class="audit-heading">
+                    <h1 id="audit-title">Auditoría de operaciones</h1>
+                    <p id="audit-status" class="audit-caption" role="status">Consultando la copia de auditoría…</p>
+                </header>
+                <nav class="audit-sections" aria-label="Secciones de auditoría">
+                    <a href="?view=tickets">Tickets</a>
+                    <a href="?view=client">Por cliente</a>
+                    <a href="?view=consolidated">Consolidado</a>
+                    <a href="?view=date">Por fecha</a>
+                    <a id="audit-exclusion-link" href="?view=adjustments" hidden>Administración de ajustes</a>
+                </nav>
+
+                <section id="audit-tickets" class="audit-panel" aria-labelledby="audit-tickets-title">
+                    <h2 id="audit-tickets-title">Tickets</h2>
+                    <form id="audit-ticket-search" class="audit-form">
+                        <label>Día operativo inicial <input type="date" name="startDate" /></label>
+                        <label>Día operativo final (opcional) <input type="date" name="endDate" /></label>
+                        <label>ID de clientes, separados por coma <input name="clientIds" placeholder="Todos" /></label>
+                        <label>Folio <input name="folio" /></label>
+                        <label>Tipo de operación
+                            <select name="type">
+                                <option value="">Todos</option>
+                                <option value="deposit">Depósito</option>
+                                <option value="withdrawal">Retiro</option>
+                                <option value="replacement">Reposición de tarjeta</option>
+                                <option value="courtesy">Cortesía</option>
+                                <option value="promotion">Promoción</option>
+                                <option value="mixed">Operación mixta</option>
+                                <option value="other">Otra operación</option>
+                            </select>
+                        </label>
+                        <button>Buscar tickets</button>
+                    </form>
+                    <p id="audit-ticket-status" class="audit-caption" role="status"></p>
+                    <div class="audit-actions">
+                        <label class="audit-check"><input id="audit-ticket-select-page" type="checkbox" disabled /> Seleccionar esta página</label>
+                        <button id="audit-ticket-selected-pdf" type="button" class="button-secondary" disabled>PDF seleccionados</button>
+                        <button id="audit-ticket-all-pdf" type="button" class="button-secondary" disabled>PDF de la búsqueda</button>
+                    </div>
+                    <div id="audit-ticket-rows"></div>
+                    <nav id="audit-ticket-pages" class="ops-pager" aria-label="Páginas de tickets"></nav>
+                </section>
+
+                <section id="audit-reports" class="audit-panel" aria-labelledby="audit-reports-title" hidden>
+                    <h2 id="audit-reports-title">Reportes de clientes</h2>
+                    <form id="audit-report-search" class="audit-form">
+                        <label>Día operativo inicial <input type="date" name="startDate" required /></label>
+                        <label>Día operativo final (opcional) <input type="date" name="endDate" /></label>
+                        <label>ID de clientes, separados por coma <input name="clientIds" placeholder="Todos" /></label>
+                        <button>Generar reporte</button>
+                    </form>
+                    <p id="audit-report-status" class="audit-caption" role="status"></p>
+                    <div id="audit-report-results" hidden>
+                        <div class="audit-actions">
+                            <button id="audit-report-pdf" type="button" class="button-secondary">Exportar PDF</button>
+                            <button id="audit-report-xlsx" type="button" class="button-secondary">Exportar Excel</button>
+                            <button id="audit-report-facts" type="button" class="button-secondary">Ver movimientos</button>
+                        </div>
+                        <div id="audit-report-totals" class="audit-metrics" aria-label="Totales del periodo"></div>
+                        <section id="audit-report-client-section" aria-label="Desglose por cliente">
+                            <h3>Por cliente</h3>
+                            <div id="audit-report-clients"></div>
+                            <nav id="audit-report-client-pages" class="ops-pager" aria-label="Páginas por cliente"></nav>
+                        </section>
+                        <section id="audit-report-date-section" aria-label="Desglose por día operativo">
+                            <h3>Por día operativo</h3>
+                            <div id="audit-report-dates"></div>
+                            <nav id="audit-report-date-pages" class="ops-pager" aria-label="Páginas por fecha"></nav>
+                        </section>
+                    </div>
+                </section>
+
+                <section id="audit-exclusions" class="audit-panel" aria-labelledby="audit-exclusions-title" hidden>
+                    <h2 id="audit-exclusions-title">Administración de ajustes</h2>
+                    <p id="audit-exclusion-permission" class="audit-caption"></p>
+                    <form id="audit-client-search" class="audit-form">
+                        <label>Inicio de búsqueda <input type="date" name="startDate" required /></label>
+                        <label>Fin de búsqueda (opcional) <input type="date" name="endDate" /></label>
+                        <button>Buscar clientes</button>
+                    </form>
+                    <p id="audit-client-status" class="audit-caption" role="status"></p>
+                    <div class="audit-actions">
+                        <button id="audit-client-select-all" type="button" class="button-secondary" disabled>Seleccionar toda la búsqueda</button>
+                        <button id="audit-client-clear" type="button" class="button-secondary" disabled>Limpiar selección</button>
+                        <span id="audit-client-selected" aria-live="polite"></span>
+                    </div>
+                    <div id="audit-client-rows"></div>
+                    <nav id="audit-client-pages" class="ops-pager" aria-label="Páginas de clientes encontrados"></nav>
+
+                    <form id="audit-exclusion-preview" class="audit-form audit-form--separated">
+                        <label>Inicio del periodo a ajustar <input type="date" name="startDate" required /></label>
+                        <label>Fin del periodo a ajustar (opcional) <input type="date" name="endDate" /></label>
+                        <button id="audit-preview-button" disabled>Previsualizar ajuste</button>
+                    </form>
+                    <p id="audit-exclusion-status" class="audit-caption" role="status"></p>
+                    <div id="audit-exclusion-result" hidden>
+                        <div id="audit-exclusion-summary" class="audit-metrics"></div>
+                        <div id="audit-exclusion-warnings"></div>
+                        <div id="audit-exclusion-rows"></div>
+                        <form id="audit-exclusion-apply" class="audit-form">
+                            <label>Motivo <input name="reason" maxlength="1000" required /></label>
+                            <button id="audit-apply-button" type="submit" disabled>Confirmar ajuste</button>
+                        </form>
+                    </div>
+                </section>
+            </main>
+        </div>
+        <script type="module" src="auditoria.js"></script>
+    </body>
+</html>

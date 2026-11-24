@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Historial de ajustes y recuperación</title>
+    </head>
+    <body>
+        <div class="page-shell">
+            <div class="menu-container"></div>
+            <main class="page-content audit-page" aria-labelledby="audit-admin-title">
+                <header class="audit-heading">
+                    <h1 id="audit-admin-title">Historial de ajustes y recuperación</h1>
+                    <p id="audit-admin-status" class="audit-caption" role="status">Consultando la generación publicada…</p>
+                </header>
+                <nav class="audit-sections" aria-label="Administración de auditoría">
+                    <a href="#audit-sync">Sincronización</a>
+                    <a href="./auditoria.html?view=adjustments">Registrar ajuste</a>
+                    <a href="#audit-archive">Lotes y recuperaciones</a>
+                    <a href="#audit-excluded">Historial por movimiento</a>
+                </nav>
+
+                <section id="audit-sync" class="audit-panel" aria-labelledby="audit-sync-title">
+                    <h2 id="audit-sync-title">Sincronización</h2>
+                    <p class="audit-caption">Consulta la última publicación de la copia B o sincronízala ahora.</p>
+                    <div id="audit-sync-metrics" class="audit-metrics"></div>
+                    <div class="audit-actions">
+                        <button id="audit-sync-run" type="button">Sincronizar copia</button>
+                        <button id="audit-sync-refresh" type="button" class="button-secondary">Actualizar estado</button>
+                    </div>
+                    <p id="audit-sync-status" role="status"></p>
+                </section>
+
+                <section id="audit-archive" class="audit-panel" aria-labelledby="audit-archive-title">
+                    <h2 id="audit-archive-title">Lotes de ajustes</h2>
+                    <form id="audit-lot-search" class="audit-form">
+                        <label>Operación desde <input type="date" name="startDate" /></label>
+                        <label>Operación hasta <input type="date" name="endDate" /></label>
+                        <label>ID de cliente <input type="number" name="clientId" min="1" /></label>
+                        <label>ID de responsable <input type="number" name="actorId" min="1" /></label>
+                        <label>Estado
+                            <select name="status">
+                                <option value="">Todos</option>
+                                <option value="active">Activo</option>
+                                <option value="partially_restored">Recuperación parcial</option>
+                                <option value="restored">Recuperado</option>
+                            </select>
+                        </label>
+                        <button>Buscar lotes</button>
+                    </form>
+                    <p id="audit-lot-status" class="audit-caption" role="status"></p>
+                    <div id="audit-lot-rows"></div>
+                    <nav id="audit-lot-pages" class="ops-pager" aria-label="Páginas de lotes de ajustes"></nav>
+                </section>
+
+                <section id="audit-excluded" class="audit-panel" aria-labelledby="audit-excluded-title">
+                    <h2 id="audit-excluded-title">Historial por movimiento</h2>
+                    <p class="audit-caption">La fecha de operación corresponde al día operativo del movimiento. La fecha del ajuste corresponde al día en que se registró la corrección.</p>
+                    <form id="audit-excluded-search" class="audit-form">
+                        <label>Operación desde <input type="date" name="startDate" /></label>
+                        <label>Operación hasta <input type="date" name="endDate" /></label>
+                        <label>Ajuste desde <input type="date" name="excludedStartDate" /></label>
+                        <label>Ajuste hasta <input type="date" name="excludedEndDate" /></label>
+                        <label>ID de cliente <input type="number" name="clientId" min="1" /></label>
+                        <label>Lote <input name="lotId" /></label>
+                        <label>ID de responsable <input type="number" name="actorId" min="1" /></label>
+                        <label>Tipo de registro <select id="audit-excluded-type" name="recordType"><option value="">Todos</option></select></label>
+                        <label>Estado del ajuste
+                            <select name="status">
+                                <option value="all">Todos</option>
+                                <option value="active">Vigentes</option>
+                                <option value="restored">Revertidos</option>
+                            </select>
+                        </label>
+                        <button>Buscar movimientos</button>
+                    </form>
+                    <p id="audit-excluded-status" class="audit-caption" role="status"></p>
+                    <div class="audit-actions">
+                        <button id="audit-excluded-pdf" type="button" class="button-secondary" disabled>Exportar PDF</button>
+                        <button id="audit-excluded-xlsx" type="button" class="button-secondary" disabled>Exportar Excel</button>
+                    </div>
+                    <div id="audit-excluded-totals" class="audit-metrics"></div>
+                    <div id="audit-excluded-counts" class="audit-metrics" aria-label="Registros por tipo"></div>
+                    <details id="audit-excluded-client-details" hidden>
+                        <summary>Subtotales por cliente</summary>
+                        <div id="audit-excluded-client-rows"></div>
+                        <nav id="audit-excluded-client-pages" class="ops-pager" aria-label="Páginas por cliente"></nav>
+                    </details>
+                    <details id="audit-excluded-date-details" hidden>
+                        <summary>Subtotales por día operativo</summary>
+                        <div id="audit-excluded-date-rows"></div>
+                        <nav id="audit-excluded-date-pages" class="ops-pager" aria-label="Páginas por día operativo"></nav>
+                    </details>
+                    <div id="audit-excluded-rows"></div>
+                    <nav id="audit-excluded-pages" class="ops-pager" aria-label="Páginas del historial de ajustes"></nav>
+                </section>
+            </main>
+        </div>
+        <script type="module" src="auditoriaAdmin.js"></script>
+    </body>
+</html>

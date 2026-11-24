@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Reporte de promociones por fecha</title>
+    </head>
+    <body>
+        <div class="promotionReport-container">
+            <div class="menu-container"></div>
+
+            <div class="promotionReport">
+                <div class="sesion-data-container"></div>
+
+                <div class="report__text-container"></div>
+
+                <div class="report__dates-container">
+                    <div
+                        class="promotionReport__startAndEndDates-container"
+                    ></div>
+
+                    <div class="report__buttons-container">
+                        <div class="report__search-button-container">
+                            <button class="report__search-button">
+                                Buscar
+                            </button>
+                        </div>
+
+                        <div class="export__button-container"></div>
+                    </div>
+                </div>
+
+                <div class="promotionReportByDate__chart-container"></div>
+
+                <p id="promotionReportStatus" role="status">
+                    Selecciona las fechas operativas y presiona Buscar.
+                </p>
+                <div class="promotion-activity__table">
+                    <div class="promotionReportByDate__headers-container"></div>
+                    <div class="promotionReportByDate__fetch"></div>
+                </div>
+            </div>
+        </div>
+
+        <script type="module" src="./promotionReportByDate.js"></script>
+    </body>
+</html>

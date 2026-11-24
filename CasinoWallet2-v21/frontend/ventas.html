@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Ventas</title>
+    </head>
+    <body>
+        <div class="ventasContainer">
+            <div class="menu-container"></div>
+
+            <div class="ventas">
+                <div class="ventas__header-container">
+                    <div class="ventas__text-container"></div>
+                    <div class="ventas__date-container">
+                        <div class="ventas__header-date-container"></div>
+                        <div class="ventas__header-time-container"></div>
+                    </div>
+                </div>
+
+                <div class="ventas__client-container">
+                    <div class="ventas__client-title-container"></div>
+                    <div class="ventas__client-search-container">
+                        <div class="ventas__client-input-container"></div>
+                        <div class="ventas__client-button-container">
+                            <button class="ventas__client-button">
+                                Buscar
+                            </button>
+                        </div>
+                    </div>
+                    <a class="sales-replacement-link" href="#sales-card-replacement">
+                        Ir a reposición de tarjeta
+                    </a>
+
+                    <div class="ventas__fetch-main-container">
+                        <div class="ventas__client-fetch-container"></div>
+                        <div class="ventas__promotions-container"></div>
+                    </div>
+                </div>
+
+                <div class="ventas__operational-container">
+                    <div class="ventas__operational-time-container">
+                        <div
+                            class="ventas__operational-time-title-container"
+                        ></div>
+                        <div class="ventas__operationa-time-main-container">
+                            <div
+                                class="ventas__operational-fecha-container"
+                            ></div>
+                            <div
+                                class="ventas__operational-hora-container"
+                            ></div>
+                        </div>
+                    </div>
+
+                    <div class="ventas__operational-user-container">
+                        <div
+                            class="ventas__operational-user-title-container"
+                        ></div>
+                        <div
+                            class="ventas__operational-user-data-container"
+                        ></div>
+                    </div>
+                </div>
+
+                <div class="ventas__amounts-container">
+                    <div class="ventas__amounts-title-container"></div>
+
+                    <section class="ventas__amounts-main-inputs-container" aria-labelledby="sales-income-title">
+                        <h3 id="sales-income-title">Ingresos de caja</h3>
+                        <div class="ventas__amounts-inputs-container">
+                            <div
+                                class="ventas__amounts-inputs-fondo-container"
+                            ></div>
+                            <div
+                                class="ventas__amounts-inputs-efectivo-container"
+                            ></div>
+                            <div
+                                class="ventas__amounts-inputs-tarjeta-container"
+                            ></div>
+                            <div
+                                class="ventas__amounts-inputs-dolares-container"
+                            ></div>
+                        </div>
+                        <div
+                            id="sales-card-replacement"
+                            class="ventas__amounts-inputs-reposicion-container"
+                            tabindex="-1"
+                        ></div>
+                    </section>
+
+                    <section class="sales-other-amounts" aria-labelledby="sales-payout-title">
+                        <h3 id="sales-payout-title">Pagos y salidas</h3>
+                        <div class="sales-other-grid">
+                            <div class="ventas__amounts-inputs-pago-container"></div>
+                            <div class="ventas__amounts-inputs-pago-promocion-retirable-container"></div>
+                            <div class="ventas__amounts-inputs-pago-cortesia-container"></div>
+                            <div class="ventas__amounts-inputs-jackpot-container"></div>
+                        </div>
+                    </section>
+
+                    <section class="sales-other-amounts" aria-labelledby="sales-benefits-title">
+                        <h3 id="sales-benefits-title">Promoción y cortesía</h3>
+                        <div class="sales-other-grid">
+                            <div class="ventas__amounts-inputs-promocion-container"></div>
+                            <div class="ventas__amounts-inputs-cortesia-container"></div>
+                        </div>
+                    </section>
+
+                    <section class="sales-amount-summary" aria-labelledby="sales-amount-summary-title" aria-live="polite">
+                        <h3 id="sales-amount-summary-title">Resumen del depósito y reposición</h3>
+                        <dl>
+                            <div><dt>Depósito recibido</dt><dd data-sale-amount="gross">—</dd></div>
+                            <div><dt>Base del depósito</dt><dd data-sale-amount="base">—</dd></div>
+                            <div><dt>Reserva</dt><dd data-sale-amount="reserve">—</dd></div>
+                            <div><dt>Custodia (comprobante)</dt><dd data-sale-amount="custody">—</dd></div>
+                            <div><dt>Reposición de tarjeta</dt><dd data-sale-amount="replacement">—</dd></div>
+                        </dl>
+                    </section>
+
+                    <div class="ventas__amount-button-container">
+                        <button class="ventas__amount-button">Vender</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="calculadora-container">
+                <div class="calculadora">
+                    <div class="calculadora__display">0</div>
+
+                    <div class="calculadora__buttons-container">
+                        <button
+                            id="1"
+                            class="calculadora__button"
+                            data-value="1"
+                        >
+                            1
+                        </button>
+
+                        <button
+                            id="2"
+                            class="calculadora__button"
+                            data-value="2"
+                        >
+                            2
+                        </button>
+
+                        <button
+                            id="3"
+                            class="calculadora__button"
+                            data-value="3"
+                        >
+                            3
+                        </button>
+
+                        <button
+                            id="4"
+                            class="calculadora__button"
+                            data-value="4"
+                        >
+                            4
+                        </button>
+
+                        <button
+                            id="5"
+                            class="calculadora__button"
+                            data-value="5"
+                        >
+                            5
+                        </button>
+
+                        <button
+                            id="6"
+                            class="calculadora__button"
+                            data-value="6"
+                        >
+                            6
+                        </button>
+
+                        <button
+                            id="7"
+                            class="calculadora__button"
+                            data-value="7"
+                        >
+                            7
+                        </button>
+
+                        <button
+                            id="8"
+                            class="calculadora__button"
+                            data-value="8"
+                        >
+                            8
+                        </button>
+
+                        <button
+                            id="9"
+                            class="calculadora__button"
+                            data-value="9"
+                        >
+                            9
+                        </button>
+
+                        <button
+                            id="0"
+                            class="calculadora__button"
+                            data-value="0"
+                        >
+                            0
+                        </button>
+
+                        <button class="calculadora__button" id="clear-btn">
+                            C
+                        </button>
+
+                        <button class="calculadora__button" id="enter-btn">
+                            OK
+                        </button>
+                        <button
+                            class="calculadora__button"
+                            type="button"
+                            data-value="."
+                            aria-label="Separador decimal"
+                            hidden
+                        >
+                            .
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <script type="module" src="./ventas.js"></script>
+    </body>
+</html>

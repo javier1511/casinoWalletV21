@@ -1,0 +1,76 @@
+{
+  "note": "Tramas LP19 de sesi\u00f3n 14; sin datos personales. Unidad contable 0.01.",
+  "startedAt": "2026-11-04T22:19:38.940Z",
+  "start": {
+    "coinIn": 44669675,
+    "coinOut": 4971575,
+    "gamesPlayed": 1167410
+  },
+  "frames": [
+    {
+      "observedAt": "2026-11-04T22:20:10.010Z",
+      "sequenceId": 77,
+      "rawResponseHex": "011944674675049715754521154200000000011674126E33"
+    },
+    {
+      "observedAt": "2026-11-04T22:20:11.302Z",
+      "sequenceId": 78,
+      "rawResponseHex": "01194467717504971575452115420000000001167413F0CB"
+    },
+    {
+      "observedAt": "2026-11-04T22:20:12.598Z",
+      "sequenceId": 79,
+      "rawResponseHex": "01194467967504971575452115420000000001167414D7EE"
+    },
+    {
+      "observedAt": "2026-11-04T22:20:13.892Z",
+      "sequenceId": 80,
+      "rawResponseHex": "01194467967504971575452115420000000001167414D7EE"
+    },
+    {
+      "observedAt": "2026-11-04T22:20:17.695Z",
+      "sequenceId": 81,
+      "rawResponseHex": "011944684675049715754521154200000000011674168A2F"
+    },
+    {
+      "observedAt": "2026-11-04T22:20:18.995Z",
+      "sequenceId": 82,
+      "rawResponseHex": "0119446871750497157545211542000000000116741714D7"
+    },
+    {
+      "observedAt": "2026-11-04T22:20:20.288Z",
+      "sequenceId": 83,
+      "rawResponseHex": "011944689675049715754521154200000000011674187B7E"
+    },
+    {
+      "observedAt": "2026-11-04T22:20:24.716Z",
+      "sequenceId": 84,
+      "rawResponseHex": "011944689675049715754521154200000000011674187B7E"
+    },
+    {
+      "observedAt": "2026-11-04T22:20:29.150Z",
+      "sequenceId": 85,
+      "rawResponseHex": "0119446946750497157545211542000000000116742076E8"
+    },
+    {
+      "observedAt": "2026-11-04T22:20:30.446Z",
+      "sequenceId": 86,
+      "rawResponseHex": "011944697175049725754521154200000000011674218063"
+    },
+    {
+      "observedAt": "2026-11-04T22:20:38.945Z",
+      "sequenceId": 87,
+      "rawResponseHex": "01194469717504974325452115420000000001167421BCB2"
+    },
+    {
+      "observedAt": "2026-11-04T22:20:42.120Z",
+      "sequenceId": 88,
+      "rawResponseHex": "0119447021750497432545211542000000000116742362F0"
+    },
+    {
+      "observedAt": "2026-11-04T22:21:09.121Z",
+      "sequenceId": 89,
+      "rawResponseHex": "011944702175050175754521154200000000011674238A1F"
+    }
+  ]
+}

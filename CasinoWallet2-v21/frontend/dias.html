@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Dias operativos</title>
+    </head>
+    <body>
+        <div class="dias-container">
+            <div class="menu-container"></div>
+            <div class="dias">
+                <div class="cajeros__sesion-data-container">
+                    <div class="dias__date-container"></div>
+                    <div class="dias__time-container"></div>
+                </div>
+                <div class="dias__text-container">
+                    <div class="dias__title-container"></div>
+                    <div class="dias__button-container">
+                        <div class="dias__button-main-container">
+                            <button id="openDay" class="dias__button">
+                                + Abrir dia operativo
+                            </button>
+                        </div>
+                        <div class="dias__button-main-container">
+                            <button id="closeDay" class="dias__button">
+                                + Cerrar dia operativo
+                            </button>
+                        </div>
+                        <div class="dias__button-main-container">
+                            <button id="reopenDay" class="dias__button">
+                                + reabrir dia operativo
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dias__cards-container">
+                    <div class="dias__cards-open"></div>
+
+                    <div class="dias__cards-openTime"></div>
+                    <div class="dias__cards-closingTime"></div>
+                    <div class="dias__cards-status"></div>
+                    <div class="dias__cards-openBy"></div>
+                    <div class="dias__cards-closeBy"></div>
+                </div>
+
+                <div class="dias__history-container">
+                    <div class="dias__history-header-container">
+                        <div class="dias__history-header-title-container"></div>
+                        <div class="dias__history-header-search-container">
+                            <div
+                                class="dias__history-header-dates-container"
+                            ></div>
+                            <div class="dias__history-header-button-container">
+                                <button class="dias__history-header-button">
+                                    Buscar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="dias__history-headers-container"></div>
+
+                    <div class="dias__history-fetch-container"></div>
+                </div>
+            </div>
+        </div>
+
+        <script type="module" src="./dias.js"></script>
+    </body>
+</html>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Estado y bloqueo de tarjetas | CasinoWallet2</title>
+    </head>
+    <body class="recovery-layout">
+        <div class="menu-container"></div>
+        <main class="recovery-panel card-panel">
+            <h1>Estado y bloqueo de tarjetas</h1>
+            <p class="recovery-note">
+                El cliente pasa su tarjeta directamente en la máquina. La
+                primera lectura abre la sesión; la segunda retira los créditos y
+                cierra, siempre que los fondos y las confirmaciones estén
+                conciliados. No requiere PIN ni permiso previo de caja.
+            </p>
+
+            <section class="card-security-form" aria-label="Consultar tarjeta">
+                <div id="card-client"></div>
+                <button type="button" id="card-consult">
+                    Consultar tarjeta
+                </button>
+            </section>
+            <p
+                role="status"
+                id="card-status"
+                class="card-status"
+                aria-live="polite"
+            >
+                Indica el ID del cliente para consultar su tarjeta.
+            </p>
+
+            <section
+                id="card-administration"
+                class="card-administration"
+                aria-labelledby="card-admin-title"
+                hidden
+            >
+                <h2 id="card-admin-title">Administración de la tarjeta</h2>
+                <p>
+                    Usa este apartado solo para bloquear una tarjeta extraviada
+                    o rehabilitarla después de revisarla.
+                </p>
+                <div class="card-security-form">
+                    <div id="card-reason"></div>
+                </div>
+                <div class="recovery-actions">
+                    <button type="button" id="card-enable">
+                        Rehabilitar tarjeta
+                    </button>
+                    <button type="button" id="card-revoke" class="card-revoke">
+                        Bloquear tarjeta
+                    </button>
+                </div>
+                <p class="card-help">
+                    La autorización del operador se confirma dentro de la
+                    aplicación y se reutiliza durante cinco minutos. No es un
+                    PIN del cliente.
+                </p>
+            </section>
+
+            <aside class="card-risk" aria-label="Alcance de la seguridad RFID">
+                <strong>Identificación por UID</strong>
+                <p>
+                    Los controles de cuenta, sesión y gateway no autentican el
+                    chip físico. Esta versión no puede distinguir una tarjeta
+                    original de una copia que emita el mismo UID.
+                </p>
+            </aside>
+        </main>
+        <script type="module" src="./seguridadTarjetas.js"></script>
+    </body>
+</html>

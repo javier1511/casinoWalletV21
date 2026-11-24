@@ -1,0 +1,15 @@
+{
+    "name": "casinowallet2-ui-tests",
+    "private": true,
+    "scripts": {
+        "test": "node browser.cjs",
+        "test:reports": "node --experimental-vm-modules reporting-dom.cjs",
+        "test:promotions-menu": "node --experimental-vm-modules promotions-menu-dom.cjs",
+        "test:reports-wallets": "node --experimental-vm-modules reports-wallets-dom.cjs",
+        "test:audit": "node audit-browser.cjs"
+    },
+    "devDependencies": {
+        "playwright": "1.51.1",
+        "jsdom": "26.1.0"
+    }
+}

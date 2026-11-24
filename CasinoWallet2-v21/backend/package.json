@@ -1,0 +1,51 @@
+{
+    "name": "backend",
+    "version": "4.0.0",
+    "description": "CasinoWallet2: backend y comprobantes digitales",
+    "main": "build/index.js",
+    "scripts": {
+        "build": "node scripts/clean-build.cjs && babel src --out-dir build --copy-files",
+        "dev": "nodemon --watch src --watch .env --ext js,json,env --exec babel-node src/index.js",
+        "start": "node build/index.js",
+        "test:recovery": "node scripts/pruebas_recuperacion.cjs",
+        "heroku-postbuild": "npm run build",
+        "test:integrated": "node --test tests/integrated.test.mjs",
+        "setup:admin": "node scripts/crear_admin.cjs",
+        "setup:audit-user": "node scripts/crear_usuario_auditoria.cjs",
+        "backup": "node scripts/backup.cjs",
+        "test:promotions": "node --test tests/promotions-rules-matrix.test.mjs tests/promotions-rules-operating-day.test.mjs tests/promotions-rules-db.test.mjs tests/promotion-rules-v15.test.mjs tests/promotion-campaign-rules.integration.test.mjs",
+        "test:operations": "node --test --test-concurrency=1 tests/operations.test.mjs",
+        "test:all": "node --test --test-concurrency=1 tests/*.test.mjs",
+        "test:resolution": "node --test tests/session-resolution.test.mjs",
+        "test:campaign-rules": "node --test --test-concurrency=1 tests/promotion-campaign-rules.integration.test.mjs tests/promotions-rules-db.test.mjs tests/promotions-rules-matrix.test.mjs tests/promotions-rules-operating-day.test.mjs tests/promotion-replay.integration.test.mjs tests/promotion-wager-progress.test.mjs tests/rules-fixes-regression.test.mjs",
+        "setup:database": "node scripts/crear_base_nueva.cjs",
+        "test:gateway": "node --test tests/dispatch.test.mjs"
+    },
+    "keywords": [],
+    "author": "",
+    "license": "ISC",
+    "type": "module",
+    "dependencies": {
+        "bcryptjs": "^3.0.3",
+        "better-sqlite3": "^12.10.0",
+        "cors": "^2.8.6",
+        "dotenv": "^17.4.2",
+        "exceljs": "4.4.0",
+        "express": "^5.2.1",
+        "express-fileupload": "^1.5.2",
+        "helmet": "^8.2.0",
+        "jsonwebtoken": "^9.0.3",
+        "morgan": "^1.11.0",
+        "pdfkit": "0.17.2"
+    },
+    "devDependencies": {
+        "@babel/cli": "^7.29.7",
+        "@babel/core": "^7.29.7",
+        "@babel/node": "^7.29.7",
+        "@babel/preset-env": "^7.29.7",
+        "nodemon": "^3.1.14"
+    },
+    "engines": {
+        "node": ">=22.16 <25"
+    }
+}

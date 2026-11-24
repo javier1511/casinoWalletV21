@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Kpis diarios</title>
+    </head>
+    <body>
+        <div class="kpisDaily-container">
+            <div class="menu-container"></div>
+
+            <div class="kpisDaily">
+                <div class="report__text-container"></div>
+
+                <div class="kpisDaily__search-container">
+                    <div class="kpisDaily__search-input-container"></div>
+                    <div class="kpisDaily__search-button-container">
+                        <button class="kpisDaily__search-button">Buscar</button>
+                    </div>
+                    <div class="export__button-container"></div>
+                </div>
+
+                <div class="kpisDaily__chart-container"></div>
+
+                <div
+                    class="report-scroll-table kpisDaily__table-container"
+                    role="region"
+                    aria-label="Resultados: desplaza la tabla para consultar todas las columnas"
+                    tabindex="0"
+                >
+                    <div class="kpisDaily__headers-container"></div>
+                    <div class="kpisDaily__data-container"></div>
+                </div>
+            </div>
+        </div>
+
+        <script type="module" src="clientsKpisDaily.js"></script>
+    </body>
+</html>

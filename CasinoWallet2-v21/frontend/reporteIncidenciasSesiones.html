@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Incidencias y ajustes de sesiones | CasinoWallet2</title>
+    </head>
+    <body>
+        <a class="skip-link" href="#main">Ir al contenido</a>
+        <div class="ops-layout">
+            <aside class="menu-container"></aside>
+            <main id="main" class="ops-page">
+                <header class="ops-header">
+                    <div>
+                        <p class="ops-eyebrow">CASINOWALLET · REPORTES</p>
+                        <h1>Incidencias y ajustes de sesiones</h1>
+                        <p>
+                            Actividad real, recuperaciones y ajustes
+                            administrativos separados. La auditoría permanece
+                            después del cierre.
+                        </p>
+                    </div>
+                </header>
+                <p
+                    id="page-status"
+                    class="ops-status"
+                    role="status"
+                    aria-live="polite"
+                ></p>
+                <form id="filters" class="ops-filters">
+                    <label
+                        >Día operativo inicial<input
+                            type="date"
+                            name="startDate"
+                    /></label>
+                    <label
+                        >Día operativo final<input type="date" name="endDate"
+                    /></label>
+                    <label
+                        >Sesión<input type="number" min="1" name="sessionId"
+                    /></label>
+                    <label
+                        >Máquina<input type="number" min="1" name="machineId"
+                    /></label>
+                    <label
+                        >Cliente<input type="number" min="1" name="clientId"
+                    /></label>
+                    <button type="submit">Consultar</button>
+                </form>
+                <div class="ops-toolbar">
+                    <button id="export-all" type="button">
+                        Exportar todo el filtro</button
+                    ><button id="print" class="button-secondary" type="button">
+                        Imprimir reporte
+                    </button>
+                </div>
+                <div id="report"></div>
+                <div id="pager" class="ops-pager"></div>
+            </main>
+        </div>
+        <script type="module" src="./reporteIncidenciasSesiones.js"></script>
+    </body>
+</html>

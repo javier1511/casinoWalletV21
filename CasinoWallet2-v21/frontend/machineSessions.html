@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Sesiones de máquinas | CasinoWallet2</title>
+    </head>
+    <body>
+        <a class="skip-link" href="#main">Ir al contenido</a>
+        <div class="ops-layout">
+            <aside class="menu-container"></aside>
+            <main id="main" class="ops-page">
+                <header class="ops-header">
+                    <div>
+                        <p class="ops-eyebrow">CASINOWALLET · OPERACIÓN</p>
+                        <h1>Sesiones de máquinas</h1>
+                        <p>
+                            Clientes, fondos y evidencia en un mismo lugar. Las
+                            sesiones fallidas conservan su expediente.
+                        </p>
+                    </div>
+                </header>
+                <p
+                    id="page-status"
+                    class="ops-status"
+                    role="status"
+                    aria-live="polite"
+                ></p>
+
+                <section
+                    id="summary"
+                    class="ops-kpis"
+                    aria-label="Indicadores"
+                ></section>
+                <form id="filters" class="ops-filters">
+                    <label
+                        >Estado<select name="status">
+                            <option value="all">Todas</option>
+                            <option value="active">Activas</option>
+                            <option value="incident">Con incidencias</option>
+                            <option value="completed">Completadas</option>
+                            <option value="cancelled">Canceladas</option>
+                        </select></label
+                    >
+                    <label
+                        >Desde (día operativo)<input
+                            type="date"
+                            name="startDate"
+                            required
+                    /></label>
+                    <label
+                        >Hasta (día operativo)<input
+                            type="date"
+                            name="endDate"
+                            required
+                    /></label>
+                    <label
+                        >Cliente ID<input
+                            type="number"
+                            min="1"
+                            step="1"
+                            name="clientId"
+                            placeholder="Todos"
+                    /></label>
+                    <label
+                        >Máquina ID<input
+                            type="number"
+                            min="1"
+                            step="1"
+                            name="machineId"
+                            placeholder="Todas"
+                    /></label>
+                    <button type="submit">Consultar</button>
+                    <button type="button" id="export" class="button-secondary">
+                        Exportar página CSV
+                    </button>
+                </form>
+                <div class="ops-toolbar">
+                    <label class="ops-check"
+                        ><input id="live" type="checkbox" /> Actualizar cada 30
+                        segundos</label
+                    ><span>Consulta de solo lectura</span>
+                </div>
+                <p class="ops-note">
+                    El crédito observado no es un retiro. “Sin verificar” nunca
+                    significa cero. El resultado provisional requiere unidad
+                    contable y medidores válidos.
+                </p>
+                <section
+                    id="rows"
+                    class="ops-table-wrap"
+                    aria-label="Sesiones"
+                ></section>
+                <nav
+                    id="pager"
+                    class="ops-pager"
+                    aria-label="Páginas de sesiones"
+                ></nav>
+            </main>
+        </div>
+        <script type="module" src="./machineSessions.js"></script>
+    </body>
+</html>

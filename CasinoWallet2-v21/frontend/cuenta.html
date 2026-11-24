@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Mi cuenta | CasinoWallet2</title>
+    </head>
+    <body>
+        <div class="page-shell">
+            <div class="menu-container"></div>
+            <main class="page-content">
+                <h1>Mi cuenta</h1>
+                <p id="account-user"></p>
+                <p>
+                    Tu acceso se gestiona desde el navegador. No necesitas
+                    copiar tokens.
+                </p>
+                <form id="password-form" class="account-form">
+                    <label
+                        >Contraseña actual<input
+                            name="currentPassword"
+                            type="password"
+                            autocomplete="current-password"
+                            required /></label
+                    ><label
+                        >Nueva contraseña<input
+                            name="newPassword"
+                            type="password"
+                            autocomplete="new-password"
+                            minlength="12"
+                            required /></label
+                    ><label
+                        >Repite la nueva contraseña<input
+                            name="confirmation"
+                            type="password"
+                            autocomplete="new-password"
+                            minlength="12"
+                            required
+                    /></label>
+                    <p>
+                        Usa al menos 12 caracteres. Cambiarla cerrará tus otras
+                        sesiones.
+                    </p>
+                    <button type="submit">Cambiar contraseña</button>
+                </form>
+                <p id="account-message" role="status"></p>
+            </main>
+        </div>
+        <script type="module" src="./cuenta.js"></script>
+    </body>
+</html>

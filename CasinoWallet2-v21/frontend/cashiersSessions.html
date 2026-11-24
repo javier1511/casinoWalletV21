@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Sesiones de cajeros</title>
+    </head>
+    <body>
+        <div class="cajeros-container">
+            <div class="cajeros-container__menu-container"></div>
+            <div class="cajeros">
+                <div class="cajeros__sesion-data-container"></div>
+
+                <div class="cajeros__text-container">
+                    <div class="cajeros__title-container"></div>
+
+                    <div class="cajeros__buttons-container">
+                        <div class="cajeros__button-container">
+                            <button class="cajeros__button">
+                                + Nueva sesion
+                            </button>
+                        </div>
+
+                        <div class="cajeros__button-container">
+                            <button
+                                id="closeSessionButton"
+                                class="cajeros__button"
+                            >
+                                - Cerrar sesion
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="cajeros__cards-container">
+                    <div class="cajeros__cards-sessions"></div>
+                    <div class="cajeros__cards-sessions-open"></div>
+                    <div class="cajeros__cards-sessions-close"></div>
+                    <div class="cajeros__cards-sessions-enCaja"></div>
+
+                    <div class="cajeros__cards-sessions-netwin"></div>
+                    <div class="cajeros__cards-sessions-fondo"></div>
+                    <div class="cajeros__cards-sessions-efectivo"></div>
+                    <div class="cajeros__cards-sessions-tarjeta"></div>
+                    <div class="cajeros__cards-sessions-dolares"></div>
+                    <div class="cajeros__cards-sessions-reposicion"></div>
+                </div>
+
+                <div class="cajero__history-container">
+                    <div class="cajero__history-header-container">
+                        <div
+                            class="cajero__history-header-title-container"
+                        ></div>
+                        <div class="cajero__history-header-search-container">
+                            <div
+                                class="cajero__history-header-dates-container"
+                            ></div>
+                            <div
+                                class="cajero__history-header-button-container"
+                            >
+                                <button class="dias__history-header-button">
+                                    Buscar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="cajero__history-headers-container"></div>
+
+                    <div class="cajero__history-fetch-container"></div>
+                </div>
+            </div>
+        </div>
+        <script type="module" src="./cashiersSessions.js"></script>
+    </body>
+</html>

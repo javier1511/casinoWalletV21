@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Kpis por fecha y rfid</title>
+    </head>
+    <body>
+        <div class="kpisContainer">
+            <div class="menu-container"></div>
+
+            <div class="kpis">
+                <div class="report__text-container"></div>
+
+                <div class="kpis__search-container">
+                    <div class="kpis__search-input-container"></div>
+                    <div class="kpis__search-button-container">
+                        <button class="kpis__search-button">Buscar</button>
+                    </div>
+                    <div class="export__button-container"></div>
+                </div>
+
+                <div class="kpis__chart-container"></div>
+
+                <div
+                    class="report-scroll-table kpis__table-container"
+                    role="region"
+                    aria-label="Resultados: desplaza la tabla para consultar todas las columnas"
+                    tabindex="0"
+                >
+                    <div class="kpis__headers-container"></div>
+                    <div class="kpis__data-container"></div>
+                </div>
+            </div>
+        </div>
+
+        <script type="module" src="./clientsKpisByDateAndRfid.js"></script>
+    </body>
+</html>

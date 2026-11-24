@@ -1,0 +1,416 @@
+export const allowedRuleParameters = [
+    {
+        key: "birth_date",
+        label: "Fecha de nacimiento",
+        type: "date",
+        group: "client",
+    },
+    {
+        key: "age",
+        label: "Edad",
+        type: "number",
+        group: "client",
+    },
+    {
+        key: "gender",
+        label: "Género",
+        type: "text",
+        group: "client",
+    },
+    {
+        key: "registration_date",
+        label: "Fecha de registro",
+        type: "date",
+        group: "client",
+    },
+    {
+        key: "registration_time",
+        label: "Hora de registro",
+        type: "time",
+        group: "client",
+    },
+    {
+        key: "registration_days",
+        label: "Días desde registro",
+        type: "number",
+        group: "client",
+    },
+    {
+        key: "current_category",
+        label: "Categoría actual",
+        type: "text",
+        group: "client",
+    },
+    {
+        key: "balance",
+        label: "Saldo",
+        type: "number",
+        group: "client",
+    },
+    {
+        key: "promotion_balance",
+        label: "Saldo promocional",
+        type: "number",
+        group: "client",
+    },
+    {
+        key: "promotion_withdrawable_balance",
+        label: "Promoción retirable",
+        type: "number",
+        group: "client",
+    },
+    {
+        key: "courtesy_balance",
+        label: "Cortesía",
+        type: "number",
+        group: "client",
+    },
+    {
+        key: "deposit_amount",
+        label: "Monto del depósito actual",
+        type: "number",
+        group: "sales",
+    },
+    {
+        key: "total_deposits",
+        label: "Depósitos acumulados",
+        type: "number",
+        group: "sales",
+        period: true,
+    },
+    {
+        key: "deposit_count",
+        label: "Cantidad de depósitos",
+        type: "number",
+        group: "sales",
+        period: true,
+    },
+    {
+        key: "average_deposit",
+        label: "Promedio de depósito",
+        type: "number",
+        group: "sales",
+        period: true,
+    },
+    {
+        key: "cash_deposits",
+        label: "Depósitos en efectivo",
+        type: "number",
+        group: "sales",
+        period: true,
+    },
+    {
+        key: "card_deposits",
+        label: "Depósitos con tarjeta",
+        type: "number",
+        group: "sales",
+        period: true,
+    },
+    {
+        key: "dollar_deposits",
+        label: "Depósitos en dólares",
+        type: "number",
+        group: "sales",
+        period: true,
+    },
+    {
+        key: "deposit_time",
+        label: "Hora del depósito actual",
+        type: "time",
+        group: "sales",
+    },
+    {
+        key: "deposit_weekday",
+        label: "Día del depósito actual",
+        type: "number",
+        group: "sales",
+    },
+    {
+        key: "last_deposit_date",
+        label: "Fecha del último depósito",
+        type: "date",
+        group: "sales",
+    },
+    {
+        key: "last_deposit_days",
+        label: "Días desde el último depósito",
+        type: "number",
+        group: "sales",
+    },
+    {
+        key: "coin_in",
+        label: "Coin in acumulado de sesiones terminadas",
+        type: "number",
+        group: "game",
+        period: true,
+    },
+    {
+        key: "coin_out",
+        label: "Premios acumulados de sesiones terminadas",
+        type: "number",
+        group: "game",
+        period: true,
+    },
+    {
+        key: "machine_win",
+        label: "Ganancia de máquina",
+        type: "number",
+        group: "game",
+        period: true,
+    },
+    {
+        key: "games_played",
+        label: "Juegos realizados",
+        type: "number",
+        group: "game",
+        period: true,
+    },
+    {
+        key: "session_count",
+        label: "Número de sesiones",
+        type: "number",
+        group: "game",
+        period: true,
+    },
+    {
+        key: "average_coin_in",
+        label: "Coin-in promedio por sesión",
+        type: "number",
+        group: "game",
+        period: true,
+    },
+    {
+        key: "last_game_date",
+        label: "Fecha de última sesión",
+        type: "date",
+        group: "game",
+    },
+    {
+        key: "last_game_days",
+        label: "Días desde última sesión",
+        type: "number",
+        group: "game",
+    },
+    {
+        key: "machine_id",
+        label: "ID de máquina actual",
+        type: "number",
+        group: "game",
+    },
+    {
+        key: "machine_count",
+        label: "Máquinas diferentes utilizadas",
+        type: "number",
+        group: "game",
+        period: true,
+    },
+    {
+        key: "netwin",
+        label: "Netwin",
+        type: "number",
+        group: "financial",
+        period: true,
+    },
+    {
+        key: "jackpot",
+        label: "Jackpot",
+        type: "number",
+        group: "financial",
+        period: true,
+    },
+    {
+        key: "total_withdrawals",
+        label: "Retiros totales",
+        type: "number",
+        group: "financial",
+        period: true,
+    },
+    {
+        key: "promotion_count",
+        label: "Promociones recibidas",
+        type: "number",
+        group: "promotions",
+        period: true,
+    },
+    {
+        key: "promotion_available_count",
+        label: "Promociones disponibles",
+        type: "number",
+        group: "promotions",
+    },
+    {
+        key: "promotion_active_count",
+        label: "Promociones activas",
+        type: "number",
+        group: "promotions",
+    },
+    {
+        key: "promotion_completed_count",
+        label: "Promociones completadas",
+        type: "number",
+        group: "promotions",
+        period: true,
+    },
+    {
+        key: "promotion_expired_count",
+        label: "Promociones expiradas",
+        type: "number",
+        group: "promotions",
+        period: true,
+    },
+    {
+        key: "promotion_canceled_count",
+        label: "Promociones canceladas",
+        type: "number",
+        group: "promotions",
+        period: true,
+    },
+    {
+        key: "promotion_granted_amount",
+        label: "Monto promocional otorgado",
+        type: "number",
+        group: "promotions",
+        period: true,
+    },
+    {
+        key: "promotion_remaining_amount",
+        label: "Monto promocional restante",
+        type: "number",
+        group: "promotions",
+    },
+    {
+        key: "promotion_wagered_amount",
+        label: "Monto promocional apostado",
+        type: "number",
+        group: "promotions",
+        period: true,
+    },
+    {
+        key: "promotion_withdrawable_amount",
+        label: "Monto promocional retirable",
+        type: "number",
+        group: "promotions",
+    },
+    {
+        key: "promotion_winnings",
+        label: "Ganancias promocionales",
+        type: "number",
+        group: "promotions",
+        period: true,
+    },
+    {
+        key: "promotion_usage_rate",
+        label: "Porcentaje de uso de promociones",
+        type: "number",
+        group: "promotions",
+        period: true,
+    },
+    {
+        key: "last_promotion_date",
+        label: "Fecha de última promoción",
+        type: "date",
+        group: "promotions",
+    },
+    {
+        key: "last_promotion_days",
+        label: "Días desde última promoción",
+        type: "number",
+        group: "promotions",
+    },
+    {
+        key: "promotion_id",
+        label: "ID de promoción actual",
+        type: "number",
+        group: "promotion_event",
+    },
+    {
+        key: "promotion_name",
+        label: "Nombre de promoción actual",
+        type: "text",
+        group: "promotion_event",
+    },
+    {
+        key: "promotion_amount",
+        label: "Monto de promoción actual",
+        type: "number",
+        group: "promotion_event",
+    },
+    {
+        key: "promotion_status",
+        label: "Estado de promoción actual",
+        type: "text",
+        group: "promotion_event",
+    },
+    {
+        key: "promotion_assignment_type",
+        label: "Tipo de asignación de promoción",
+        type: "text",
+        group: "promotion_event",
+    },
+];
+/* Las condiciones del evento nunca toman datos de otro depósito o sesión. */
+for (const parameter of allowedRuleParameters) {
+    if (
+        ["deposit_amount", "deposit_time", "deposit_weekday"].includes(
+            parameter.key,
+        )
+    ) {
+        parameter.events = ["deposit_created"];
+    }
+    if (parameter.group === "promotion_event") {
+        parameter.events = [
+            "promotion_assigned",
+            "promotion_activated",
+            "promotion_completed",
+            "promotion_expired",
+            "promotion_canceled",
+        ];
+    }
+}
+allowedRuleParameters.push(
+    {
+        key: "event_weekday",
+        label: "Día de la semana operativo (lunes 1, domingo 7)",
+        type: "number",
+        group: "event",
+    },
+    {
+        key: "event_time",
+        label: "Hora local del evento",
+        type: "time",
+        group: "event",
+    },
+    {
+        key: "session_coin_in",
+        label: "Coin in de la sesión terminada",
+        type: "number",
+        group: "game",
+        events: ["machine_session_completed"],
+    },
+    {
+        key: "session_coin_out",
+        label: "Premios de la sesión terminada",
+        type: "number",
+        group: "game",
+        events: ["machine_session_completed"],
+    },
+    {
+        key: "session_machine_win",
+        label: "Resultado de la sesión terminada",
+        type: "number",
+        group: "game",
+        events: ["machine_session_completed"],
+    },
+    {
+        key: "campaign_promotion_count",
+        label: "Entregas de la campaña seleccionada",
+        type: "number",
+        group: "promotions",
+        period: true,
+    },
+);
+export const findRuleParameter = (key) => {
+    return allowedRuleParameters.find((parameter) => {
+        return parameter.key === key;
+    });
+};

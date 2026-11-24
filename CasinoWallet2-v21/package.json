@@ -1,0 +1,16 @@
+{
+    "name": "casinowallet2",
+    "private": true,
+    "version": "4.0.0",
+    "scripts": {
+        "install:all": "npm --prefix backend ci && npm --prefix frontend install",
+        "build": "npm --prefix backend run build && npm --prefix frontend run build",
+        "dev": "npm --prefix frontend run dev",
+        "start": "npm --prefix backend start",
+        "test": "npm --prefix backend run test:all && node --test frontend/tests/*.test.cjs && npm run check:frontend",
+        "check:frontend": "npm --prefix frontend run check",
+        "test:promotions": "npm --prefix backend run test:promotions",
+        "test:all": "npm test",
+        "setup:database": "node backend/scripts/crear_base_nueva.cjs"
+    }
+}

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Buscar cliente</title>
+    </head>
+    <body>
+        <div class="clientsContainer">
+            <div class="menu-container"></div>
+
+            <div class="clients">
+                <div class="report__text-container"></div>
+
+                <div class="clients__search-container">
+                    <div class="clients__search-input-container"></div>
+                    <div class="clients__search-button-container">
+                        <button class="clients__search-button">Buscar</button>
+                    </div>
+                </div>
+
+                <p class="clients__table-help">
+                    Resultados de búsqueda. Desplaza la tabla para consultar
+                    todas las columnas.
+                </p>
+                <div
+                    class="clients__table-scroll"
+                    role="region"
+                    aria-label="Clientes encontrados"
+                    tabindex="0"
+                >
+                    <div class="clients__headers-container"></div>
+                    <div class="clients__data-container"></div>
+                </div>
+
+                <div class="clients__modal-options">
+                    <div class="clients__modal-content">
+                        <div class="close-container">
+                            <p class="close">Cerrar</p>
+                        </div>
+                        <div
+                            class="clients__modal-options-title-container"
+                        ></div>
+                        <div class="clients__modal-options-button-container">
+                            <button
+                                class="clients__modal-options-button-update"
+                            >
+                                Actualizar datos
+                            </button>
+                            <button
+                                id="replaceRfidUpdateButton"
+                                class="clients__modal-options-button-update"
+                            >
+                                Reemplazar tarjeta
+                            </button>
+                            <button
+                                id="assignPromotionButton"
+                                class="clients__modal-options-button-update"
+                            >
+                                Asignar promocion
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="clients__modal-update">
+                    <div class="clients__modal-content">
+                        <div class="close-container">
+                            <p class="close">Cerrar</p>
+                        </div>
+                        <div
+                            class="clients__modal-update-title-container"
+                        ></div>
+                        <div
+                            class="clients__modal-update-inputs-container"
+                        ></div>
+                        <div class="clients__modal-update-button-container">
+                            <button class="clients__modal-update-button">
+                                Actualizar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="clients__modal-assign">
+                    <div class="clients__modal-content">
+                        <div class="close-container">
+                            <p class="close">Cerrar</p>
+                        </div>
+                        <div
+                            class="clients__modal-assign-title-container"
+                        ></div>
+
+                        <div
+                            class="clients__modal-asign-data-client-container"
+                        ></div>
+
+                        <div
+                            class="clients__modal-assign-promotion-client-container"
+                        ></div>
+                        <div
+                            class="clients__modal-assign-inputs-container"
+                        ></div>
+                        <div class="clients__modal-asiggn-button-container">
+                            <button class="clients__modal-asiggn-button">
+                                Asignar promocion
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <script type="module" src="./clients.js"></script>
+    </body>
+</html>

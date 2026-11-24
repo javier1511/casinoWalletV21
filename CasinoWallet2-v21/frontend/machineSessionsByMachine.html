@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Sesiones por máquina</title>
+    </head>
+    <body>
+        <div class="machineSessions__container">
+            <div class="menu-container"></div>
+            <div class="machineSessions">
+                <div class="report__text-container"></div>
+                <div class="machineSessions__search-container">
+                    <div class="machineSessions__input-container"></div>
+                    <div class="machineSessions__button-container">
+                        <button class="machineSessions__search-button">
+                            Buscar
+                        </button>
+                    </div>
+                </div>
+                <section
+                    id="activity-chart"
+                    class="analytics-chart-grid"
+                    aria-label="Actividad histórica"
+                ></section>
+                <div class="machineSessions__table-container">
+                    <div class="machineSessions__headers-container"></div>
+                    <div class="machineSessions__data-container"></div>
+                </div>
+            </div>
+        </div>
+        <script type="module" src="./machineSessionsByMachine.js"></script>
+    </body>
+</html>

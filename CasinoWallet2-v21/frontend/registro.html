@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Registro de clientes</title>
+    </head>
+    <body>
+        <div class="registro__container">
+            <div class="menu-container"></div>
+
+            <div class="registro__main">
+                <div class="loading">
+                    <div class="loading__spinner"></div>
+                    <p class="loading__text">Procesando identificación...</p>
+                </div>
+                <div class="registro">
+                    <div class="registro__titles-container">
+                        <div class="registro__title-container"></div>
+                        <div class="registro__subtitle-container"></div>
+                    </div>
+
+                    <div class="registro__inputs-container">
+                        <div class="registro__personal-information-container">
+                            <div
+                                class="registro__personal-information-title-container"
+                            ></div>
+
+                            <div class="registro__names-container">
+                                <div
+                                    class="registro__personal-information-names"
+                                ></div>
+                                <div
+                                    class="registro__personal-information-lastNames"
+                                ></div>
+                            </div>
+                        </div>
+
+                        <div class="registro__identificacion-container">
+                            <div
+                                class="registro__identificacion-title-container"
+                            ></div>
+
+                            <div class="registro__identificacion">
+                                <div
+                                    class="registro__identificacion-curp"
+                                ></div>
+
+                                <div
+                                    class="registro__identificacion-birth"
+                                ></div>
+                            </div>
+                        </div>
+
+                        <div class="registro__domicilio-container">
+                            <div
+                                class="registro__domicilio-title-container"
+                            ></div>
+
+                            <div class="registro__domicilio"></div>
+                        </div>
+
+                        <div class="registro__OCR-container">
+                            <div class="registro__OCR-title-container"></div>
+
+                            <div class="registro__OCR">
+                                <div
+                                    class="registro__OCR-inputs-container"
+                                ></div>
+
+                                <div class="registro__OCR-button-container">
+                                    <button
+                                        type="button"
+                                        class="registro__OCR-button"
+                                    >
+                                        Capturar
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="registro__rfid-container">
+                            <div class="registro__rfid-title-container"></div>
+
+                            <div class="registro__rfid">
+                                <div
+                                    class="registro__rfid-input-main-container"
+                                >
+                                    <div
+                                        class="registro__rfid-input-container"
+                                    ></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="registro__button-container">
+                            <button type="button" class="registro__button">
+                                Registrar cliente
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="registro__date-container">
+                        <div class="registro__date">
+                            <div class="registro__date-input-main-container">
+                                <div
+                                    class="registro__date-input-container"
+                                ></div>
+                                <div
+                                    class="registro__date-input-time-container"
+                                ></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <script type="module" src="./registro.js"></script>
+    </body>
+</html>

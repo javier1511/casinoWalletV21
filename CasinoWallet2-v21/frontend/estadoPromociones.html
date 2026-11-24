@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Estado de promociones</title>
+    </head>
+    <body>
+        <div class="ops-layout">
+            <aside class="menu-container"></aside>
+            <main class="ops-page">
+                <header class="ops-header">
+                    <div>
+                        <p class="ops-eyebrow">PROMOCIONES</p>
+                        <h1>Asignación y activación</h1>
+                        <p>
+                            Conoce por qué una promoción disponible todavía no
+                            se ha activado.
+                        </p>
+                    </div>
+                </header>
+                <p id="page-status" class="ops-status" role="status"></p>
+                <form id="filters" class="ops-filters">
+                    <label
+                        >Cliente ID<input
+                            type="number"
+                            min="1"
+                            name="clientId"
+                            placeholder="Todos" /></label
+                    ><button>Consultar</button>
+                </form>
+                <p id="report-note" class="ops-note"></p>
+                <div id="rows" class="ops-table-wrap"></div>
+            </main>
+        </div>
+        <script type="module" src="./estadoPromociones.js"></script>
+    </body>
+</html>

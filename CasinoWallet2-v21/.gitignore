@@ -1,0 +1,43 @@
+# Dependencias
+node_modules/
+
+# Compilaciones
+build/
+dist/
+
+# Datos y registros
+data/
+logs/
+backend/reporte_*.log
+backend/reporte_recuperacion.json
+
+# Respaldos
+respaldos/
+respaldo_codigo_*/
+_respaldos_*/
+backend_respaldo_*/
+*.bak*
+
+# Bases de datos y archivos auxiliares
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+
+# Archivos comprimidos
+*.zip
+*.tar.gz
+
+# Resultados y scripts temporales
+backend/qa-results/
+backend/auditar-sesion9.cjs
+
+# Caché de Python
+__pycache__/
+# Resultados de pruebas de interfaz
+tests/results/
+
+# Selección local de la base nueva
+backend/database.config.json
