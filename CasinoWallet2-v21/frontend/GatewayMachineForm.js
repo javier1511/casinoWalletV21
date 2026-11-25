@@ -50,6 +50,11 @@ class GatewayMachineForm {
                 field.key === "name"
                     ? (gateway.machine_name ?? "")
                     : (gateway[field.key] ?? "");
+            if (!input.input.value) {
+                const detected = gateway.provisioning?.report?.identity;
+                const fieldMap = { serial_number:"serialNumber", manufacturer:"manufacturer", model:"model", name:"gameName" };
+                if (detected && fieldMap[field.key]) input.input.value = detected[fieldMap[field.key]] ?? "";
+            }
             const help = new InputHelp({
                 title: field.label,
                 description: field.help,

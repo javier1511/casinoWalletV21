@@ -23,6 +23,7 @@ import {
     getAllSasEvents,
 } from "./sasEvents.controller.js";
 import gatewayCommandsController from "./gatewayCommands.controller.js";
+import { createCredentials, receiveDiagnostic, requestDiagnostic, prepareTransfer } from "./gatewayProvisioning.controller.js";
 const router = Router();
 
 /* =========================================================
@@ -33,6 +34,7 @@ router.get("/ping", pingGatewayServer);
 router.get("/player-display", verifyGateway, getPlayerDisplay);
 router.post("/register", verifyGateway, registerGateway);
 router.post("/heartbeat", verifyGateway, heartbeatGateway);
+router.post("/provisioning/status", verifyGateway, receiveDiagnostic);
 
 /* =========================================================
    RASPBERRY - COMMANDS
@@ -106,6 +108,7 @@ router.get(
 ========================================================= */
 
 router.get("/", verifyToken, getGateways);
+router.post("/provisioning/credentials", verifyToken, allowRoles(ROLES.ADMIN), createCredentials);
 
 /* =========================================================
    FRONTEND - COMMANDS
@@ -143,6 +146,8 @@ router.get(
 router.get("/:id", verifyToken, getGatewayById);
 router.put("/:id", verifyToken, allowRoles(ROLES.ADMIN), updateGateway);
 router.put("/:id/machine-configuration", verifyToken, allowRoles(ROLES.ADMIN), saveGatewayMachineConfiguration);
+router.post("/:id/diagnostic", verifyToken, allowRoles(ROLES.ADMIN), requestDiagnostic);
+router.post("/:id/transfer", verifyToken, allowRoles(ROLES.ADMIN), prepareTransfer);
 router.put(
     "/:id/authorization",
     verifyToken,

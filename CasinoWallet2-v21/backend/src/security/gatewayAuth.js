@@ -1,4 +1,5 @@
 import db from "../database/db.js";
+import { managedGatewayConfig, gatewayProvisioningStatus } from "../gateway/gatewayProvisioning.service.js";
 import {
     dispatchIdentity,
     sameDispatchIdentity,
@@ -11,6 +12,8 @@ import {
     requestHeaders,
 } from "./signedTransport.js";
 export function gatewayConfig(deviceId) {
+    const managed = managedGatewayConfig(deviceId);
+    if (managed) return managed;
     let keys, urls;
     try {
         keys = JSON.parse(process.env.GATEWAY_KEYS_JSON || "{}");
@@ -166,16 +169,23 @@ export function verifyGateway(req, res, next) {
                 "El identificador no pertenece al gateway autenticado.",
             );
         }
+        const provisioningRoute = req.method === "POST" && req.path === "/provisioning/status";
+        const registrationRoute = req.method === "POST" && req.path === "/register";
         if (
             gateway &&
             gateway.authorization_status !== "authorized" &&
-            !req.originalUrl.endsWith("/register")
+            !registrationRoute && !provisioningRoute
         ) {
             throw gatewayRejection(
                 "GATEWAY_NOT_AUTHORIZED",
                 403,
                 "El gateway no está autorizado para operar.",
             );
+        }
+        if (gateway && !registrationRoute && !provisioningRoute) {
+            const machine = db.prepare("SELECT * FROM machines WHERE gateway_id = ?").get(gateway.id);
+            const status = gatewayProvisioningStatus(gateway, machine);
+            if (status && !status.ready) throw gatewayRejection("GATEWAY_DIAGNOSTIC_REQUIRED", 403, "Diagnóstico o identidad de máquina pendiente.");
         }
         if (req.params.machineId != null) {
             const machine = db
@@ -339,6 +349,9 @@ export function machineGateway(machineId) {
     if (!row || row.authorization_status !== "authorized") {
         throw new Error("GATEWAY_NOT_AUTHORIZED");
     }
+    const machine = db.prepare("SELECT * FROM machines WHERE id = ?").get(machineId);
+    const provisioning = gatewayProvisioningStatus(row, machine);
+    if (provisioning && !provisioning.ready) throw new Error("GATEWAY_NOT_AUTHORIZED");
     const config = gatewayConfig(row.device_id);
     if (!config.url) {
         throw new Error("GATEWAY_URL_NOT_CONFIGURED");

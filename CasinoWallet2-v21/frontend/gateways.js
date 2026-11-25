@@ -79,6 +79,79 @@ const gatewaysSubtitle = new TextContent({
 });
 gatewaysSubtitle.render(reportTextContainer);
 
+/* Alta de Raspberry. La credencial se entrega una sola vez al administrador. */
+const createProvisioningButton = document.createElement("button");
+createProvisioningButton.type = "button";
+createProvisioningButton.textContent = "Crear credencial de Raspberry";
+reportTextContainer.appendChild(createProvisioningButton);
+createProvisioningButton.addEventListener("click", () => {
+    selectedGateway = null;
+    gatewayModalContainer.classList.add("gateways__modal--active");
+    gatewayModalMainContainer.innerHTML = `
+        <form class="gateway__machine-form" id="gatewayProvisioningForm">
+            <label>Device ID <input name="deviceId" required pattern="[a-zA-Z0-9][a-zA-Z0-9_\\-]{2,79}" placeholder="raspberry-casino-003"></label>
+            <label>IP reservada <input name="ip" required placeholder="192.168.1.120"></label>
+            <label>Puerto <input name="port" type="number" min="1024" max="65535" value="3001" required></label>
+            <label>Red <select name="networkMode"><option value="dhcp">Reserva DHCP en router</option><option value="static">IPv4 fija por Ethernet</option></select></label>
+            <label>Prefijo IPv4 (para fija) <input name="prefix" type="number" min="8" max="30" value="24"></label>
+            <label>Puerta de enlace (para fija) <input name="gateway" placeholder="192.168.1.1"></label>
+            <label>DNS (para fija) <input name="dns" placeholder="192.168.1.1"></label>
+            <label>URL del backend para Raspberry <input name="apiUrl" type="url" placeholder="http://servidor:3000/gateway" required></label>
+            <button type="submit">Generar credencial</button>
+        </form>`;
+    const form = gatewayModalMainContainer.querySelector("#gatewayProvisioningForm");
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        const values = new FormData(form);
+        let apiUrl;
+        try { apiUrl = new URL(values.get("apiUrl")); }
+        catch { return gatewaysAlertModal.open("Indica una URL válida del backend."); }
+        if (!["http:", "https:"].includes(apiUrl.protocol) || apiUrl.username || apiUrl.password || apiUrl.search || apiUrl.hash || !apiUrl.pathname.endsWith("/gateway")) {
+            gatewaysAlertModal.open("La URL debe terminar en /gateway y no contener credenciales.");
+            return;
+        }
+        const network = {NETWORK_MODE:values.get("networkMode")};
+        if (network.NETWORK_MODE === "static") {
+            const validIp = value => typeof value === "string" && /^(\d{1,3}\.){3}\d{1,3}$/.test(value) && value.split(".").every(part => Number(part)<=255);
+            if (!validIp(values.get("gateway")) || !validIp(values.get("dns"))) return gatewaysAlertModal.open("Indica puerta de enlace y DNS IPv4 válidos.");
+            Object.assign(network,{NETWORK_PREFIX:values.get("prefix"),NETWORK_GATEWAY:values.get("gateway"),NETWORK_DNS:values.get("dns")});
+        }
+        const button = form.querySelector("button");
+        button.disabled = true;
+        try {
+            const response = await fetch(`${API_URL}/gateway/provisioning/credentials`, {
+                method:"POST", headers:{"Content-Type":"application/json"},
+                body:JSON.stringify({deviceId:values.get("deviceId"), ip:values.get("ip"), port:Number(values.get("port"))}),
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.message);
+            const content = Object.entries({...result.data.variables,...network, API_URL:apiUrl.href.replace(/\/$/, "")}).map(([key,value]) => `${key}=${value}`).join("\n") + "\n";
+            gatewayModalMainContainer.replaceChildren();
+            const notice = document.createElement("p");
+            notice.textContent = "Guarda este archivo de configuración de forma privada. La credencial no volverá a mostrarse.";
+            const download = document.createElement("button");
+            download.textContent = "Descargar configuración .env";
+            download.addEventListener("click", () => {
+                const url = URL.createObjectURL(new Blob([content], {type:"text/plain"}));
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = "casino-node.env";
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            });
+            const variables = document.createElement("textarea");
+            variables.readOnly = true;
+            variables.rows = 9;
+            variables.value = content;
+            gatewayModalMainContainer.append(notice, variables, download);
+            await getGatewaysData();
+        } catch (error) {
+            gatewaysAlertModal.open(error.message);
+            button.disabled = false;
+        }
+    });
+});
+
 /* =========================
    Encabezados
 ========================= */
@@ -281,6 +354,67 @@ const machineDataMenu = new TextContent({
     className: "gateways__modal-menu",
 });
 machineDataMenu.render(gatewayModalMenuContainer);
+const diagnosticMenu = new TextContent({parraf:"Diagnóstico", className:"gateways__modal-menu"});
+diagnosticMenu.render(gatewayModalMenuContainer);
+const diagnosticLabels = {
+    engine:"Motor SAS", ftdi:"Adaptador FTDI", sas:"Comunicación SAS", rfid:"Lector RFID", display:"Monitor", touch:"Pantalla táctil", calibration:"Calibración", history:"Identidad e historial", diagnostic_freshness:"Diagnóstico reciente", assigned_ip:"IP asignada", serial_number:"Número de serie", machine_identity:"Asignación de máquina", transfer_confirmation:"Confirmación de traslado", serialNumber:"Número de serie", manufacturer:"Fabricante sugerido", model:"Modelo", gameName:"Nombre del juego", gameId:"Código SAS", additionalGameId:"Código adicional", platform:"Plataforma SAS", sasVersion:"Versión SAS", assetNumber:"Número de activo",
+};
+const missingDiagnosticText = provisioning => provisioning.missing.map(field=>diagnosticLabels[field] ?? field).join(", ");
+const renderDiagnosticData = async () => {
+    if (!selectedGateway) return;
+    const response = await fetch(`${API_URL}/gateway/${selectedGateway.id}`);
+    const data = await response.json();
+    if (!response.ok) return gatewaysAlertModal.open(data.message);
+    selectedGateway = data.data.gateway;
+    const provisioning = selectedGateway.provisioning;
+    gatewayModalMainContainer.replaceChildren();
+    const result = document.createElement("div");
+    if (!provisioning) { result.textContent = "Gateway registrado mediante configuración anterior."; gatewayModalMainContainer.appendChild(result); return; }
+    const summary = document.createElement("p");
+    summary.textContent = `IP asignada: ${provisioning.assignedIp} · ${provisioning.ready ? "Diagnóstico correcto" : "Pendiente: " + missingDiagnosticText(provisioning)}`;
+    result.appendChild(summary);
+    const date = document.createElement("p");
+    date.textContent = `Último diagnóstico: ${provisioning.reportedAt ? new Date(provisioning.reportedAt).toLocaleString("es-MX") : "Sin conexión"}`;
+    result.appendChild(date);
+    for (const [field,value] of Object.entries(provisioning.report?.identity ?? {})) {
+        const row = document.createElement("p"); row.textContent = `${diagnosticLabels[field] ?? field}: ${value ?? "No detectado"}`; result.appendChild(row);
+    }
+    for (const [field,value] of Object.entries(provisioning.report?.checks ?? {})) {
+        const row = document.createElement("p"); row.textContent = `${diagnosticLabels[field] ?? field}: ${value ? "Correcto" : "Pendiente"}`; result.appendChild(row);
+    }
+    for (const [peripheral,details] of Object.entries(provisioning.report?.hardware ?? {})) {
+        const row = document.createElement("p"); row.textContent = `${peripheral}: ${Object.entries(details).map(([key,value]) => `${key}=${value ?? "No detectado"}`).join(" · ")}`; result.appendChild(row);
+    }
+    const button = document.createElement("button"); button.textContent = "Solicitar diagnóstico";
+    button.addEventListener("click", async () => {
+        const reply = await fetch(`${API_URL}/gateway/${selectedGateway.id}/diagnostic`, {method:"POST"});
+        const body = await reply.json(); gatewaysAlertModal.open(body.message);
+    });
+    const refresh = document.createElement("button"); refresh.type="button"; refresh.textContent="Actualizar diagnóstico";
+    refresh.addEventListener("click",renderDiagnosticData);
+    const recalibrate = document.createElement("button"); recalibrate.type="button"; recalibrate.textContent="Recalibrar pantalla";
+    recalibrate.addEventListener("click", async () => {
+        const reply=await fetch(`${API_URL}/gateway/${selectedGateway.id}/diagnostic`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({recalibrate:true})});
+        const data=await reply.json(); gatewaysAlertModal.open(data.message);
+        if(reply.ok) await renderDiagnosticData();
+    });
+    gatewayModalMainContainer.append(result,button,refresh,recalibrate);
+    if (provisioning.report?.binding && !provisioning.report?.checks?.history && provisioning.report?.transferSafe && !provisioning.transfer) {
+        const form=document.createElement("form"); form.className="gateway__machine-form";
+        const label=document.createElement("label"); label.textContent="Describe cómo comprobaste que la máquina/base anterior quedó conciliada.";
+        const reason=document.createElement("textarea"); reason.required=true; reason.minLength=10; reason.maxLength=250;
+        const approve=document.createElement("button"); approve.type="submit"; approve.textContent="Preparar traslado (conservar historial)";
+        form.append(label,reason,approve);
+        form.addEventListener("submit",async event=>{
+            event.preventDefault();
+            const result=await fetch(`${API_URL}/gateway/${selectedGateway.id}/transfer`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reason:reason.value})});
+            const data=await result.json(); gatewaysAlertModal.open(data.message);
+            if (result.ok) { await getGatewaysData(); selectedGateway=gatewaysList.find(row=>row.id===selectedGateway.id); renderMachineData(); }
+        });
+        gatewayModalMainContainer.appendChild(form);
+    }
+};
+diagnosticMenu.text.addEventListener("click",renderDiagnosticData);
 authorizationMenu.render(gatewayModalMenuContainer);
 commandsMenu.render(gatewayModalMenuContainer);
 machineStatusMenu.render(gatewayModalMenuContainer);
@@ -867,11 +1001,16 @@ const renderAuthorizationData = () => {
         "#authorizationStatus",
     );
     statusSelect.querySelector('[value="authorized"]').disabled =
-        !selectedGateway.configuration_complete;
+        !selectedGateway.configuration_complete || (selectedGateway.provisioning && !selectedGateway.provisioning.ready);
     if (!selectedGateway.configuration_complete) {
         const instruction = document.createElement("p");
         instruction.textContent =
             "Antes de autorizar, guarda número de serie, zona, fabricante y nombre en Datos de máquina. El modelo es opcional.";
+        gatewayModalMainContainer.prepend(instruction);
+    }
+    if (selectedGateway.provisioning && !selectedGateway.provisioning.ready) {
+        const instruction = document.createElement("p");
+        instruction.textContent = `Diagnóstico pendiente: ${missingDiagnosticText(selectedGateway.provisioning)}`;
         gatewayModalMainContainer.prepend(instruction);
     }
     statusSelect.value = selectedGateway.authorization_status ?? "pending";
@@ -888,7 +1027,7 @@ const updateGatewayAuthorization = async () => {
     ).value;
     if (
         authorizationStatus === "authorized" &&
-        !selectedGateway.configuration_complete
+        (!selectedGateway.configuration_complete || (selectedGateway.provisioning && !selectedGateway.provisioning.ready))
     ) {
         gatewaysAlertModal.open(
             "Primero guarda los datos obligatorios de la máquina.",
@@ -1118,7 +1257,17 @@ const updateMachineStatus = async () => {
 
 resumeMenu.text.addEventListener("click", renderResumeData);
 configurationMenu.text.addEventListener("click", renderConfigurationData);
-authorizationMenu.text.addEventListener("click", renderAuthorizationData);
+authorizationMenu.text.addEventListener("click", async () => {
+    if (!selectedGateway) return;
+    if (!selectedGateway.provisioning) return renderAuthorizationData();
+    try {
+        const response = await fetch(`${API_URL}/gateway/${selectedGateway.id}`);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message);
+        selectedGateway = data.data.gateway;
+        renderAuthorizationData();
+    } catch (error) { gatewaysAlertModal.open(error.message); }
+});
 commandsMenu.text.addEventListener("click", renderCommandsData);
 machineStatusMenu.text.addEventListener("click", renderMachineStatusData);
 

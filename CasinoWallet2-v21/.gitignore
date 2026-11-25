@@ -41,3 +41,6 @@ tests/results/
 
 # Selección local de la base nueva
 backend/database.config.json
+
+# Gateway Raspberry: repositorio Git propio, no incorporarlo al backend.
+casino-node/

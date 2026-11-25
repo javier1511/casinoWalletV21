@@ -7827,6 +7827,18 @@ table td {
 }
 .gateway__machine-field input { width: 100%; min-width: 0; }
 .gateway__machine-form > button { grid-column: 1 / -1; }
+.gateway__machine-form > label {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    min-width: 0;
+}
+.gateway__machine-form > label > input,
+.gateway__machine-form > label > select,
+.gateway__machine-form > textarea {
+    width: 100%;
+    min-width: 0;
+}
 
 .audit-page {
     max-width: 1440px;

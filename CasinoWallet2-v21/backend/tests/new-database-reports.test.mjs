@@ -106,7 +106,7 @@ test("setup selecciona la base nueva, conserva .env y repetirlo no borra datos",
     const backend = path.join(directory, "installation", "backend");
     fs.mkdirSync(path.join(backend, "src/database"), { recursive: true });
     fs.mkdirSync(path.join(backend, "scripts"));
-    for (const name of ["initializeDatabase.js", "schema.sql", "promotionActivity.sql", "saleDepositBreakdown.sql"]) {
+    for (const name of ["initializeDatabase.js", "schema.sql", "promotionActivity.sql", "saleDepositBreakdown.sql", "gatewayProvisioning.sql"]) {
         fs.copyFileSync(new URL(`../src/database/${name}`, import.meta.url), path.join(backend, "src/database", name));
     }
     fs.copyFileSync(new URL("../scripts/crear_base_nueva.cjs", import.meta.url), path.join(backend, "scripts/crear_base_nueva.cjs"));

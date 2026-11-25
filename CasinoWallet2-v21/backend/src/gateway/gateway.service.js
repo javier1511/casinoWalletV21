@@ -1,4 +1,5 @@
 import db from "../database/db.js";
+import { gatewayProvisioningStatus, restoreGatewayProvisioning } from "./gatewayProvisioning.service.js";
 import { machineConfigurationStatus, gatewayWithMachineConfiguration } from "./gatewayMachineConfiguration.service.js";
 import { saveMachineTelemetry } from "../operations/telemetry.service.js";
 import gatewayRepository from "./gateway.repository.js";
@@ -106,6 +107,7 @@ const registerGateway = (payload) => {
                 "El gateway fue actualizado, pero no pudo recuperarse",
             );
         }
+        restoreGatewayProvisioning(updatedGateway);
         return updatedGateway;
     }
     const result = gatewayRepository.createGateway(technicalData);
@@ -115,6 +117,7 @@ const registerGateway = (payload) => {
     if (!createdGateway) {
         throw new Error("El gateway fue creado, pero no pudo recuperarse");
     }
+    restoreGatewayProvisioning(createdGateway);
     gatewayEventsService.createGatewayEvent({
         gatewayId: createdGateway.id,
         eventType: "registered",
@@ -202,12 +205,17 @@ const updateGatewayAuthorizationInternal = (id, payload, userId = null) => {
         disabled_reason: null,
     };
     if (authorizationStatus === "authorized") {
-        const status = machineConfigurationStatus(machineRepository.findByGatewayId(gatewayId));
+        const machine = machineRepository.findByGatewayId(gatewayId);
+        const status = machineConfigurationStatus(machine);
         if (!status.complete) {
             const error = new Error("Completa y guarda los datos de la máquina antes de autorizar el gateway.");
             error.status = 409;
             error.details = status.missingFields.map((field) => ({field, message:"Campo obligatorio pendiente"}));
             throw error;
+        }
+        const provisioning = gatewayProvisioningStatus(gateway, machine);
+        if (provisioning && !provisioning.ready) {
+            throw Object.assign(new Error("Completa el diagnóstico antes de autorizar el gateway."), {status:409, details:provisioning.missing.map(field => ({field, message:"Comprobación pendiente"}))});
         }
         authorizationData.authorized_at = now;
         authorizationData.authorized_by = userId ?? null;

@@ -2,6 +2,7 @@ import db from "../database/db.js";
 import gatewayRepository from "./gateway.repository.js";
 import machineRepository from "./machine.repository.js";
 import gatewayEventsService from "./gatewayEvents.service.js";
+import { gatewayProvisioningStatus } from "./gatewayProvisioning.service.js";
 
 /* Datos administrativos de la máquina vinculada al gateway.
    No se obtienen del heartbeat, del número de serie de la Raspberry ni de .env. */
@@ -74,6 +75,7 @@ export const gatewayWithMachineConfiguration = (gateway, machine) => {
         model: machine?.model ?? null,
         configuration_complete: status.complete,
         missing_configuration_fields: status.missingFields,
+        provisioning: gatewayProvisioningStatus(gateway, machine),
     };
 };
 
@@ -95,11 +97,22 @@ export const saveGatewayMachineConfiguration = (gatewayId, payload, userId) => {
             const gateway = gatewayRepository.findById(gatewayId);
             if (!gateway) return null;
             let machine = machineRepository.findByGatewayId(gatewayId);
+            const provisioning = gatewayProvisioningStatus(gateway, machine);
+            if (provisioning) {
+                const detected = provisioning.report?.identity?.serialNumber;
+                if (!detected || detected.toLowerCase() !== validation.data.serial_number.toLowerCase()) {
+                    throw Object.assign(new Error("El número de serie debe coincidir con el diagnóstico SAS."), {status:409});
+                }
+                if (machine?.serial_number && machine.serial_number.toLowerCase() !== detected.toLowerCase()) {
+                    throw Object.assign(new Error("Se detectó otra máquina. Conserva la asignación histórica hasta conciliar y reasignar el gateway."), {status:409});
+                }
+                if (provisioning.transfer && provisioning.transfer.target_serial.toLowerCase() !== detected.toLowerCase()) throw Object.assign(new Error("La serie detectada no coincide con el traslado aprobado."),{status:409});
+            }
             const duplicate = db
                 .prepare(
                     `
             SELECT
-                id
+                id, gateway_id
             FROM
                 machines
             WHERE
@@ -110,7 +123,10 @@ export const saveGatewayMachineConfiguration = (gatewayId, payload, userId) => {
         `,
                 )
                 .get(validation.data.serial_number, machine?.id ?? -1);
-            if (duplicate) {
+            if (duplicate && provisioning?.transfer && duplicate.gateway_id === null && !machine) {
+                db.prepare("UPDATE machines SET gateway_id=? WHERE id=?").run(gatewayId,duplicate.id);
+                machine = machineRepository.findById(duplicate.id);
+            } else if (duplicate) {
                 const error = new Error(
                     "Ese número de serie ya pertenece a otra máquina.",
                 );
@@ -129,7 +145,7 @@ export const saveGatewayMachineConfiguration = (gatewayId, payload, userId) => {
             if (!machine) {
                 const result = machineRepository.createMachine({
                     gateway_id: gatewayId,
-                    machine_code: `GW-${gatewayId}`,
+                    machine_code: provisioning?.transfer ? `GW-${gatewayId}-${provisioning.transfer.id}` : `GW-${gatewayId}`,
                     ...validation.data,
                     status: "not_configured",
                 });

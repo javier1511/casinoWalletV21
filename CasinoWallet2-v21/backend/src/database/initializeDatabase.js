@@ -10,6 +10,13 @@ const createSaleDepositBreakdown = (database) => {
     database.exec(schema);
 };
 
+const createGatewayProvisioning = (database) => {
+    database.exec(fs.readFileSync(new URL("./gatewayProvisioning.sql", import.meta.url), "utf8"));
+    if (!database.pragma("table_info(gateway_provisioning)").some(({name})=>name==="recalibration_requested_at")) {
+        database.exec("ALTER TABLE gateway_provisioning ADD COLUMN recalibration_requested_at INTEGER");
+    }
+};
+
 const hasCardReplacementAmount = (database) => {
     return database.pragma("table_info(sales)").some(({ name }) => name === "reposicion_tarjeta");
 };
@@ -91,6 +98,7 @@ export const initializeDatabase = (database) => {
                 }
             }).immediate();
         }
+        createGatewayProvisioning(database);
         return;
     }
     const schema = fs.readFileSync(
@@ -106,6 +114,7 @@ export const initializeDatabase = (database) => {
             database.exec(schema);
             database.exec(activity);
             createSaleDepositBreakdown(database);
+            createGatewayProvisioning(database);
             database
                 .prepare(
                     `
