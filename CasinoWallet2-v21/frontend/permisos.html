@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Permisos por rol | CasinoWallet</title>
+    </head>
+    <body>
+        <div class="page-shell">
+            <div class="menu-container"></div>
+            <main class="page-content loyalty-page permisos-panel" aria-labelledby="permisos-heading">
+                <header class="loyalty-header usuarios-admin__header">
+                    <div>
+                        <h1 id="permisos-heading">Permisos por rol</h1>
+                        <p id="permisos-description">
+                            Configura qué módulos, pantallas del menú y rutas de API puede utilizar cada rol operativo. Los cambios aplican en tiempo real al guardar.
+                        </p>
+                    </div>
+                    <div class="usuarios-admin__header-actions">
+                        <a href="./usuarios.html" class="usuarios-admin__secondary-link">
+                            Administración de usuarios
+                        </a>
+                        <button type="button" id="permisos-reset-all-btn" class="usuarios-admin__ghost-btn">
+                            Restaurar todos los roles
+                        </button>
+                    </div>
+                </header>
+
+                <p id="permisos-status" class="loyalty-status" role="status"></p>
+
+                <section class="loyalty-card permisos-panel__selector" aria-label="Selector de rol">
+                    <div id="permisos-role-tabs" class="permisos-panel__tabs" role="tablist" aria-label="Roles configurables"></div>
+                    <div id="permisos-role-meta" class="permisos-panel__role-meta"></div>
+                    <div class="permisos-panel__toolbar">
+                        <div class="permisos-panel__toolbar-left">
+                            <button type="button" id="permisos-select-all" class="usuarios-admin__ghost-btn">
+                                Marcar todo
+                            </button>
+                            <button type="button" id="permisos-clear-all" class="usuarios-admin__ghost-btn">
+                                Quitar todo
+                            </button>
+                            <button type="button" id="permisos-reset-role" class="usuarios-admin__ghost-btn">
+                                Predeterminados del rol
+                            </button>
+                        </div>
+                        <div class="permisos-panel__toolbar-right">
+                            <span id="permisos-dirty-badge" class="permisos-panel__dirty" hidden>
+                                Cambios sin guardar
+                            </span>
+                            <button type="button" id="permisos-save-btn" class="usuarios-admin__primary-btn" disabled>
+                                Guardar permisos
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="permisos-groups" class="permisos-panel__groups" aria-label="Módulos y permisos"></section>
+
+                <section class="loyalty-card permisos-panel__locked" aria-labelledby="permisos-locked-title">
+                    <h2 id="permisos-locked-title">Roles con permisos protegidos (inmutables)</h2>
+                    <p class="permisos-panel__locked-note">
+                        Por integridad contable y separación de auditoría A/B, estos tres roles conservan sus reglas fijas y no pueden modificarse desde el panel:
+                    </p>
+                    <div id="permisos-locked-list" class="permisos-panel__locked-grid"></div>
+                </section>
+            </main>
+        </div>
+        <script type="module" src="./permisos.js"></script>
+    </body>
+</html>

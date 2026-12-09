@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import http from "node:http";
 import bcrypt from "bcryptjs";
-import { insert, transactionId } from "./helpers.mjs";
+import { insert, transactionId, configureSyntheticOperationsFixture, assertSyntheticDeposit } from "./helpers.mjs";
 import { responseSignature, verifyRequest } from "../src/security/signedTransport.js";
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "cw-web-tests-"));
 process.env.CASINO_DB_PATH = path.join(directory, "test.sqlite");
@@ -38,6 +38,7 @@ const users = ["adminA", "adminB", "cajero"].map((username, index) => insert(db,
   role: index < 2 ? "admin" : "user",
   ...stamp
 }));
+configureSyntheticOperationsFixture(db,users[0]);
 const businessDay = insert(db, "business_days", {
   business_date: "2026-10-20",
   opening_time: "09:00:00",
@@ -122,8 +123,8 @@ async function login(index) {
     cookieHeader: r.response.headers.getSetCookie().at(-1)
   };
 }
-const admin = await login(0),
-  second = await login(1),
+let admin = await login(0);
+const second = await login(1),
   cashier = await login(2);
 async function reauth(auth) {
   return request("/auth/reauthenticate", {
@@ -172,6 +173,21 @@ test("sesión por cookie y me", async () => {
 });
 test("petición sin sesión rechazada", async () => {
   assert.equal((await request("/recovery/sessions")).status, 401);
+});
+test("OCR IdentiFlow requiere una sesión válida y dos imágenes antes de consultar al proveedor", async () => {
+  const previous = process.env.IDENTIFLOW_API_KEY;
+  try {
+    process.env.IDENTIFLOW_API_KEY = "ck_test_fixture_local";
+    const anonymous = await request("/ocr", { method: "POST", data: {} });
+    assert.equal(anonymous.status, 401);
+    const deniedCashier = await request("/ocr", { method: "POST", auth: cashier, data: {} });
+    assert.equal(deniedCashier.status, 403);
+    const withoutImages = await request("/ocr", { method: "POST", auth: admin, data: {} });
+    assert.equal(withoutImages.status, 400);
+  } finally {
+    if (previous === undefined) delete process.env.IDENTIFLOW_API_KEY;
+    else process.env.IDENTIFLOW_API_KEY = previous;
+  }
 });
 test("Bearer manual deshabilitado por defecto", async () => {
   assert.equal((await request("/recovery/sessions", {
@@ -293,7 +309,7 @@ test("venta de $5,500 abona $5,087.50 a Balance y conserva la custodia informati
   assert.deepEqual(db.prepare("SELECT credited_cents, play_only_cents FROM sale_deposit_breakdown WHERE sale_id = ?").get(sale.id), {
     credited_cents: 508750, play_only_cents: null
   });
-  assert.deepEqual(sale.receipt.deposit, {
+  assertSyntheticDeposit(sale.receipt.deposit, {
     gross: 5500,
     base: 4125,
     reserve: 412.50,
@@ -356,6 +372,9 @@ test("reposición y depósito de $1,000 registran la tarjeta nueva y abonan $925
   });
 
   const coldAdmin = await login(0);
+  // La política de sesión exclusiva revoca la cookie anterior al volver a entrar.
+  assert.equal((await request("/auth/session", { auth: admin })).status, 401);
+  admin = coldAdmin;
   assert.equal((await submit(cashier)).status, 403);
   assert.equal((await submit(coldAdmin)).body.code, "REAUTH_REQUIRED");
   assert.equal((await submit(coldAdmin, { ...data, replacement_card_uid: undefined })).status, 400);
@@ -372,7 +391,7 @@ test("reposición y depósito de $1,000 registran la tarjeta nueva y abonan $925
 
   const accepted = await submit(coldAdmin);
   assert.equal(accepted.status, 201, JSON.stringify(accepted.body));
-  assert.deepEqual(accepted.body.receipt.deposit, { gross: 1000, base: 750, reserve: 75, custody: 675, credited: 925 });
+  assertSyntheticDeposit(accepted.body.receipt.deposit, { gross: 1000, base: 750, reserve: 75, custody: 675, credited: 925 });
   assert.equal(accepted.body.receipt.amounts.reposicion_tarjeta, 25);
   assert.equal(accepted.body.receipt.cardUid, newCard);
   assert.equal(accepted.body.receipt.cardEnding, "1025");
@@ -448,7 +467,12 @@ test("comprobante consultable por venta sin mutar contabilidad", async () => {
   assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
   const document = bytes.toString("latin1");
   assert.equal((document.match(/\/Type \/Page\b/g) ?? []).length, 1);
+  // El comprobante estructurado de nueva operación incorpora el logotipo,
+  // manteniendo el formato térmico de 80 mm y una sola página.
   assert.match(document, /\/Subtype \/Image\b/);
+  const mediaBox = /\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/.exec(document);
+  assert.ok(mediaBox);
+  assert.ok(Math.abs(Number(mediaBox[1]) - 80 * 72 / 25.4) < 0.01);
   const inline = await fetch(`${origin}/api/sales/${sale.id}/receipt/pdf?inline=1`, { headers: { cookie: cashier.cookie } });
   assert.equal(inline.status, 200);
   assert.equal(inline.headers.get("content-type"), "application/pdf");
@@ -465,8 +489,12 @@ test("el PDF del reporte diario abre en el visor con la sesión y valida el peri
   const route = "/dailyReport/pdf";
   assert.equal((await request(route)).status, 401);
   assert.equal((await request(`${route}?startDate=2026-10-21&endDate=2026-10-20`, { auth: admin })).status, 400);
-  const pdf = await fetch(`${origin}/api${route}?startDate=2026-10-20&endDate=2026-10-20`, {
+  const deniedPdf = await fetch(`${origin}/api${route}?startDate=2026-10-20&endDate=2026-10-20`, {
     headers: { cookie: cashier.cookie },
+  });
+  assert.equal(deniedPdf.status, 403);
+  const pdf = await fetch(`${origin}/api${route}?startDate=2026-10-20&endDate=2026-10-20`, {
+    headers: { cookie: admin.cookie },
   });
   assert.equal(pdf.status, 200);
   assert.equal(pdf.headers.get("content-type"), "application/pdf");
@@ -494,6 +522,7 @@ test("otro cajero no ve comprobante ajeno", async () => {
   assert.equal((await request(`/sales/${sale.id}/receipt/pdf?inline=1`, { auth })).status, 404);
 });
 test("la cancelación revierte lo acreditado y el recibo conserva el desglose", async () => {
+  assert.equal((await reauth(cashier)).status, 200);
   const cancellation = await request(`/sales/${sale.id}`, {
     method: "PUT",
     auth: cashier,
@@ -524,7 +553,7 @@ test("depósito mixto de $4,500 permite retirar los $4,162.50 abonados", async (
     data: { ...saleBody(), client_id: depositClient, card_uid: cardUid, efectivo: 2000, tarjeta: 1500, dolares: 1000 }
   });
   assert.equal(r.status, 201, JSON.stringify(r.body));
-  assert.deepEqual(r.body.receipt.deposit, { gross: 4500, base: 3375, reserve: 337.50, custody: 3037.50, credited: 4162.50 });
+  assertSyntheticDeposit(r.body.receipt.deposit, { gross: 4500, base: 3375, reserve: 337.50, custody: 3037.50, credited: 4162.50 });
   assert.equal(r.body.client.balance, 4162.50);
   assert.equal(r.body.client.deposit_play_only_balance, 0);
   const withdraw = (amount, key) => request("/sales", {

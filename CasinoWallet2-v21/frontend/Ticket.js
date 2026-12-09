@@ -2,6 +2,7 @@ import { receiptPaper, receiptText } from "../backend/src/utils/receiptPaper.js"
 import { apiFetch } from "./ApiFetch.js";
 import { API_URL } from "./config.js";
 import FileDownload from "./FileDownload.js";
+import { receiptPrintStyles, receiptPageSize } from "./ReceiptPrintStyles.js";
 
 function element(tag, text, className) {
     const node = document.createElement(tag);
@@ -12,11 +13,20 @@ function element(tag, text, className) {
     return node;
 }
 
+const BOLD_AMOUNT_LABELS = new Set([
+    "Total pagado",
+    "Saldo acreditado",
+    "Saldo acreditado (simulado)",
+    "Importe neto acreditado",
+    "Importe neto a pagar",
+]);
+
 function createDetails(rows, className) {
     const details = document.createElement("dl");
     details.className = className;
     for (const [label, value] of rows) {
         const row = document.createElement("div");
+        if (BOLD_AMOUNT_LABELS.has(label)) row.className = "receipt-paper__total";
         row.append(
             element("dt", label),
             element("dd", String(value)),
@@ -27,23 +37,44 @@ function createDetails(rows, className) {
 }
 
 function createPaper(model) {
+    const deposit = model.layout === "deposit";
     const paper = document.createElement("article");
-    paper.className = "receipt-paper";
+    const classes = ["receipt-paper"];
+    if (deposit) classes.push("receipt-paper--deposit");
+    if (model.simulation) classes.push("receipt-paper--simulation");
+    paper.className = classes.join(" ");
     const heading = element("h2", model.title, "receipt-paper__title");
-    const logo = document.createElement("img");
-    logo.className = "receipt-paper__logo";
-    logo.src = new URL("../backend/src/assets/diamante.png", import.meta.url).href;
-    logo.alt = "";
-    logo.width = 44;
-    logo.height = 42;
+    if (model.simulationBanner) {
+        paper.append(element("p", model.simulationBanner, "receipt-paper__simulation-banner"));
+    }
+    if (model.simulationSubbanner && model.simulationSubbanner !== model.simulationBanner) {
+        paper.append(element("p", model.simulationSubbanner, "receipt-paper__simulation-subbanner"));
+    }
+    if (!deposit && !model.simulation) {
+        const logo = document.createElement("img");
+        logo.className = "receipt-paper__logo";
+        logo.src = new URL("../backend/src/assets/diamante.png", import.meta.url).href;
+        logo.alt = "";
+        logo.width = 44;
+        logo.height = 42;
+        paper.append(logo);
+    }
+    paper.append(element("p", model.brand, "receipt-paper__brand"));
+    if (Array.isArray(model.operator) && model.operator.length) {
+        const operator = element("div", "", "receipt-paper__operator");
+        for (const line of model.operator) operator.append(element("p", line));
+        paper.append(operator);
+    }
     paper.append(
-        logo,
-        element("p", model.brand, "receipt-paper__brand"),
         heading,
         createDetails(model.identity, "receipt-paper__identity"),
-        element("p", "Cliente", "receipt-paper__label"),
-        element("p", model.customer, "receipt-paper__customer"),
     );
+    if (model.customer) {
+        paper.append(
+            element("p", model.customerLabel ?? "Cliente", "receipt-paper__label"),
+            element("p", model.customer, "receipt-paper__customer"),
+        );
+    }
     if (model.card) {
         paper.append(
             element("p", model.cardLabel, "receipt-paper__label"),
@@ -57,6 +88,23 @@ function createPaper(model) {
         paper.append(element("p", model.status, "receipt-paper__status"));
     }
     paper.append(createDetails(model.amounts, "receipt-paper__amounts"));
+    if (model.additionalDetails?.length) {
+        const additional = element("section", "", "receipt-paper__additional");
+        additional.dataset.align = model.additionalAlign;
+        additional.append(
+            element("p", "Información adicional · texto de plantilla", "receipt-paper__additional-title"),
+            createDetails(model.additionalDetails, "receipt-paper__additional-details"),
+        );
+        paper.append(additional);
+    }
+    if (model.signature) {
+        const signature = element("div", "", "receipt-paper__signature");
+        signature.append(
+            element("div", "", "receipt-paper__signature-line"),
+            element("p", model.signature, "receipt-paper__signature-name"),
+        );
+        paper.append(signature);
+    }
     for (const line of model.footer) {
         paper.append(element("p", line, "receipt-paper__footer"));
     }
@@ -69,8 +117,19 @@ function createPaper(model) {
     return { paper, heading };
 }
 
-async function downloadTicketPdf(url, filename) {
-    const response = await apiFetch(url);
+export function createReceiptPaperElement(receipt, audit) {
+    const model = receiptPaper(receipt, audit);
+    return createPaper(model).paper;
+}
+
+async function downloadTicketPdf(url, filename, pdfRequest = null) {
+    const response = pdfRequest
+        ? await apiFetch(pdfRequest.url, {
+            method: pdfRequest.method || "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(pdfRequest.body ?? {}),
+        })
+        : await apiFetch(url);
     const type = response.headers.get("content-type") || "";
     if (!response.ok || !type.startsWith("application/pdf")) {
         const error = await response.json().catch(() => null);
@@ -98,20 +157,18 @@ async function printTicket(paper, dialog) {
         const printedPaper = paper.cloneNode(true);
         printDocument.body.append(printedPaper);
         const styles = printDocument.createElement("style");
-        styles.textContent = [...document.styleSheets]
-            .filter((sheet) => sheet.href && new URL(sheet.href).origin === location.origin)
-            .flatMap((sheet) => [...sheet.cssRules])
-            .filter((rule) => /\.(?:receipt-paper(?:__[\w-]+)?|ticket-print-page)\b/.test(rule.selectorText ?? ""))
-            .map((rule) => rule.cssText)
-            .join("\n");
+        styles.textContent = receiptPrintStyles;
         printDocument.head.append(styles);
-        await printedPaper.querySelector("img").decode();
+        const logo = printedPaper.querySelector(".receipt-paper__logo");
+        if (logo) await logo.decode().catch(() => logo.remove());
+        await printDocument.fonts.ready;
         if (!dialog.open) return;
 
         const pageSize = printDocument.createElement("style");
-        const height = Math.ceil(printedPaper.getBoundingClientRect().height) + 2;
-        pageSize.textContent = `@page { size: 80mm ${height}px; margin: 0 }`;
+        const height = printedPaper.getBoundingClientRect().height;
+        pageSize.textContent = receiptPageSize(height);
         printDocument.head.append(pageSize);
+        frame.style.height = `${Math.ceil(height) + 2}px`;
         printWindow.addEventListener("afterprint", () => dialog.close(), { once: true });
         printWindow.focus();
         printWindow.print();
@@ -123,10 +180,12 @@ async function printTicket(paper, dialog) {
 }
 
 class Ticket {
-    constructor(receipt, { audit, pdfUrl } = {}) {
+    constructor(receipt, { audit, pdfUrl, pdfRequest, filename } = {}) {
         this.receipt = receipt;
         this.audit = audit;
         this.pdfUrl = pdfUrl || `${API_URL}/sales/${encodeURIComponent(receipt.saleId)}/receipt/pdf`;
+        this.pdfRequest = pdfRequest || null;
+        this.filename = filename || `comprobante-${receipt.saleId}.pdf`;
     }
 
     text() {
@@ -151,7 +210,7 @@ class Ticket {
             download.disabled = true;
             info.textContent = "";
             try {
-                await downloadTicketPdf(this.pdfUrl, `comprobante-${this.receipt.saleId}.pdf`);
+                await downloadTicketPdf(this.pdfUrl, this.filename, this.pdfRequest);
             } catch (error) {
                 info.textContent = error.message || "No fue posible descargar el comprobante PDF.";
             } finally {

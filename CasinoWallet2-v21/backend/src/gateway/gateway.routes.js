@@ -1,9 +1,12 @@
 import { getPlayerDisplay } from "./playerDisplay.controller.js";
+import { openPlayerAccess, playerLoyalty, redeemPlayerPoints } from "../loyalty/loyalty.service.js";
 import { receiveMeterFrames } from "./meterFrames.controller.js";
 import { acceptDispatchReport } from "../recovery/dispatch.service.js";
 import { verifyGateway } from "../security/gatewayAuth.js";
+import { sendOperationConfigurationError } from "../services/operationReadiness.service.js";
 import { Router } from "express";
-import { verifyToken, allowRoles } from "../middlewares/auth.middleware.js";
+import { verifyToken } from "../middlewares/auth.middleware.js";
+import { requirePermission } from "../security/rolePermissions.service.js";
 import { ROLES } from "../config/roles.js";
 import {
     pingGatewayServer,
@@ -23,7 +26,16 @@ import {
     getAllSasEvents,
 } from "./sasEvents.controller.js";
 import gatewayCommandsController from "./gatewayCommands.controller.js";
-import { createCredentials, receiveDiagnostic, requestDiagnostic, prepareTransfer } from "./gatewayProvisioning.controller.js";
+import {
+    createCredentials,
+    rotateCredentials,
+    getInstallationPlan,
+    probeInstallation,
+    reprovisionViaSsh,
+    receiveDiagnostic,
+    requestDiagnostic,
+    prepareTransfer,
+} from "./gatewayProvisioning.controller.js";
 const router = Router();
 
 /* =========================================================
@@ -32,6 +44,14 @@ const router = Router();
 
 router.get("/ping", pingGatewayServer);
 router.get("/player-display", verifyGateway, getPlayerDisplay);
+const loyaltyGateway = action => (req,res) => {
+    try { return res.json({ok:true,data:action(req.gateway.id,req.body)}); }
+    catch(error) { if (sendOperationConfigurationError(error, res)) return;
+        return res.status(error.status || 409).json({ok:false,message:error.status?error.message:"No se pudo validar el acceso al programa de puntos."}); }
+};
+router.post("/loyalty/access", verifyGateway, loyaltyGateway((id,body)=>openPlayerAccess(id,body.cardUid)));
+router.post("/loyalty/state", verifyGateway, loyaltyGateway((id,body)=>playerLoyalty(id,body.token)));
+router.post("/loyalty/redeem", verifyGateway, loyaltyGateway((id,body)=>redeemPlayerPoints(id,body.token,body)));
 router.post("/register", verifyGateway, registerGateway);
 router.post("/heartbeat", verifyGateway, heartbeatGateway);
 router.post("/provisioning/status", verifyGateway, receiveDiagnostic);
@@ -99,7 +119,7 @@ router.post("/sas-events", verifyGateway, createSasEvent);
 router.get(
     "/sas-events",
     verifyToken,
-    allowRoles(ROLES.ADMIN),
+    requirePermission("gateways_admin"),
     getAllSasEvents,
 );
 
@@ -107,8 +127,8 @@ router.get(
    FRONTEND - GATEWAYS
 ========================================================= */
 
-router.get("/", verifyToken, getGateways);
-router.post("/provisioning/credentials", verifyToken, allowRoles(ROLES.ADMIN), createCredentials);
+router.get("/", verifyToken, requirePermission("gateways_view", "gateways_admin"), getGateways);
+router.post("/provisioning/credentials", verifyToken, requirePermission("gateways_admin"), createCredentials);
 
 /* =========================================================
    FRONTEND - COMMANDS
@@ -117,12 +137,13 @@ router.post("/provisioning/credentials", verifyToken, allowRoles(ROLES.ADMIN), c
 router.post(
     "/:gatewayId/commands",
     verifyToken,
-    allowRoles(ROLES.ADMIN),
+    requirePermission("gateways_admin"),
     gatewayCommandsController.createGatewayCommand,
 );
 router.get(
     "/:gatewayId/commands/history",
     verifyToken,
+    requirePermission("gateways_view", "gateways_admin"),
     gatewayCommandsController.getCommandHistory,
 );
 
@@ -133,7 +154,7 @@ router.get(
 router.get(
     "/:id/sas-events",
     verifyToken,
-    allowRoles(ROLES.ADMIN),
+    requirePermission("gateways_admin"),
     getGatewaySasEvents,
 );
 
@@ -143,22 +164,26 @@ router.get(
    Las rutas /:id quedan al final.
 ========================================================= */
 
-router.get("/:id", verifyToken, getGatewayById);
-router.put("/:id", verifyToken, allowRoles(ROLES.ADMIN), updateGateway);
-router.put("/:id/machine-configuration", verifyToken, allowRoles(ROLES.ADMIN), saveGatewayMachineConfiguration);
-router.post("/:id/diagnostic", verifyToken, allowRoles(ROLES.ADMIN), requestDiagnostic);
-router.post("/:id/transfer", verifyToken, allowRoles(ROLES.ADMIN), prepareTransfer);
+router.get("/:id", verifyToken, requirePermission("gateways_view", "gateways_admin"), getGatewayById);
+router.get("/:id/installation", verifyToken, requirePermission("gateways_view", "gateways_admin"), getInstallationPlan);
+router.post("/:id/installation/probe", verifyToken, requirePermission("gateways_admin"), probeInstallation);
+router.post("/:id/reprovision/credentials", verifyToken, requirePermission("gateways_admin"), rotateCredentials);
+router.post("/:id/reprovision/ssh", verifyToken, requirePermission("gateways_admin"), reprovisionViaSsh);
+router.put("/:id", verifyToken, requirePermission("gateways_admin"), updateGateway);
+router.put("/:id/machine-configuration", verifyToken, requirePermission("gateways_admin"), saveGatewayMachineConfiguration);
+router.post("/:id/diagnostic", verifyToken, requirePermission("gateways_admin"), requestDiagnostic);
+router.post("/:id/transfer", verifyToken, requirePermission("gateways_admin"), prepareTransfer);
 router.put(
     "/:id/authorization",
     verifyToken,
-    allowRoles(ROLES.ADMIN),
+    requirePermission("gateways_admin"),
     updateGatewayAuthorization,
 );
 router.put(
     "/:id/machine-status",
     verifyToken,
-    allowRoles(ROLES.ADMIN),
+    requirePermission("gateways_admin"),
     updateGatewayMachineStatus,
 );
-router.get("/:id/events", verifyToken, getGatewayEvents);
+router.get("/:id/events", verifyToken, requirePermission("gateways_view", "gateways_admin"), getGatewayEvents);
 export default router;

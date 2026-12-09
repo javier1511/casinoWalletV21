@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Administración de usuarios | CasinoWallet</title>
+    </head>
+    <body>
+        <div class="page-shell">
+            <div class="menu-container"></div>
+            <main class="page-content loyalty-page usuarios-admin" aria-labelledby="users-admin-heading">
+                <header class="loyalty-header usuarios-admin__header">
+                    <div>
+                        <h1 id="users-admin-heading">Administración de usuarios</h1>
+                        <p id="users-admin-description">
+                            Consulta cuentas del personal, cambia roles o contraseñas, revoca sesiones activas y controla el acceso sin perder el historial operativo.
+                        </p>
+                    </div>
+                    <div class="usuarios-admin__header-actions">
+                        <button type="button" id="users-create-btn" class="usuarios-admin__primary-btn">
+                            Nuevo usuario
+                        </button>
+                        <a href="./permisos.html" class="usuarios-admin__secondary-link">
+                            Permisos por rol
+                        </a>
+                        <a href="./cuenta.html" class="usuarios-admin__secondary-link">
+                            Cambiar mi contraseña
+                        </a>
+                    </div>
+                </header>
+
+                <section id="users-summary" class="usuarios-admin__summary" aria-label="Resumen de usuarios"></section>
+
+                <section class="loyalty-card usuarios-admin__filters" aria-label="Filtros de búsqueda">
+                    <form id="users-filter-form" class="usuarios-admin__filter-grid" autocomplete="off">
+                        <label class="loyalty-field">
+                            <span class="loyalty-field__label">Buscar usuario</span>
+                            <input
+                                type="search"
+                                id="users-search"
+                                name="search"
+                                placeholder="Nombre de usuario, rol o ID"
+                            />
+                        </label>
+                        <label class="loyalty-field">
+                            <span class="loyalty-field__label">Rol</span>
+                            <select id="users-role-filter" name="role">
+                                <option value="all">Todos los roles</option>
+                                <option value="cashier">Cajero</option>
+                                <option value="seller">Vendedor</option>
+                                <option value="moderator">Supervisor</option>
+                                <option value="admin">Administrador</option>
+                                <option value="marketing">Marketing</option>
+                                <option value="systems">Sistemas</option>
+                                <option value="auditor">Auditor</option>
+                                <option value="superadmin">Superadministrador</option>
+                            </select>
+                        </label>
+                        <label class="loyalty-field">
+                            <span class="loyalty-field__label">Estado</span>
+                            <select id="users-status-filter" name="status">
+                                <option value="all">Todos</option>
+                                <option value="active">Activos</option>
+                                <option value="disabled">Desactivados</option>
+                            </select>
+                        </label>
+                        <div class="usuarios-admin__filter-actions">
+                            <button type="submit" id="users-apply-filters">Filtrar</button>
+                            <button type="button" id="users-refresh-btn" class="usuarios-admin__ghost-btn">
+                                Actualizar
+                            </button>
+                        </div>
+                    </form>
+                </section>
+
+                <p id="users-status" class="loyalty-status" role="status"></p>
+
+                <section class="loyalty-card" aria-label="Listado de usuarios">
+                    <div class="usuarios-admin__table-header">
+                        <h2 id="users-table-title">Cuentas registradas</h2>
+                    </div>
+                    <div id="users-table-container"></div>
+                </section>
+            </main>
+        </div>
+        <script type="module" src="./usuarios.js"></script>
+    </body>
+</html>

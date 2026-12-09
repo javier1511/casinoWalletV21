@@ -280,7 +280,7 @@ const addAmount = ({ machine_session_id, fund_type, amount, column }) => {
             `
         UPDATE session_fund_activity
         SET
-            ${column} = COALESCE(${column}, 0) + @amount,
+            ${column} = ROUND(COALESCE(${column}, 0) + @amount, 2),
             updated_date = @updated_date,
             updated_time = @updated_time,
             updated_at = @updated_at

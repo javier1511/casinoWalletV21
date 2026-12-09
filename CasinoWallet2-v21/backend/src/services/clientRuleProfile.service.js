@@ -116,27 +116,33 @@ const getSalesMetrics = (clientId, periodDays) => {
             AND (@creation_cutoff IS NULL OR id > @start_id)
   `;
     whereDate += " AND (@sales_cutoff_id IS NULL OR id <= @sales_cutoff_id)";
+    // Las cantidades originales de cada forma de pago se acumulan en centavos,
+    // evitando falsos negativos al comparar un umbral exacto de depósito.
+    const cashCents = "CAST(ROUND(efectivo*100) AS INTEGER)";
+    const cardCents = "CAST(ROUND(tarjeta*100) AS INTEGER)";
+    const dollarCents = "CAST(ROUND(dolares*100) AS INTEGER)";
+    const grossCents = `(${cashCents} + ${cardCents} + ${dollarCents})`;
     return db
         .prepare(
             `
         SELECT
-            COALESCE(SUM(efectivo + tarjeta + dolares), 0) AS total_deposits,
+            COALESCE(SUM(${grossCents}), 0) / 100.0 AS total_deposits,
             COUNT(
                 CASE
-                    WHEN (efectivo + tarjeta + dolares) > 0 THEN 1
+                    WHEN ${grossCents} > 0 THEN 1
                 END
             ) AS deposit_count,
             COALESCE(
                 AVG(
                     CASE
-                        WHEN (efectivo + tarjeta + dolares) > 0 THEN (efectivo + tarjeta + dolares)
+                        WHEN ${grossCents} > 0 THEN ${grossCents}
                     END
                 ),
                 0
-            ) AS average_deposit,
-            COALESCE(SUM(efectivo), 0) AS cash_deposits,
-            COALESCE(SUM(tarjeta), 0) AS card_deposits,
-            COALESCE(SUM(dolares), 0) AS dollar_deposits,
+            ) / 100.0 AS average_deposit,
+            COALESCE(SUM(${cashCents}), 0) / 100.0 AS cash_deposits,
+            COALESCE(SUM(${cardCents}), 0) / 100.0 AS card_deposits,
+            COALESCE(SUM(${dollarCents}), 0) / 100.0 AS dollar_deposits,
             COALESCE(SUM(jackpot), 0) AS jackpot,
             COALESCE(SUM(pago), 0) AS total_withdrawals,
             COALESCE(SUM(efectivo + tarjeta + dolares - pago - jackpot), 0) AS netwin
@@ -165,7 +171,7 @@ const getLastDeposit = (clientId) => {
             business_date,
             fecha_real,
             hora_real,
-            (efectivo + tarjeta + dolares) AS deposit_amount
+            ROUND(efectivo + tarjeta + dolares, 2) AS deposit_amount
         FROM
             sales
         WHERE
@@ -195,17 +201,21 @@ const getGameMetrics = (clientId, periodDays) => {
         `;
     }
     const clock = profileClock.getStore() || {};
-    // Comparar instantes impide incluir hechos posteriores al evento evaluado.
+    // El cierre genera el evento en el mismo COMMIT. En recuperación, una
+    // actualización posterior de metadatos puede cambiar updated_at sin
+    // cambiar el juego conciliado. Se usa la identidad estable del cierre;
+    // updated_at sólo es el respaldo para sesiones históricas sin evento.
+    const closureEventKey = "'machine_session_completed:' || machine_sessions.id || ':' || machine_sessions.created_at";
     whereDate += `
-            AND (@event_cutoff IS NULL OR julianday(updated_at) <= julianday(@event_cutoff))
-            AND (@creation_cutoff IS NULL OR EXISTS (SELECT 1 FROM rule_event_outbox AS closed_event WHERE closed_event.subject_type = 'machine_session' AND closed_event.subject_id = machine_sessions.id AND closed_event.event_name = 'machine_session_completed' AND closed_event.id > @start_id))
+            AND (@event_cutoff IS NULL OR julianday(COALESCE(
+                (SELECT occurred_at FROM rule_event_outbox WHERE event_key = ${closureEventKey}), updated_at
+            )) <= julianday(@event_cutoff))
+            AND (@creation_cutoff IS NULL OR EXISTS (SELECT 1 FROM rule_event_outbox AS closed_event WHERE closed_event.event_key = ${closureEventKey} AND closed_event.id > @start_id))
   `;
     whereDate += `
       AND (@event_id IS NULL OR NOT EXISTS (
           SELECT 1 FROM rule_event_outbox AS later_close
-          WHERE later_close.subject_type = 'machine_session'
-            AND later_close.subject_id = machine_sessions.id
-            AND later_close.event_name = 'machine_session_completed'
+          WHERE later_close.event_key = ${closureEventKey}
             AND later_close.id > @event_id
       ))
   `;
@@ -482,6 +492,14 @@ const buildClientRuleProfile = ({
                 ? IS NULL
                 OR created_date >= ?
             )
+            AND (
+                ? IS NULL
+                OR julianday(created_at) >= julianday(?)
+            )
+            AND (
+                ? IS NULL
+                OR julianday(created_at) <= julianday(?)
+            )
         `,
               )
               .get(
@@ -490,6 +508,10 @@ const buildClientRuleProfile = ({
                   getBusinessDate(),
                   clock.window?.startDate || null,
                   clock.window?.startDate || null,
+                  clock.window?.creationCutoff || null,
+                  clock.window?.creationCutoff || null,
+                  clock.cutoff || null,
+                  clock.cutoff || null,
               ).count
         : null;
     const profile = {

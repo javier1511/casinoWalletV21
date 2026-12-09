@@ -742,7 +742,7 @@ export async function approveResolution(id, userId, input) {
                                 `
         UPDATE clients
         SET
-            balance = ?
+            balance = ?, updated_date = ?, updated_time = ?, updated_at = ?
         WHERE
             id = ?
             AND balance = ?
@@ -750,6 +750,7 @@ export async function approveResolution(id, userId, input) {
                             )
                             .run(
                                 afterCents / 100,
+                                date, time, timestamp,
                                 current.client.id,
                                 current.client.balance,
                             );

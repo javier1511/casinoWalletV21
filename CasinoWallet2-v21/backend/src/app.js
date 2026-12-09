@@ -7,18 +7,23 @@ import fs from "node:fs";
 import helmet from "helmet";
 import { originGuard } from "./security/browserSession.js";
 import { verifyToken, allowRoles } from "./security/sessionAuth.js";
+import { requirePermission } from "./security/rolePermissions.service.js";
 import recoveryRoutes from "./recovery/recovery.routes.js";
 import cardSecurityRoutes from "./security/cardSecurity.routes.js";
+import securityOverviewRoutes from "./security/securityOverview.routes.js";
 import express from "express";
-import fileUpload from "express-fileupload";
 import morgan from "morgan";
 import cors from "cors";
 import authRoute from "./routes/auth.routes.js";
+import usersRoute from "./routes/users.routes.js";
+import permissionsRoute from "./routes/permissions.routes.js";
 import countRegisterClientesRoute from "./routes/countRegisterClients.routes.js";
 import registerRoute from "./routes/register.routes.js";
 import ocrRoute from "./routes/ocr.routes.js";
 import rfidRoute from "./routes/rfid.routes.js";
 import salesRoute from "./routes/sales.routes.js";
+import balanceWageringRoute from "./routes/balanceWagering.routes.js";
+import loyaltyRoutes from "./loyalty/loyalty.routes.js";
 import businessDaysRoute from "./routes/businessDays.routes.js";
 import cashierSessionRoute from "./routes/cashierSessions.routes.js";
 import transaccionesRoute from "./routes/transaccciones.routes.js";
@@ -33,6 +38,9 @@ import machineSessionsRoutes from "./gateway/machineSessions.routes.js";
 import promotionsRoutes from "./promotions/promotions.routes.js";
 import crmRoutes from "./routes/crm.routes.js";
 import rulesRoutes from "./routes/rules.routes.js";
+import fiscalRoutes from "./fiscal/fiscal.routes.js";
+import receiptTemplateRoutes from "./receipts/receiptTemplates.routes.js";
+import smsRoutes from "./routes/sms.routes.js";
 const app = express();
 if (process.env.TRUST_PROXY === "1") {
     app.set("trust proxy", 1);
@@ -62,6 +70,8 @@ app.use(
             },
         },
         strictTransportSecurity: process.env.NODE_ENV === "production",
+        // Permite que popups de captura en otro origen (IdentiFlow /sesion.html) conserven window.opener para postMessage.
+        crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
     }),
 );
 app.use(originGuard);
@@ -92,20 +102,14 @@ app.use(
         },
     }),
 );
-app.use(
-    fileUpload({
-        limits: {
-            fileSize: 8 * 1024 * 1024,
-        },
-        abortOnLimit: true,
-    }),
-);
 
 /* =========================================================
    AUTH
 ========================================================= */
 
 app.use("/auth", authRoute);
+app.use("/users", usersRoute);
+app.use("/permissions", permissionsRoute);
 app.use("/audit/production", auditProductionRoutes);
 app.use("/audit", auditRoutes);
 
@@ -131,6 +135,10 @@ app.use("/rfid", rfidRoute);
 ========================================================= */
 
 app.use("/sales", salesRoute);
+app.use("/settings/balance-wagering", balanceWageringRoute);
+app.use("/fiscal", fiscalRoutes);
+app.use("/receipt-templates", receiptTemplateRoutes);
+app.use("/loyalty", loyaltyRoutes);
 app.use("/days", businessDaysRoute);
 app.use("/cashier", cashierSessionRoute);
 app.use("/transacciones", transaccionesRoute);
@@ -187,9 +195,11 @@ app.use("/rules", rulesRoutes);
    CRM
 ========================================================= */
 
-app.use("/crm", verifyToken, allowRoles("admin", "moderator"), crmRoutes);
+app.use("/crm", verifyToken, requirePermission("crm_rules"), crmRoutes);
+app.use("/sms", smsRoutes);
 app.use("/recovery", recoveryRoutes);
 app.use("/card-security", cardSecurityRoutes);
+app.use("/security", securityOverviewRoutes);
 const dist = path.join(frontendRoot, "dist");
 if (fs.existsSync(path.join(dist, "index.html"))) {
     app.use(
@@ -216,6 +226,9 @@ app.get("/health", (req, res) => {
 app.use((error, req, res, next) => {
     console.error("[HTTP]", error.message);
     if (!res.headersSent) {
+        if (error.code === "OPERATION_CONFIGURATION_REQUIRED") {
+            return res.status(409).json({ ok: false, code: error.code, message: error.userMessage, data: error.readiness });
+        }
         res.status(error.status || 500).json({
             ok: false,
             message: "No se pudo completar la solicitud",

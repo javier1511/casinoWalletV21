@@ -1,4 +1,7 @@
-import { accountLockedFundLoad } from "../promotions/replay/promotionReplay.service.js";
+import {
+    accountLockedFundLoad,
+    cancelUndispatchedLockedLoad,
+} from "../promotions/replay/promotionReplay.service.js";
 import { assertMachineNotRetained } from "../recovery/sessionResolution.context.js";
 import { assertNoAdministrativeResolution } from "../recovery/resolution.service.js";
 import {
@@ -744,7 +747,7 @@ const completeFundLoad = ({ command, gatewayId, payload = {} }) => {
             alreadyCompleted: false,
         };
     });
-    return transaction();
+    return transaction.immediate();
 };
 
 /* =========================================================
@@ -1114,10 +1117,18 @@ const failCommand = (commandId, gatewayId, payload = {}) => {
          * para evitar fund loads huérfanos.
          */
         if (command.command === "SAS_CREDIT_TRANSFER") {
+            const linkedLoads = db
+                .prepare(
+                    "SELECT id FROM machine_fund_loads WHERE gateway_command_id = ? AND status IN ('pending', 'processing')",
+                )
+                .all(command.id);
             machineFundLoadsRepository.markFailedByGatewayCommandId({
                 gateway_command_id: command.id,
                 error_message: errorMessage,
             });
+            for (const linked of linkedLoads) {
+                cancelUndispatchedLockedLoad(linked.id);
+            }
         }
         const commandPayload = parseJsonSafely(command.payload);
 
@@ -1144,11 +1155,12 @@ const failCommand = (commandId, gatewayId, payload = {}) => {
                 if (fundResult.changes !== 1) {
                     throw new Error("FUND_LOAD_FAIL_UPDATE_FAILED");
                 }
+                cancelUndispatchedLockedLoad(fundLoad.id);
             }
         }
         return gatewayCommandsRepository.findById(command.id);
     });
-    const updatedCommand = transaction();
+    const updatedCommand = transaction.immediate();
     gatewayEventsService.createGatewayEvent({
         gatewayId: gateway_id,
         eventType: "command_failed",

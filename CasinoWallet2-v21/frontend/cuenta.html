@@ -8,42 +8,86 @@
     <body>
         <div class="page-shell">
             <div class="menu-container"></div>
-            <main class="page-content">
-                <h1>Mi cuenta</h1>
-                <p id="account-user"></p>
-                <p>
-                    Tu acceso se gestiona desde el navegador. No necesitas
-                    copiar tokens.
-                </p>
-                <form id="password-form" class="account-form">
-                    <label
-                        >Contraseña actual<input
-                            name="currentPassword"
-                            type="password"
-                            autocomplete="current-password"
-                            required /></label
-                    ><label
-                        >Nueva contraseña<input
-                            name="newPassword"
-                            type="password"
-                            autocomplete="new-password"
-                            minlength="12"
-                            required /></label
-                    ><label
-                        >Repite la nueva contraseña<input
-                            name="confirmation"
-                            type="password"
-                            autocomplete="new-password"
-                            minlength="12"
-                            required
-                    /></label>
+            <main class="page-content loyalty-page account-page">
+                <header class="loyalty-header">
+                    <h1>Mi cuenta y contraseña</h1>
+                    <p id="account-user" class="account-page__identity"></p>
                     <p>
-                        Usa al menos 12 caracteres. Cambiarla cerrará tus otras
-                        sesiones.
+                        Tu acceso se gestiona desde el navegador. Cambiar tu contraseña cerrará tus otras sesiones activas automáticamente.
                     </p>
-                    <button type="submit">Cambiar contraseña</button>
-                </form>
-                <p id="account-message" role="status"></p>
+                </header>
+
+                <div class="account-page__grid">
+                    <section class="loyalty-card account-page__card" aria-labelledby="account-password-title">
+                        <h2 id="account-password-title">Cambiar mi contraseña</h2>
+                        <form id="password-form" class="account-form" novalidate>
+                            <label>
+                                Contraseña actual
+                                <span class="usuarios-admin__password-row">
+                                    <input
+                                        name="currentPassword"
+                                        type="password"
+                                        autocomplete="current-password"
+                                        required
+                                    />
+                                    <button type="button" class="usuarios-admin__toggle-btn" data-toggle-password="currentPassword">
+                                        Mostrar
+                                    </button>
+                                </span>
+                            </label>
+                            <label>
+                                Nueva contraseña
+                                <span class="usuarios-admin__password-row">
+                                    <input
+                                        name="newPassword"
+                                        type="password"
+                                        autocomplete="new-password"
+                                        minlength="12"
+                                        required
+                                    />
+                                    <button type="button" class="usuarios-admin__toggle-btn" data-toggle-password="newPassword">
+                                        Mostrar
+                                    </button>
+                                </span>
+                            </label>
+                            <label>
+                                Repite la nueva contraseña
+                                <span class="usuarios-admin__password-row">
+                                    <input
+                                        name="confirmation"
+                                        type="password"
+                                        autocomplete="new-password"
+                                        minlength="12"
+                                        required
+                                    />
+                                    <button type="button" class="usuarios-admin__toggle-btn" data-toggle-password="confirmation">
+                                        Mostrar
+                                    </button>
+                                </span>
+                            </label>
+                            <p id="account-password-hint" class="usuarios-admin__hint">
+                                Usa al menos 12 caracteres y hasta 72 bytes. Cambiarla cerrará tus otras sesiones.
+                            </p>
+                            <button type="submit">Cambiar contraseña</button>
+                        </form>
+                        <p id="account-message" class="loyalty-status" role="status"></p>
+                    </section>
+
+                    <section id="account-admin-shortcut" class="loyalty-card account-page__card" hidden>
+                        <h2>Administración de usuarios</h2>
+                        <p>
+                            Como administrador puedes consultar el directorio de cuentas, crear usuarios, editar roles, restablecer contraseñas de otros empleados y activar o desactivar accesos.
+                        </p>
+                        <div class="account-page__links">
+                            <a href="./usuarios.html" class="usuarios-admin__primary-btn">
+                                Ir a Administración de usuarios
+                            </a>
+                            <a href="./registroEmpleados.html" class="usuarios-admin__secondary-link">
+                                Registro rápido de usuarios
+                            </a>
+                        </div>
+                    </section>
+                </div>
             </main>
         </div>
         <script type="module" src="./cuenta.js"></script>

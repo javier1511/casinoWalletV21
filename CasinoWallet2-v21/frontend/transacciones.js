@@ -11,7 +11,9 @@ import Modal from "./AlertModal.js";
 import ChangesModal from "./ChangesModal.js";
 import ExportExcel from "./ExportExcel.js";
 import { API_URL } from "./config.js";
+import { todayMexicoIso } from "./DateFormat.js";
 import { usingAuditReportSource } from "./ReportSource.js";
+import { authorizeAdministrator } from "./AdminAuthorization.js";
 const menuContainer = document.querySelector(".menu-container");
 renderMenu(menuContainer);
 const role = localStorage.getItem("role");
@@ -35,7 +37,7 @@ const cashiersReportTitleClass = new Title({
 });
 cashiersReportTitleClass.render(cashiersReportTextContainer);
 const cashierReportSubtitleClass = new TextContent({
-    parraf: "Consulta las ventas realizadas en un dia especifico",
+    parraf: "Consulta las ventas realizadas en un día específico",
     className: "cashier__report-subtitle",
 });
 cashierReportSubtitleClass.render(cashiersReportTextContainer);
@@ -119,7 +121,7 @@ const headers = [
         field: "client_birth_date",
     },
     {
-        text: "Genero",
+        text: "Género",
         field: "client_gender",
     },
     {
@@ -194,7 +196,7 @@ const startDate = document.querySelector("#startDate");
 const searchTransaccionesValidator = () => {
     const errors = [];
     if (startDate.value === "") {
-        errors.push("La fecha no puede ir vacia");
+        errors.push("La fecha no puede ir vacía");
     }
     return errors;
 };
@@ -202,6 +204,22 @@ const transaccionesAlertModal = new Modal();
 const transaccionesSeachButton = document.querySelector(
     ".transacciones__search-button",
 );
+const loadTransactionsByDate = async () => {
+    if (!startDate.value) return;
+    const response = await fetch(
+        `${API_URL}/transacciones?business_date=${startDate.value}`,
+        {
+            method: "GET",
+            headers: {},
+        },
+    );
+    const data = await response.json();
+    if (!response.ok) {
+        transaccionesAlertModal.open(data.message);
+        return;
+    }
+    renderTransaccionesData(data);
+};
 transaccionesSeachButton.addEventListener("click", async (e) => {
     e.preventDefault();
     const errors = searchTransaccionesValidator();
@@ -210,28 +228,16 @@ transaccionesSeachButton.addEventListener("click", async (e) => {
         return;
     }
     try {
-        const response = await fetch(
-            `${API_URL}/transacciones?business_date=${startDate.value}`,
-            {
-                method: "GET",
-                headers: {},
-            },
-        );
-        const data = await response.json();
-        if (!response.ok) {
-            transaccionesAlertModal.open(data.message);
-            return;
-        }
-        renderTransaccionesData(data);
+        await loadTransactionsByDate();
     } catch (error) {
         console.error(error);
-        transaccionesAlertModal.open(error.message);
+        transaccionesAlertModal.open(error.message || String(error));
     }
 });
-const transaccionesChangesModal = usingAuditReportSource() ? null : new ChangesModal({
+const transaccionesChangesModal = usingAuditReportSource() || !["admin", "user"].includes(role) ? null : new ChangesModal({
     idInput: "transaccionesChangesInputModal",
     IdButton: "transaccionesChangesButtonModal",
-    inputPlaceholder: "RAZON DE LA CANCELACION",
+    inputPlaceholder: "Razón de la cancelación",
     inputContainerClassName: "transacciones__input-container_changes-modal",
     inputClassName: "transacciones__changes-modal-input",
     inputType: "text",
@@ -291,12 +297,13 @@ const renderTransaccionesData = (data) => {
             transaccionesDataRowContainer.addEventListener("click", () => {
                 transaccionId = item.id;
                 transaccionesChangesInputModal.value = "";
-                transaccionesChangesModal.open(`¿Estas seguro que deseas cancelar esta transaccion?
+                const customerName = [item.nombre, item.primer_apellido, item.segundo_apellido].filter(Boolean).join(" ");
+                transaccionesChangesModal.open(`¿Estás seguro que deseas cancelar esta transacción?
 
                     Id: ${item.id}
 
                     Cliente:
-                    ${item.nombre} ${item.primer_apellido} ${item.segundo_apellido}
+                    ${customerName}
 
                     Fecha:
                     ${item.business_date}
@@ -313,7 +320,7 @@ const renderTransaccionesData = (data) => {
                     Tarjeta:
                     ${item.tarjeta || 0}
 
-                    Dolares:
+                    Dólares:
                     ${item.dolares || 0}
 
                     Reposición de tarjeta:
@@ -339,10 +346,10 @@ const transaccionesChangesInputModal = document.querySelector(
 const transacionesChangesModalInputValidator = () => {
     const errors = [];
     if (!transaccionId) {
-        errors.push("Selecciona una transaccion");
+        errors.push("Selecciona una transacción");
     }
     if (transaccionesChangesInputModal.value.trim() === "") {
-        errors.push("La razon no puede ir vacia");
+        errors.push("La razón no puede ir vacía");
     }
     return errors;
 };
@@ -354,15 +361,17 @@ transaccionesChangesButtonModal?.addEventListener("click", async (e) => {
         transaccionesAlertModal.open(errors[0]);
         return;
     }
-    const { today, currentTime } = transaccionesTime.getDateTime();
+    const { currentTime } = transaccionesTime.getDateTime();
+    const cancelledDate = todayMexicoIso();
     try {
+        if (!(await authorizeAdministrator())) return;
         const response = await fetch(`${API_URL}/sales/${transaccionId}`, {
             method: "PUT",
             headers: {
                 "Content-type": "application/json",
             },
             body: JSON.stringify({
-                cancelled_date: today,
+                cancelled_date: cancelledDate,
                 cancelled_time: currentTime,
                 cancellation_reason: transaccionesChangesInputModal.value,
             }),
@@ -372,12 +381,13 @@ transaccionesChangesButtonModal?.addEventListener("click", async (e) => {
             transaccionesAlertModal.open(data.message);
             return;
         }
-        transaccionesAlertModal.open(data.message);
         transaccionesChangesModal.close();
         transaccionesChangesInputModal.value = "";
         transaccionId = null;
+        await loadTransactionsByDate().catch(() => {});
+        transaccionesAlertModal.open(data.message);
     } catch (error) {
         console.error(error);
-        transaccionesAlertModal.open(error);
+        transaccionesAlertModal.open(error.message || String(error));
     }
 });

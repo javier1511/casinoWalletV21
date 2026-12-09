@@ -10,6 +10,7 @@ import Time from "./Time.js";
 import Modal from "./AlertModal.js";
 import ChangesModal from "./ChangesModal.js";
 import { API_URL } from "./config.js";
+import { authorizeAdministrator } from "./AdminAuthorization.js";
 const menuContainer = document.querySelector(".menu-container");
 renderMenu(menuContainer);
 const role = localStorage.getItem("role");
@@ -27,12 +28,12 @@ const cajerosSesionDataTextContent =
 cajerosSesionDataTextContent.textContent = role;
 const diasTitleContainer = document.querySelector(".dias__title-container");
 const diasTitleClass = new Title({
-    text: "Dias operativos",
+    text: "Días operativos",
     className: "dias__title",
 });
 diasTitleClass.render(diasTitleContainer);
 const diasSubtitleClass = new TextContent({
-    parraf: "Administra la apertura y cierra del dia operativo. Solo puede existir un dia abierto",
+    parraf: "Administra la apertura y el cierre del día operativo. Solo puede existir un día abierto.",
     className: "dias__subtitle",
 });
 diasSubtitleClass.render(diasTitleContainer);
@@ -43,7 +44,7 @@ const diasHeaderTitleContainer = document.querySelector(
     ".dias__history-header-title-container",
 );
 const diasHeaderTitleClass = new TextContent({
-    parraf: "Historial de dias operativos",
+    parraf: "Historial de días operativos",
     className: "dias__header-title",
 });
 diasHeaderTitleClass.render(diasHeaderTitleContainer);
@@ -112,10 +113,10 @@ const headersFetchContainer = document.querySelector(
 const datesValidator = () => {
     const errors = [];
     if (fechaInicioValue.value === "") {
-        errors.push("La fecha inicial no puede ir vacia");
+        errors.push("La fecha inicial no puede ir vacía");
     }
     if (fechaFinalValue.value === "") {
-        errors.push("La fecha final no puede ir vacia");
+        errors.push("La fecha final no puede ir vacía");
     }
     return errors;
 };
@@ -168,7 +169,7 @@ const renderBusinessDays = (data) => {
         headersDataContainer.appendChild(headersRowContainer);
     });
 };
-const getCurrentBusinessDay = async () => {
+const getCurrentBusinessDay = async ({ silentNotFound = false } = {}) => {
     try {
         const response = await fetch(`${API_URL}/days/current`, {
             method: "GET",
@@ -176,18 +177,33 @@ const getCurrentBusinessDay = async () => {
         });
         const data = await response.json();
         if (!response.ok) {
-            diasAlertModal.open(data.message);
+            if (response.status === 404) {
+                renderCurrentBusinessDay({
+                    business_date: "Sin día abierto",
+                    opening_time: "-",
+                    closing_time: "-",
+                    status: "Cerrado",
+                    opened_by: "-",
+                    closed_by: "-",
+                });
+                if (!silentNotFound) return;
+            }
+            if (!silentNotFound) {
+                diasAlertModal.open(data.message);
+            }
             return;
         }
         renderCurrentBusinessDay(data);
     } catch (error) {
         console.error(error);
-        diasAlertModal.open(error.message);
+        if (!silentNotFound) {
+            diasAlertModal.open(error.message);
+        }
     }
 };
 
 // Al cargar la página
-getCurrentBusinessDay();
+getCurrentBusinessDay({ silentNotFound: true });
 const cardOpenContainer = document.querySelector(".dias__cards-open");
 const cardOpenTimeContainer = document.querySelector(".dias__cards-openTime");
 const cardClosingTimeContainer = document.querySelector(
@@ -199,30 +215,30 @@ const cardCloseByContainer = document.querySelector(".dias__cards-closeBy");
 const renderCurrentBusinessDay = (day) => {
     cardOpenContainer.innerHTML = `
         <h3 class="dias__card-title">Fecha operativa</h3>
-        <p class="dias__card-value">${day.business_date}</p>
+        <p class="dias__card-value">${escapeReportText(day.business_date ?? "")}</p>
     `;
     cardOpenTimeContainer.innerHTML = `
         <h3 class="dias__card-title">Hora de apertura</h3>
-        <p class="dias__card-value">${day.opening_time}</p>
+        <p class="dias__card-value">${escapeReportText(day.opening_time ?? "")}</p>
     `;
     cardClosingTimeContainer.innerHTML = `
         <h3 class="dias__card-title">Hora de cierre</h3>
         <p class="dias__card-value">
-            ${day.closing_time ?? "Abierto"}
+            ${escapeReportText(day.closing_time ?? "Abierto")}
         </p>
     `;
     cardStatusContainer.innerHTML = `
         <h3 class="dias__card-title">Estado</h3>
-        <p class="dias__card-value">${day.status}</p>
+        <p class="dias__card-value">${escapeReportText(day.status ?? "")}</p>
     `;
     cardOpenByContainer.innerHTML = `
         <h3 class="dias__card-title">Abierto por</h3>
-        <p class="dias__card-value">${day.opened_by || ""}</p>
+        <p class="dias__card-value">${escapeReportText(day.opened_by || "")}</p>
     `;
     cardCloseByContainer.innerHTML = `
         <h3 class="dias__card-title">Cerrado por</h3>
         <p class="dias__card-value">
-            ${day.closed_by ?? "-"}
+            ${escapeReportText(day.closed_by ?? "-")}
         </p>
     `;
 };
@@ -246,11 +262,12 @@ const closeChangesInputModal = document.querySelector(
 closeChangesButtonModal.addEventListener("click", async (e) => {
     e.preventDefault();
     if (closeChangesInputModal.value === "") {
-        diasAlertModal.open("La fecha no puede ir vacia");
+        diasAlertModal.open("La fecha no puede ir vacía");
         return;
     }
     const { currentTime } = time.getDateTime();
     try {
+        if (!(await authorizeAdministrator())) return;
         const response = await fetch(`${API_URL}/days/close`, {
             method: "POST",
             headers: {
@@ -266,7 +283,11 @@ closeChangesButtonModal.addEventListener("click", async (e) => {
             diasAlertModal.open(data.message);
             return;
         }
-        diasAlertModal.open("Dia cerrado exitosamente");
+        closeChangesModal.close();
+        closeChangesInputModal.value = "";
+        await getCurrentBusinessDay({ silentNotFound: true });
+        document.dispatchEvent(new Event("operation-configuration-changed"));
+        diasAlertModal.open(data.message || "Día cerrado exitosamente");
     } catch (error) {
         console.error(error);
         diasAlertModal.open(error.message);
@@ -292,11 +313,12 @@ const reopenChangesInputModal = document.querySelector(
 reopenChangesButtonModal.addEventListener("click", async (e) => {
     e.preventDefault();
     if (reopenChangesInputModal.value === "") {
-        diasAlertModal.open("La fecha no puede ir vacia");
+        diasAlertModal.open("La fecha no puede ir vacía");
         return;
     }
     const { currentTime } = time.getDateTime();
     try {
+        if (!(await authorizeAdministrator())) return;
         const response = await fetch(`${API_URL}/days/reopen`, {
             method: "POST",
             headers: {
@@ -312,7 +334,11 @@ reopenChangesButtonModal.addEventListener("click", async (e) => {
             diasAlertModal.open(data.message);
             return;
         }
-        diasAlertModal.open("Dia re abierto exitosamente");
+        reopenChangesModal.close();
+        reopenChangesInputModal.value = "";
+        await getCurrentBusinessDay({ silentNotFound: true });
+        document.dispatchEvent(new Event("operation-configuration-changed"));
+        diasAlertModal.open(data.message || "Día reabierto exitosamente");
     } catch (error) {
         console.error(error);
         diasAlertModal.open(error.message);
@@ -336,11 +362,12 @@ const openChangesInputModal = document.querySelector("#openChangesInputModal");
 openChangesButtonModal.addEventListener("click", async (e) => {
     e.preventDefault();
     if (openChangesInputModal.value === "") {
-        diasAlertModal.open("La fecha no puede ir vacia");
+        diasAlertModal.open("La fecha no puede ir vacía");
         return;
     }
     const { currentTime } = time.getDateTime();
     try {
+        if (!(await authorizeAdministrator())) return;
         const response = await fetch(`${API_URL}/days/open`, {
             method: "POST",
             headers: {
@@ -356,7 +383,11 @@ openChangesButtonModal.addEventListener("click", async (e) => {
             diasAlertModal.open(data.message);
             return;
         }
-        diasAlertModal.open("Dia abierto exitosamente");
+        openChangesModal.close();
+        openChangesInputModal.value = "";
+        await getCurrentBusinessDay({ silentNotFound: true });
+        document.dispatchEvent(new Event("operation-configuration-changed"));
+        diasAlertModal.open(data.message || "Día abierto exitosamente");
     } catch (error) {
         console.error(error);
         diasAlertModal.open(error.message);

@@ -1,6 +1,7 @@
 import { attachRecoveryAlert } from "./RecoveryAlert.js";
 import Menu from "./Menu.js";
 import Auth from "./Auth.js";
+import { hasPermission } from "./ApiFetch.js";
 import { hasRole, userCreationRoles } from "./RoleHome.js";
 import { auditReportPages, canViewAuditReportPage, usingAuditReportSource } from "./ReportSource.js";
 
@@ -14,28 +15,38 @@ const auditReportOptions = (role) => Array.from(auditReportPages)
 const menuItems = [
     {
         text: "Indicadores y sala",
-        roles: ["admin", "moderator"],
+        permissions: ["room_indicators"],
         items: [
             {
                 text: "Máquinas por zona",
                 href: "./reporteZonas.html",
-                roles: ["admin", "moderator"],
+                permissions: ["room_indicators"],
             },
             {
                 text: "Clientes por máquina",
                 href: "./reporteClienteMaquinas.html",
-                roles: ["admin", "moderator"],
+                permissions: ["room_indicators"],
             },
             {
-                text: "Estado de la sala",
+                text: "Estado de la sala · Mapa 3D",
                 href: "./saludSala.html",
-                roles: ["admin", "moderator"],
+                permissions: ["room_indicators"],
             },
         ],
     },
     {
-        text: "Mi cuenta",
+        text: "Mi cuenta y contraseña",
         href: "./cuenta.html",
+    },
+    {
+        text: "Configuraciones",
+        roles: ["superadmin"],
+        items: [
+            {
+                text: "Wagering de Balance",
+                href: "./configuracionBalance.html",
+            },
+        ],
     },
     {
         text: "Auditoría",
@@ -60,13 +71,19 @@ const menuItems = [
         items: auditReportOptions("auditor"),
     },
     {
-        text: "Iniciar sesión",
-        href: "./index.html",
-    },
-    {
         text: "Usuarios",
         roles: userCreationRoles,
         items: [
+            {
+                text: "Administración de usuarios",
+                href: "./usuarios.html",
+                roles: userCreationRoles,
+            },
+            {
+                text: "Permisos por rol",
+                href: "./permisos.html",
+                roles: userCreationRoles,
+            },
             {
                 text: "Registro de usuarios",
                 href: "./registroEmpleados.html",
@@ -75,268 +92,322 @@ const menuItems = [
         ],
     },
     {
-        text: "Clientes",
-        roles: ["admin", "user", "moderator"],
+        text: "Seguridad",
         items: [
             {
-                text: "Registro de clientes",
-                href: "./registro.html",
-                roles: ["admin", "user"],
+                text: "Centro de Seguridad",
+                href: "./seguridad.html?view=centro",
+                roles: ["admin", "superadmin"],
             },
             {
                 text: "Estado y bloqueo de tarjetas",
                 href: "./seguridadTarjetas.html",
-                roles: ["admin", "user", "moderator"],
+                permissions: ["cards_security"],
+            },
+        ],
+    },
+    {
+        text: "Clientes",
+        items: [
+            {
+                text: "Registro de clientes",
+                href: "./registro.html",
+                permissions: ["clients_manage"],
             },
             {
                 text: "Buscar clientes",
                 href: "./clients.html",
-                roles: ["admin", "user"],
+                permissions: ["clients_manage"],
             },
             {
                 text: "Reporte de clientes registrados",
                 href: "./registeredClientsReport.html",
-                roles: ["admin", "user"],
+                permissions: ["clients_manage"],
             },
         ],
     },
     {
         text: "Promociones",
-        roles: ["admin", "user", "moderator"],
         items: [
             {
                 text: "Crear promociones",
                 href: "./createPromotion.html",
-                roles: ["admin"],
+                permissions: ["promotions_manage"],
             },
             {
                 text: "Estado de activación automática",
                 href: "./estadoPromociones.html",
-                roles: ["admin", "user", "moderator"],
+                permissions: ["promotions_view", "promotions_manage"],
             },
             {
                 text: "Historial de promociones por cliente",
                 href: "./promotionHistoryClients.html",
-                roles: ["admin", "user"],
+                permissions: ["promotions_view", "promotions_manage"],
             },
             {
                 text: "Reporte de promociones activadas por fecha",
                 href: "./promotionReportByDate.html",
-                roles: ["admin"],
+                permissions: ["promotions_view", "promotions_manage"],
             },
             {
                 text: "Historial de promociones creadas",
                 href: "./createdPromotionsHistory.html",
+                permissions: ["promotions_view", "promotions_manage"],
+            },
+        ],
+    },
+    {
+        text: "Campañas",
+        href: "./campanas.html",
+        permissions: ["marketing_campaigns"],
+    },
+    {
+        text: "Marketing",
+        href: "./marketing.html",
+        permissions: ["marketing_campaigns"],
+    },
+    {
+        text: "Programa de lealtad",
+        items: [
+            {
+                text: "Equivalencias de puntos",
+                href: "./configuracionPuntos.html",
                 roles: ["admin"],
+            },
+            {
+                text: "Puntos de clientes / asignación",
+                href: "./lealtad.html?view=points",
+                roles: ["superadmin"],
+                permissions: ["loyalty_program"],
+            },
+            {
+                text: "Catálogo de recompensas",
+                href: "./lealtad.html?view=catalog",
+                permissions: ["loyalty_program"],
+            },
+            {
+                text: "Canjes y entregas",
+                href: "./lealtad.html?view=redemptions",
+                permissions: ["loyalty_program"],
+            },
+            {
+                text: "Reporte de puntos",
+                href: "./reportePuntos.html",
+                permissions: ["loyalty_program"],
             },
         ],
     },
     {
         text: "CRM y segmentación",
-        roles: ["admin"],
         items: [
             {
                 text: "CRM",
                 href: "./crm.html",
-                roles: ["admin"],
+                permissions: ["crm_rules"],
             },
             {
-                text: "Reglas de categorización",
+                text: "Segmentos guardados",
+                href: "./segmentosCRM.html",
+                permissions: ["crm_rules", "marketing_campaigns"],
+            },
+            {
+                text: "Reglas automáticas",
                 href: "./rules.html",
-                roles: ["admin"],
+                permissions: ["crm_rules"],
             },
             {
                 text: "Reporte de reglas creadas",
                 href: "./createdRulesReport.html",
-                roles: ["admin"],
+                permissions: ["crm_rules"],
             },
         ],
     },
     {
         text: "Caja",
-        roles: ["admin", "user"],
         items: [
             {
                 text: "Ventas",
                 href: "./ventas.html",
-                roles: ["admin", "user"],
+                permissions: ["cashier_sales"],
             },
             {
                 text: "Sesiones de cajeros",
                 href: "./cashiersSessions.html",
-                roles: ["admin", "user"],
+                permissions: ["cashier_sessions"],
             },
             {
                 text: "Días operativos",
                 href: "./dias.html",
-                roles: ["admin", "user"],
+                permissions: ["cashier_days"],
             },
             {
                 text: "Transacciones",
                 href: "./transacciones.html",
-                roles: ["admin", "user"],
+                permissions: ["cashier_transactions"],
             },
             {
                 text: "Transacciones canceladas",
                 href: "./transaccionesCanceladas.html",
-                roles: ["admin", "user"],
+                permissions: ["cashier_transactions"],
             },
         ],
     },
     {
         text: "Sesiones de máquinas",
-        roles: ["admin", "user", "moderator"],
         items: [
             {
                 text: "Alertas y recuperación de fondos",
                 href: "./operacionesSas.html",
-                roles: ["admin", "moderator"],
+                permissions: ["sas_recovery"],
             },
             {
                 text: "Máquinas",
                 href: "./machines.html",
-                roles: ["admin", "user"],
+                permissions: ["machines_view", "machines_admin"],
             },
             {
                 text: "Modificar máquina",
                 href: "./modifyMachine.html",
-                roles: ["admin", "user"],
+                permissions: ["machines_admin"],
             },
             {
                 text: "Eventos SAS por máquina",
                 href: "./sasEventsByMachineId.html",
-                roles: ["admin", "user"],
+                permissions: ["machines_view", "machines_admin"],
             },
             {
                 text: "Todas las sesiones",
                 href: "./machineSessions.html",
-                roles: ["admin", "user"],
+                permissions: ["machines_view", "machines_admin"],
             },
             {
-                text: "Reporte diario por maquina",
+                text: "Reporte diario por máquina",
                 href: "./machinesDailyReportByDate.html",
-                roles: ["admin", "user"],
+                permissions: ["machines_view", "machines_admin"],
             },
             {
-                text: "Reporte mensual por maquina",
+                text: "Reporte mensual por máquina",
                 href: "./machinesSessionsMonthlyReport.html",
-                roles: ["admin", "user"],
+                permissions: ["machines_view", "machines_admin"],
             },
             {
                 text: "Sesiones por máquina",
                 href: "./machineSessionsByMachine.html",
-                roles: ["admin", "user"],
+                permissions: ["machines_view", "machines_admin"],
             },
             {
                 text: "Sesiones por cliente",
                 href: "./machineSessionsByClient.html",
-                roles: ["admin", "user"],
+                permissions: ["machines_view", "machines_admin"],
             },
             {
                 text: "Buscar sesión por ID",
                 href: "./machineSessionById.html",
-                roles: ["admin", "user"],
+                permissions: ["machines_view", "machines_admin"],
             },
         ],
     },
     {
         text: "Reportes",
-        roles: ["admin", "user", "moderator"],
         items: [
             {
                 text: "Reporte de cajas",
                 href: "./cashiersReport.html",
-                roles: ["admin", "user"],
+                permissions: ["financial_reports"],
             },
             {
                 text: "Incidencias y ajustes de sesiones",
                 href: "./reporteIncidenciasSesiones.html",
-                roles: ["admin", "moderator"],
+                permissions: ["sas_recovery"],
             },
             {
                 text: "Reporte diario",
                 href: "./reporteDiario.html",
-                roles: ["admin", "user"],
+                permissions: ["financial_reports"],
             },
             {
                 text: "Reporte mensual",
                 href: "./reporteMensual.html",
-                roles: ["admin", "user"],
+                permissions: ["financial_reports"],
+            },
+            {
+                text: "Reporte fiscal",
+                href: "./reporteFiscal.html",
+                roles: ["admin"],
             },
             {
                 text: "Ventas de clientes acumulado",
                 href: "./clientsKpisByDateAndRfid.html",
-                roles: ["admin", "user"],
+                permissions: ["financial_reports"],
             },
             {
                 text: "Ventas de clientes diario",
                 href: "./clientsKpisDaily.html",
-                roles: ["admin", "user"],
+                permissions: ["financial_reports"],
             },
         ],
     },
     {
         text: "Gateways",
-        roles: ["admin", "user"],
         items: [
             {
                 text: "Gateways",
                 href: "./gateways.html",
-                roles: ["admin", "user"],
+                permissions: ["gateways_view", "gateways_admin"],
             },
             {
                 text: "Historial de comandos",
                 href: "./gatewaysCommandsHistory.html",
-                roles: ["admin", "user"],
+                permissions: ["gateways_view", "gateways_admin"],
             },
             {
                 text: "Historial de eventos",
                 href: "./gatewaysEvents.html",
-                roles: ["admin", "user"],
+                permissions: ["gateways_view", "gateways_admin"],
             },
             {
                 text: "Eventos SAS",
                 href: "./sasEvents.html",
-                roles: ["admin"],
+                permissions: ["gateways_admin"],
             },
         ],
-    },
-    {
-        text: "/ En Desarrollo /",
-        href: "./gateways.html",
-        roles: ["admin", "user"],
     },
     {
         text: "Cerrar sesión",
         id: "logout",
         action: "logout",
-        roles: ["admin", "user", "auditor", "superadmin"],
+        roles: ["admin", "user", "moderator", "marketing", "systems", "auditor", "superadmin"],
     },
 ];
+
+const isAllowedEntry = (entry, role) => {
+    const hasRolesRule = Array.isArray(entry.roles);
+    const hasPermRule = Array.isArray(entry.permissions);
+    if (!hasRolesRule && !hasPermRule) {
+        return true;
+    }
+    const roleMatch = hasRolesRule && hasRole(role, entry.roles);
+    const permMatch = hasPermRule && hasPermission(...entry.permissions);
+    return roleMatch || permMatch;
+};
+
 const renderMenu = (container) => {
     const role = localStorage.getItem("role") ?? "";
     const filteredMenu = menuItems
-        .filter((item) => {
-            if (!item.roles) {
-                return true;
-            }
-            return hasRole(role, item.roles);
-        })
+        .filter((item) => isAllowedEntry(item, role))
         .map((item) => {
             if (!item.items) {
                 return item;
             }
-            const filteredItems = item.items.filter((option) => {
-                if (!option.roles) {
-                    return true;
-                }
-                return hasRole(role, option.roles);
-            });
+            const filteredItems = item.items.filter((option) =>
+                isAllowedEntry(option, role),
+            );
             return {
                 ...item,
                 items: filteredItems,
             };
-        });
+        })
+        .filter((item) => !item.items || item.items.length > 0);
     const menu = new Menu(filteredMenu);
     menu.render(container);
     if (!usingAuditReportSource()) {

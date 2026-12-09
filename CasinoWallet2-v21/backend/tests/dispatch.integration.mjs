@@ -13,11 +13,13 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import {
     accountingFrame,
+    configureSyntheticOperationsFixture,
     frameFor,
     insert,
     transactionId,
 } from "./helpers.mjs";
 import { dispatchIdentity } from "../src/security/dispatchIdentity.js";
+import { gatewayFixtureUrl } from "./dispatch-fixture-path.mjs";
 // Interfaz de red simulada del gateway en este laboratorio.
 os.networkInterfaces = () => ({
     test: [{ family: "IPv4", address: "127.0.0.1", internal: false }],
@@ -36,7 +38,7 @@ process.env.GATEWAY_KEYS_JSON = JSON.stringify({
     [process.env.DEVICE_ID]: process.env.GATEWAY_SHARED_SECRET,
 });
 process.env.SAS_ENGINE_PATH = fileURLToPath(
-    new URL("../../../casino-node/tests/mock-engine.cjs", import.meta.url),
+    gatewayFixtureUrl("tests/mock-engine.cjs"),
 );
 process.env.MOCK_MACHINE_STATE = path.join(directory, "machine.json");
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -76,24 +78,24 @@ await new Promise((resolve) => backend.listen(0, "127.0.0.1", resolve));
 const backendUrl = `http://127.0.0.1:${backend.address().port}`;
 process.env.API_URL = backendUrl + "/gateway";
 const { app: gatewayApp } =
-    await import("../../../casino-node/gateway/server/server.service.js");
+    await import(gatewayFixtureUrl("gateway/server/server.service.js"));
 const gatewayServer = gatewayApp.listen(0, "127.0.0.1");
 await new Promise((resolve) => gatewayServer.once("listening", resolve));
 process.env.GATEWAY_URLS_JSON = JSON.stringify({
     [process.env.DEVICE_ID]: `http://127.0.0.1:${gatewayServer.address().port}`,
 });
-const sas = await import("../../../casino-node/gateway/sas/sas.service.js");
+const sas = await import(gatewayFixtureUrl("gateway/sas/sas.service.js"));
 const journal =
-    await import("../../../casino-node/gateway/sas/transfer-journal.js");
+    await import(gatewayFixtureUrl("gateway/sas/transfer-journal.js"));
 const gatewayCommands =
-    await import("../../../casino-node/gateway/commands/commands.service.js");
+    await import(gatewayFixtureUrl("gateway/commands/commands.service.js"));
 const diagnostics = await import("../src/recovery/diagnostics.service.js");
 const recovery = await import("../src/recovery/recovery.service.js");
 const dispatch = await import("../src/recovery/dispatch.service.js");
 const { default: commands } =
     await import("../src/gateway/gatewayCommands.service.js");
 const gatewayRecovery =
-    await import("../../../casino-node/gateway/sas/recovery.service.js");
+    await import(gatewayFixtureUrl("gateway/sas/recovery.service.js"));
 const { parseAftEvidence } = await import("../src/security/aftEvidence.js");
 const { signedFetch } = await import("../src/security/signedTransport.js");
 const stamp = {
@@ -108,6 +110,7 @@ const actor = insert(db, "users", {
     role: "admin",
     ...stamp,
 });
+configureSyntheticOperationsFixture(db, actor);
 insert(db, "gateways", {
     id: 1,
     device_id: process.env.DEVICE_ID,
@@ -156,10 +159,21 @@ beforeEach(async () => {
     dropProcessingReply = false;
     // Solo fixtures en TEMP. No se ejecuta contra el archivo seleccionado por el usuario.
     for (const table of [
+        "loyalty_player_access",
+        "loyalty_events",
+        "rule_event_outbox",
+        "exceptional_compensations",
+        "exceptional_resolution_events",
+        "exceptional_resolutions",
+        "exceptional_aft_reviews",
+        "automatic_session_closures",
+        "session_closing_leases",
         "session_resolution_events",
         "machine_resolution_holds",
         "session_resolutions",
         "promotion_wager_session_progress",
+        "promotion_replay_session_activity",
+        "promotion_locked_loads",
         "machine_session_meter_observations",
         "sas_fund_load_confirmation_audit",
         "sas_cashout_dispatch_audit",
@@ -181,7 +195,11 @@ beforeEach(async () => {
         "card_authorizations",
         "clients",
     ]) {
-        db.exec(`DELETE FROM ${table}`);
+        try {
+            db.exec(`DELETE FROM ${table}`);
+        } catch (error) {
+            throw new Error(`No se pudo restablecer la tabla temporal ${table}`, { cause: error });
+        }
     }
     store.exec(
         "DELETE FROM operational_hold; DELETE FROM command_receipts; DELETE FROM recovered_credit_evidence; DELETE FROM operations;",
@@ -719,7 +737,7 @@ test("D23 error RFID incluye sesión, recuperación y enlace; no pide PIN", asyn
     });
     assert.equal(response.status, 401, "Sin firma no accede a detalles");
     const { gatewayFetch } =
-        await import("../../../casino-node/security/gatewayHttp.js");
+        await import(gatewayFixtureUrl("security/gatewayHttp.js"));
     const signed = await gatewayFetch(backendUrl + "/machines/1/rfid", {
         method: "POST",
         body: JSON.stringify({
@@ -829,10 +847,7 @@ test("D29 acuse negativo persistente es visible en otro proceso", async () => {
     const c = fixture();
     grant(c);
     journal.recordDispatchError(c.id, "PRECHECK");
-    const moduleUrl = new URL(
-        "../../../casino-node/gateway/sas/transfer-journal.js",
-        import.meta.url,
-    ).href;
+    const moduleUrl = gatewayFixtureUrl("gateway/sas/transfer-journal.js").href;
     const result = await new Promise((resolve, reject) => {
         const child = spawn(
             process.execPath,
@@ -1002,7 +1017,7 @@ test("D37 no envío con sesión recreada no libera al cliente incorrecto", () =>
 test("D38 heartbeat real entrega el comando con su contrato real y lo contabiliza", async () => {
     const c = fixture();
     const heartbeat =
-        await import("../../../casino-node/gateway/heartbeat/heartbeat.service.js");
+        await import(gatewayFixtureUrl("gateway/heartbeat/heartbeat.service.js"));
     const result = await heartbeat.processPendingCommandsNow();
     assert.equal(result.canOperate, true);
     assert.equal(commandState(c), "completed");
@@ -1037,7 +1052,7 @@ test("D39 dos lecturas RFID por HTTP real: abre, carga, retira y cierra sin PIN"
         ...stamp,
     });
     const { gatewayFetch } =
-        await import("../../../casino-node/security/gatewayHttp.js");
+        await import(gatewayFixtureUrl("security/gatewayHttp.js"));
     const request = () =>
         gatewayFetch(backendUrl + "/machines/1/rfid", {
             method: "POST",

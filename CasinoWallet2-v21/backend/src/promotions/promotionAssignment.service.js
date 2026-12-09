@@ -9,6 +9,7 @@ import clientPromotionsRepository from "./clientPromotions.repository.js";
 import { evaluatePromotion } from "./promotionEligibility.service.js";
 import { activatePromotion } from "./promotionActivation.service.js";
 import { getPromotionClock } from "./promotionValidity.service.js";
+import { assertOperationReady, OPERATION_CONFIGURATION_REQUIRED } from "../services/operationReadiness.service.js";
 
 /* =========================================================
    HELPERS
@@ -279,6 +280,9 @@ const assignPromotion = ({
         if (!origin && campaign?.delivery_mode !== "operator") {
             throw new Error("PROMOTION_REQUIRES_RULE");
         }
+        // No adquirir nuevos compromisos promocionales sin configuración.
+        // Las repeticiones de una asignación existente retornan antes aquí.
+        assertOperationReady();
         const { amount, date, time } = validateAssignment({
             client,
             promotion: campaign,
@@ -402,6 +406,7 @@ const autoAssignPromotions = (clientId, { strict = false } = {}) => {
                     "CLIENT_PROMOTION_NOT_AVAILABLE",
                     "CLIENT_PROMOTION_WITHOUT_BALANCE",
                     "ORPHAN_PROMOTION_BALANCE",
+                    OPERATION_CONFIGURATION_REQUIRED,
                 ].includes(error.message);
                 if (strict && !deferred) {
                     throw error;

@@ -38,6 +38,20 @@ test("Sesión 9: un refresh sólo de medidores conserva LP1F y AFT anteriores", 
   assert.deepEqual(updated.errors, []);
 });
 
+test("la evidencia de puerta conserva su fecha y pierde vigencia al reportar estado desconocido", () => {
+  const known = mergeSasTelemetry({}, { online:true, sasAddress:1, doorOpen:true }, old);
+  assert.equal(known.doorObservedAt,old);
+  const partial = mergeSasTelemetry(known,{online:true,sasAddress:1},now);
+  assert.equal(partial.doorOpen,true);
+  assert.equal(partial.doorObservedAt,old);
+  const unknown = mergeSasTelemetry(partial,{online:true,sasAddress:1,doorOpen:null},now);
+  assert.equal(unknown.doorOpen,true);
+  assert.equal(unknown.doorObservedAt,null);
+  const closed = mergeSasTelemetry(unknown,{online:true,sasAddress:1,doorOpen:false},now);
+  assert.equal(closed.doorOpen,false);
+  assert.equal(closed.doorObservedAt,now);
+});
+
 test("Sesión 9: una unidad LP1F de apertura permite ver $12 apostados sin liquidar carteras", () => {
   const result = observedMeterMetrics({
     session, meters, openingAccounting: opened, currentAccounting: opened,

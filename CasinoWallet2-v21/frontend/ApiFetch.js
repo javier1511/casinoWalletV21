@@ -3,9 +3,17 @@ import { reportRequestUrl } from "./ReportSource.js";
 let csrfToken = null;
 let sessionRequest = null;
 let currentUser = null;
+let currentPermissions = [];
 export function rememberSession(data) {
     csrfToken = data.csrfToken || null;
     currentUser = data.user || null;
+    if (Array.isArray(data.permissions)) {
+        currentPermissions = data.permissions;
+        localStorage.setItem("permissions", JSON.stringify(currentPermissions));
+    } else if (!currentUser) {
+        currentPermissions = [];
+        localStorage.removeItem("permissions");
+    }
     localStorage.removeItem("token");
     for (const [key, value] of Object.entries({
         role: currentUser?.role,
@@ -22,6 +30,28 @@ export function rememberSession(data) {
 }
 export function sessionUser() {
     return currentUser;
+}
+export function sessionPermissions() {
+    if (currentPermissions.length) {
+        return currentPermissions;
+    }
+    try {
+        const stored = JSON.parse(localStorage.getItem("permissions") || "[]");
+        return Array.isArray(stored) ? stored : [];
+    } catch {
+        return [];
+    }
+}
+export function hasPermission(...keys) {
+    const role = currentUser?.role || localStorage.getItem("role") || "";
+    if (role === "admin") {
+        return true;
+    }
+    if (role === "auditor" || role === "superadmin") {
+        return false;
+    }
+    const granted = sessionPermissions();
+    return keys.some((key) => granted.includes(key));
 }
 export async function loadSession() {
     if (!sessionRequest) {

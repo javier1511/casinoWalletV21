@@ -50,7 +50,7 @@ Todas las condiciones se unen con **Y**. Para aceptar varias categorías o días
 | Una entrega en el periodo | El segundo evento válido no vuelve a entregar esa campaña dentro del periodo |
 | Cada nuevo tramo acumulado | Tramo $1,000: acumulado $1,000 entrega uno; $1,500 no agrega otro; $2,000 entrega otro |
 
-En tramos se exige un límite de entregas. Un movimiento que alcanza varios tramos puede generar varias asignaciones; sólo una puede activar capital a la vez. Los tramos usan periodos con inicio fijo, no ventanas móviles de N días.
+En tramos, la base de acumulación se selecciona automáticamente cuando existe una sola condición acumulativa compatible. Si hay varias, se elige cuál genera los tramos. El límite de entregas es opcional. Si se deja vacío, se entregan todos los beneficios correspondientes a los tramos completos. Un movimiento que alcanza varios tramos puede generar varias asignaciones; sólo una puede activar capital a la vez. Los tramos usan periodos con inicio fijo, no ventanas móviles de N días.
 
 El límite cuenta por **cliente y campaña** dentro del periodo. Incluye beneficios asignados y reservas pendientes. Cancelar o vencer no borra un beneficio del contador ni vuelve a liberar ese mismo tramo. Si varias reglas entregan la misma campaña, comparten ese contador. El parámetro “cantidad de promociones” cuenta todas las campañas; el parámetro de campaña consulta sólo la elegida.
 

@@ -1,6 +1,7 @@
+import { confirmOperation } from "./ConfirmationDialog.js";
 import "./PageSession.js";
 import { hasRole } from "./RoleHome.js";
-import { apiFetch as fetch } from "./ApiFetch.js";
+import { apiFetch as fetch, hasPermission } from "./ApiFetch.js";
 import renderMenu from "./menuItems.js";
 import Inputs from "./Inputs.js";
 import Select from "./SelectInputs.js";
@@ -16,7 +17,7 @@ class CardSecurityPanel {
         this.busy = false;
         this.inputs = {};
         this.status = document.getElementById("card-status");
-        this.isAdministrator = hasRole(localStorage.getItem("role"), ["admin", "moderator"]);
+        this.isAdministrator = hasPermission("cards_security");
         renderMenu(document.querySelector(".menu-container"));
         this.createInput("client", "ID del cliente", "number");
         this.inputs.client.min = "1";
@@ -109,7 +110,7 @@ class CardSecurityPanel {
         }
         if (
             isChange &&
-            !confirm(
+            !await confirmOperation(
                 `${action === "revoke" ? "Bloquear" : "Rehabilitar"} la tarjeta del cliente ${clientId}?`,
             )
         ) {

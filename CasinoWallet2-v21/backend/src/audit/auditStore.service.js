@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
-import fs from "node:fs";
 import production from "../database/db.js";
 import { dateRange, positiveId } from "../operations/filters.js";
 import {
     auditSourceId, discardAuditStage, findAuditPublication, hasAuditArchive,
-    initializeAuditArchive, queueAuditPublication, resumeAuditPublication, stageProjection,
+    assertAuditArchive, queueAuditPublication, resumeAuditPublication, stageProjection,
 } from "./auditDatabase.js";
 import { auditError, getAuditStatus, withAuditSnapshot } from "./auditSnapshot.js";
 import { auditOrder } from "./auditSort.js";
@@ -27,7 +26,6 @@ const scopeColumns = `b.id, b.actor_id AS actorId, b.actor_name AS actorName,
         WHEN EXISTS (SELECT 1 FROM audit_exclusion_items i WHERE i.batch_id = b.id AND i.restored_at IS NOT NULL) THEN 'partially_restored'
         ELSE 'active' END AS status`;
 const archiveCalendar = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Mexico_City" });
-const archiveSchema = fs.readFileSync(new URL("./auditArchive.sql", import.meta.url), "utf8");
 
 function reportPage(query, max = 500) {
     const limit = query.limit == null ? 40 : positiveId(query.limit, "límite");
@@ -97,29 +95,6 @@ function checkOrigin(status, sourceId) {
     }
 }
 
-function allowSystemSyncJobs() {
-    const actorIsRequired = () => production.pragma("table_info(audit_publication_queue)")
-        .some((column) => column.name === "actor_id" && column.notnull);
-    if (!actorIsRequired()) return;
-    production.transaction(() => {
-        if (!actorIsRequired()) return;
-        production.exec(`
-            ALTER TABLE audit_publication_queue RENAME TO audit_legacy_publication_queue;
-            DROP INDEX audit_only_one_pending_publication;
-        `);
-        production.exec(archiveSchema);
-        production.exec(`
-            INSERT INTO audit_publication_queue
-                (id, operation, actor_id, request_key, request_hash, batch_id, base_generation,
-                 source_instance_id, created_at, published_at)
-            SELECT id, operation, actor_id, request_key, request_hash, batch_id, base_generation,
-                source_instance_id, created_at, published_at
-            FROM audit_legacy_publication_queue;
-            DROP TABLE audit_legacy_publication_queue;
-        `);
-    }).immediate();
-}
-
 function projectionIsCurrent(projection, generation) {
     const clients = new Map(projection.clients.map((client) => [client.id, client.name]));
     const records = new Map(projection.records.map((record) => [recordKey(record), record]));
@@ -147,7 +122,7 @@ function projectionIsCurrent(projection, generation) {
 
 export async function synchronizeAudit(actor, { automatic = false } = {}) {
     const actorId = automatic ? null : validActor(actor).actorId;
-    initializeAuditArchive();
+    assertAuditArchive();
     resumeAuditPublication();
     const base = getAuditStatus();
     // La extracción completa depende de una sola lectura SQLite de A.
@@ -158,7 +133,6 @@ export async function synchronizeAudit(actor, { automatic = false } = {}) {
     }))();
     checkOrigin(base, source.id);
     if (automatic && base.generation && projectionIsCurrent(source.projection, base.generation)) return base;
-    if (automatic) allowSystemSyncJobs();
     const generation = randomUUID();
     const groups = new Map();
     for (const group of groupAuditRecords(source.projection.records)) {
@@ -274,7 +248,7 @@ function applyMutation(operation, body, actor, input, writer, authorize) {
     const reason = requireReason(body.reason);
     const key = requestKey(body);
     const hash = auditHash([input, body.generation, body.fingerprint, reason]);
-    initializeAuditArchive();
+    assertAuditArchive();
     if (resumeAuditPublication({ allowSync: false }) === false) {
         throw auditError(409, "AUDIT_SYNC_PUBLICATION_PENDING", "Termina la sincronización antes de aplicar otro cambio de auditoría.");
     }

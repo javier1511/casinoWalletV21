@@ -1,4 +1,5 @@
-import { verifyToken, allowRoles } from "../security/sessionAuth.js";
+import { verifyToken } from "../security/sessionAuth.js";
+import { requirePermission } from "../security/rolePermissions.service.js";
 import { Router } from "express";
 import {
     openMachineSession,
@@ -23,7 +24,7 @@ router.use(verifyToken);
 
 router.post(
     "/machine/:machineId",
-    allowRoles("admin", "moderator"),
+    requirePermission("machines_view", "machines_admin", "sas_recovery"),
     openMachineSession,
 );
 
@@ -35,7 +36,7 @@ router.post(
 
 router.post(
     "/:sessionId/load-funds",
-    allowRoles("admin", "moderator"),
+    requirePermission("machines_view", "machines_admin", "sas_recovery"),
     loadMachineFunds,
 );
 
@@ -47,7 +48,7 @@ router.post(
 
 router.post(
     "/:id/close",
-    allowRoles("admin", "moderator"),
+    requirePermission("machines_view", "machines_admin", "sas_recovery"),
     closeMachineSession,
 );
 
@@ -59,7 +60,7 @@ router.post(
 
 router.post(
     "/:id/cancel",
-    allowRoles("admin", "moderator"),
+    requirePermission("machines_view", "machines_admin", "sas_recovery"),
     cancelMachineSession,
 );
 
@@ -69,9 +70,10 @@ router.post(
    GET /machine-sessions
 ========================================================= */
 
-router.get("/", getAllMachineSessions);
-router.get("/dailyReport", machineSessionsReportByDate);
-router.get("/monthlyReport", machineSessionsReportByMonth);
+const readMachineSessions = requirePermission("machines_view", "machines_admin", "sas_recovery");
+router.get("/", readMachineSessions, getAllMachineSessions);
+router.get("/dailyReport", readMachineSessions, machineSessionsReportByDate);
+router.get("/monthlyReport", readMachineSessions, machineSessionsReportByMonth);
 
 /* =========================================================
    SESIONES POR MÁQUINA
@@ -79,7 +81,7 @@ router.get("/monthlyReport", machineSessionsReportByMonth);
    GET /machine-sessions/machine/:machineId
 ========================================================= */
 
-router.get("/machine/:machineId", getMachineSessions);
+router.get("/machine/:machineId", readMachineSessions, getMachineSessions);
 
 /* =========================================================
    SESIONES POR CLIENTE
@@ -87,7 +89,7 @@ router.get("/machine/:machineId", getMachineSessions);
    GET /machine-sessions/client/:clientId
 ========================================================= */
 
-router.get("/client/:clientId", getClientMachineSessions);
+router.get("/client/:clientId", readMachineSessions, getClientMachineSessions);
 
 /* =========================================================
    SESIÓN POR ID
@@ -95,5 +97,5 @@ router.get("/client/:clientId", getClientMachineSessions);
    Las rutas específicas deben permanecer arriba.
 ========================================================= */
 
-router.get("/:id", getMachineSessionById);
+router.get("/:id", readMachineSessions, getMachineSessionById);
 export default router;

@@ -3,6 +3,7 @@ import gatewayRepository from "./gateway.repository.js";
 import machineRepository from "./machine.repository.js";
 import gatewayEventsService from "./gatewayEvents.service.js";
 import { gatewayProvisioningStatus } from "./gatewayProvisioning.service.js";
+import { findMachineBySerial, findMachineByName, uniqueManagedMachineName } from "./machineIdentity.js";
 
 /* Datos administrativos de la máquina vinculada al gateway.
    No se obtienen del heartbeat, del número de serie de la Raspberry ni de .env. */
@@ -83,21 +84,21 @@ export const gatewayWithMachineConfiguration = (gateway, machine) => {
    por primera vez y conserva su identidad en las ediciones siguientes.
    Máquina, nombre visible y evento de auditoría se confirman juntos. */
 export const saveGatewayMachineConfiguration = (gatewayId, payload, userId) => {
-    const validation = validateMachineConfiguration(payload);
-    if (!validation.valid) {
-        const error = new Error(
-            "Completa los datos obligatorios de la máquina.",
-        );
-        error.status = 400;
-        error.details = validation.errors;
-        throw error;
-    }
     return db
         .transaction(() => {
             const gateway = gatewayRepository.findById(gatewayId);
             if (!gateway) return null;
             let machine = machineRepository.findByGatewayId(gatewayId);
             const provisioning = gatewayProvisioningStatus(gateway, machine);
+            if (provisioning?.requiresTransfer) {
+                throw Object.assign(new Error("Concilia el historial anterior y prepara el traslado en Diagnóstico antes de guardar los datos de la máquina."), { status: 409 });
+            }
+            const input = {...payload};
+            if(provisioning && typeof input.serial_number==="string" && input.serial_number.trim() && typeof input.manufacturer==="string" && input.manufacturer.trim()) {
+                input.name=machine?.name && machine.zone ? machine.name : uniqueManagedMachineName(db,input.manufacturer,input.serial_number,machine?.id??-1);
+            }
+            const validation=validateMachineConfiguration(input);
+            if(!validation.valid) throw Object.assign(new Error("Completa los datos obligatorios de la máquina."),{status:400,details:validation.errors});
             if (provisioning) {
                 const detected = provisioning.report?.identity?.serialNumber;
                 if (!detected || detected.toLowerCase() !== validation.data.serial_number.toLowerCase()) {
@@ -108,24 +109,11 @@ export const saveGatewayMachineConfiguration = (gatewayId, payload, userId) => {
                 }
                 if (provisioning.transfer && provisioning.transfer.target_serial.toLowerCase() !== detected.toLowerCase()) throw Object.assign(new Error("La serie detectada no coincide con el traslado aprobado."),{status:409});
             }
-            const duplicate = db
-                .prepare(
-                    `
-            SELECT
-                id, gateway_id
-            FROM
-                machines
-            WHERE
-                serial_number = ? COLLATE NOCASE
-                AND id <> ?
-            LIMIT
-                1
-        `,
-                )
-                .get(validation.data.serial_number, machine?.id ?? -1);
+            const duplicate = findMachineBySerial(db,validation.data.serial_number,machine?.id??-1);
             if (duplicate && provisioning?.transfer && duplicate.gateway_id === null && !machine) {
                 db.prepare("UPDATE machines SET gateway_id=? WHERE id=?").run(gatewayId,duplicate.id);
                 machine = machineRepository.findById(duplicate.id);
+                validation.data.name=machine.name ?? uniqueManagedMachineName(db,validation.data.manufacturer,validation.data.serial_number,machine.id);
             } else if (duplicate) {
                 const error = new Error(
                     "Ese número de serie ya pertenece a otra máquina.",
@@ -133,6 +121,7 @@ export const saveGatewayMachineConfiguration = (gatewayId, payload, userId) => {
                 error.status = 409;
                 throw error;
             }
+            if(findMachineByName(db,validation.data.name,machine?.id??-1)) throw Object.assign(new Error("Ese nombre ya pertenece a otra máquina."),{status:409});
             const before = machine
                 ? {
                       serial_number: machine.serial_number,

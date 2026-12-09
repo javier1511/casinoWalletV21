@@ -245,11 +245,11 @@ const create = ({
                 parameter: condition.parameter,
                 operator: condition.operator,
                 value:
-                    condition.value === undefined
+                    condition.value == null
                         ? null
                         : String(condition.value),
                 second_value:
-                    condition.second_value === undefined
+                    condition.second_value == null
                         ? null
                         : String(condition.second_value),
             });

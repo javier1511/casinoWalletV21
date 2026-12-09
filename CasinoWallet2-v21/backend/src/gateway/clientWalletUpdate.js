@@ -9,6 +9,8 @@
    Debe ejecutarse dentro de la transacción financiera existente.
 ========================================================= */
 
+import { getCurrentDateTime } from "../utils/dateTime.js";
+
 const WALLET_COLUMNS = {
     balance: {
         column: "balance",
@@ -56,12 +58,16 @@ export function updateClientWalletForFundLoad(db, client, source, after) {
     // CAS contra los valores leídos realmente de SQLite.
     // La transacción que llama a este método asegura atomicidad
     // con machine_sessions, fund_loads y wallet_transactions.
+    const stamp = getCurrentDateTime();
     const result = db
         .prepare(
             `
         UPDATE clients
         SET
-            ${column} = @new_value
+            ${column} = @new_value,
+            updated_date = @updated_date,
+            updated_time = @updated_time,
+            updated_at = @updated_at
         WHERE
             id = @client_id
             AND balance = @balance_before
@@ -73,6 +79,9 @@ export function updateClientWalletForFundLoad(db, client, source, after) {
         .run({
             client_id: client.id,
             new_value: newValue,
+            updated_date: stamp.date,
+            updated_time: stamp.time,
+            updated_at: stamp.timestamp,
             balance_before: stored.balance,
             promotion_before: stored.promotion_balance,
             promotion_withdrawable_before:

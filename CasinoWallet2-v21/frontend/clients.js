@@ -13,6 +13,7 @@ import Auth from "./Auth.js";
 import Select from "./SelectInputs.js";
 import Popup from "./Popup.js";
 import { API_URL } from "./config.js";
+import { authorizeAdministrator } from "./AdminAuthorization.js";
 import RfidKeyboard from "./RfidKeyboard.js";
 const auth = new Auth();
 auth.protectPage();
@@ -142,6 +143,10 @@ const headers = [
     {
         text: "Celular",
         field: "celular",
+    },
+    {
+        text: "Correo electrónico",
+        field: "email",
     },
     {
         text: "Direccion 1",
@@ -319,6 +324,12 @@ const updateClientsModalMobileClass = new Inputs({
     id: "updateClientsModalMobile",
 });
 updateClientsModalMobileClass.render(updateClientsModalInputContainer);
+const updateClientsModalEmailClass = new Inputs({
+    type: "email",
+    placeholder: "Correo electrónico",
+    id: "updateClientsModalEmail",
+});
+updateClientsModalEmailClass.render(updateClientsModalInputContainer);
 const updateClientsModalCurpClass = new Inputs({
     type: "text",
     placeholder: "Curp",
@@ -353,6 +364,7 @@ const modalInputSecondLastName = document.querySelector(
     "#updateClientsModalSecondLastName",
 );
 const modalInputMobile = document.querySelector("#updateClientsModalMobile");
+const modalInputEmail = document.querySelector("#updateClientsModalEmail");
 const modalInputCurp = document.querySelector("#updateClientsModalCurp");
 const modalInputBirthday = document.querySelector(
     "#updateClientsModalBirthday",
@@ -384,6 +396,7 @@ const renderClientsData = (data) => {
             <p class="clients__data-text">${escapeReportText(formatReportValue("primer_apellido", item.primer_apellido ?? ""))}</p>
             <p class="clients__data-text">${escapeReportText(formatReportValue("segundo_apellido", item.segundo_apellido ?? ""))}</p>
             <p class="clients__data-text">${escapeReportText(formatReportValue("celular", item.celular ?? ""))}</p>
+            <p class="clients__data-text">${escapeReportText(formatReportValue("email", item.email ?? ""))}</p>
             <p class="clients__data-text">${escapeReportText(formatReportValue("direccion_1", item.direccion_1 ?? ""))}</p>
             <p class="clients__data-text">${escapeReportText(formatReportValue("direccion_2", item.direccion_2 ?? ""))}</p>
             <p class="clients__data-text">${escapeReportText(formatReportValue("direccion_3", item.direccion_3 ?? ""))}</p>
@@ -402,6 +415,7 @@ const renderClientsData = (data) => {
             modalInputLastName.value = item.primer_apellido ?? "";
             modalInputSecondLastName.value = item.segundo_apellido ?? "";
             modalInputMobile.value = item.celular ?? "";
+            modalInputEmail.value = item.email ?? "";
             modalInputCurp.value = item.curp ?? "";
             modalInputBirthday.value = item.nacimiento ?? "";
             modalInputgenero.value = item.genero ?? "";
@@ -451,11 +465,17 @@ const validateUpdateFormulario = () => {
     if (modalInputMobile.value.length !== 10) {
         errors.push("El celular debe tener 10 digitos");
     }
+    const emailValue = modalInputEmail.value.trim();
+    if (!emailValue) {
+        errors.push("El correo electrónico es obligatorio");
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue)) {
+        errors.push("Ingresa un correo electrónico válido");
+    }
 
     //modalInputCurp//
 
     if (modalInputCurp.value.length !== 18) {
-        errors.push("El celular debe tener 18 digitos");
+        errors.push("La CURP debe tener 18 caracteres");
     }
     if (modalInputName.value === "") {
         errors.push("El nombre no puede ir vacio");
@@ -498,6 +518,7 @@ updateClientModalButton.addEventListener("click", async (e) => {
                 primer_apellido: modalInputLastName.value.toUpperCase(),
                 segundo_apellido: modalInputSecondLastName.value.toUpperCase(),
                 celular: modalInputMobile.value,
+                email: modalInputEmail.value.trim().toLowerCase(),
                 curp: modalInputCurp.value,
                 nacimiento: modalInputBirthday.value,
                 genero: modalInputgenero.value,
@@ -538,7 +559,13 @@ replaceRfidChangesModalButton.addEventListener("click", async (e) => {
         updateClientModalMessage.open(errors[0]);
         return;
     }
+    if (replaceRfidChangesModalButton.disabled) return;
+    replaceRfidChangesModalButton.disabled = true;
     try {
+        const authorized = await authorizeAdministrator();
+        if (!authorized) {
+            return;
+        }
         const response = await fetch(`${API_URL}/rfid/replace`, {
             method: "POST",
             headers: {
@@ -561,6 +588,8 @@ replaceRfidChangesModalButton.addEventListener("click", async (e) => {
     } catch (error) {
         console.error(error);
         updateClientModalMessage.open(error.message);
+    } finally {
+        replaceRfidChangesModalButton.disabled = false;
     }
 });
 const assignModalInputContainer = document.querySelector(

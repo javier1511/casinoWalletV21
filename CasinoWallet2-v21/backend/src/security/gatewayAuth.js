@@ -187,7 +187,10 @@ export function verifyGateway(req, res, next) {
             const status = gatewayProvisioningStatus(gateway, machine);
             if (status && !status.ready) throw gatewayRejection("GATEWAY_DIAGNOSTIC_REQUIRED", 403, "Diagnóstico o identidad de máquina pendiente.");
         }
-        if (req.params.machineId != null) {
+        const targetMachineId =
+            req.params.machineId ??
+            (req.baseUrl === "/machines" ? req.params.id : null);
+        if (targetMachineId != null) {
             const machine = db
                 .prepare(
                     `
@@ -199,7 +202,7 @@ export function verifyGateway(req, res, next) {
             id = ?
         `,
                 )
-                .get(req.params.machineId);
+                .get(targetMachineId);
             if (!machine || machine.gateway_id !== gateway?.id) {
                 throw gatewayRejection(
                     "GATEWAY_MACHINE_CONFLICT",

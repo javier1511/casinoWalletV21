@@ -15,7 +15,9 @@ process.env.JWT_SECRET = "test-fixture-only-audit-card-digest-secret";
 const { default: db } = await import("../src/database/db.js");
 const store = await import("../src/audit/auditStore.service.js");
 const { stageProjection } = await import("../src/audit/auditDatabase.js");
-const { extractReportProjection, installReportViews, reportCardDigest } = await import("../src/audit/auditReportProjection.js");
+const { extractReportProjection, installReportViews, reportCardDigest, reportProjectionIsCurrent,
+    stageReportProjection, publishReportProjection } = await import("../src/audit/auditReportProjection.js");
+const { initializeAuditSnapshot } = await import("../src/audit/auditSnapshot.js");
 const { runAuditSync } = await import("../src/audit/auditSyncRunner.js");
 const { createReceipt } = await import("../src/services/digitalReceipts.service.js");
 after(() => {
@@ -86,6 +88,42 @@ test("los reportes requieren una publicación compatible y las columnas de A son
     } finally {
         legacyCopy.close();
         invalidSource.close();
+    }
+});
+
+test("la proyección B sustituye solamente tablas generadas de perfiles faltantes u obsoletos", () => {
+    const copy = new Database(":memory:");
+    try {
+        copy.pragma("foreign_keys=ON");
+        initializeAuditSnapshot(copy);
+        const generation = "synthetic-profile";
+        copy.prepare("INSERT INTO audit_staged_metadata (generation,synchronized_at,schema_version) VALUES (?,?,20)")
+            .run(generation, "2026-11-26T00:00:00Z");
+        const projection = extractReportProjection(db);
+        copy.transaction(() => {
+            stageReportProjection(copy, generation, projection);
+            publishReportProjection(copy, generation);
+        }).immediate();
+        assert.equal(reportProjectionIsCurrent(copy, projection), true);
+        installReportViews(copy);
+        const original = copy.prepare("SELECT COUNT(*) FROM sales").pluck().get();
+        // Estas alteraciones afectan exclusivamente a la copia en memoria.
+        copy.exec(`DROP TABLE audit_report_sales;
+            CREATE TABLE audit_report_old_profile (obsolete TEXT) STRICT;
+            INSERT INTO audit_report_old_profile VALUES ('synthetic');
+            CREATE TABLE demo_note (value TEXT) STRICT;
+            INSERT INTO demo_note VALUES ('conservar');`);
+        assert.equal(reportProjectionIsCurrent(copy, projection), false);
+        assert.throws(() => installReportViews(copy), { code: "AUDIT_REPORT_PROJECTION_UNAVAILABLE", status: 503 });
+        copy.transaction(() => publishReportProjection(copy, generation)).immediate();
+        installReportViews(copy);
+        assert.equal(reportProjectionIsCurrent(copy, projection), true);
+        assert.equal(copy.prepare("SELECT COUNT(*) FROM sales").pluck().get(), original);
+        assert.equal(copy.prepare("SELECT 1 FROM sqlite_master WHERE name='audit_report_old_profile'").get(), undefined);
+        assert.equal(copy.prepare("SELECT value FROM demo_note").pluck().get(), "conservar");
+        assert.ok(copy.prepare("SELECT 1 FROM sqlite_master WHERE name='audit_report_metadata'").get());
+    } finally {
+        copy.close();
     }
 });
 

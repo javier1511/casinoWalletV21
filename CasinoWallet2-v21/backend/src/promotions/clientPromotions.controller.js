@@ -6,6 +6,7 @@ import { autoAssignPromotions } from "./promotionAssignment.service.js";
 import { refreshClientPromotions } from "./promotionExpiration.service.js";
 import { getCurrentDateTime } from "../utils/dateTime.js";
 import { dispatchPendingRuleEvents } from "../rules/ruleEvents.service.js";
+import { sendOperationConfigurationError } from "../services/operationReadiness.service.js";
 
 /* =========================================================
    GET CLIENT PROMOTIONS
@@ -52,16 +53,11 @@ const getClientPromotions = (req, res) => {
             });
         }
 
-        /* =================================================
-    REFRESH
-     Primero expiramos lo vencido y,
-    si aplica, autoactivamos una nueva.
-    ================================================= */
-
-        const refresh = refreshClientPromotions(clientId);
+        /* Consulta estrictamente de solo lectura: no muta carteras ni asignaciones
+           en HTTP GET. Las expiraciones y autoactivaciones usan POST .../sync. */
         const activePromotion =
             clientPromotionsRepository.findActiveByClientId(clientId);
-        const { date, time, timestamp } = getCurrentDateTime();
+        const { date, time } = getCurrentDateTime();
         const availablePromotions =
             clientPromotionsRepository.findAvailableByClientId(
                 clientId,
@@ -72,14 +68,11 @@ const getClientPromotions = (req, res) => {
         return res.status(200).json({
             ok: true,
             data: {
-                client: {
-                    ...client,
-                    ...refresh.client,
-                },
+                client,
                 activePromotion,
                 availablePromotions,
                 history,
-                refresh,
+                refresh: null,
             },
         });
     } catch (error) {
@@ -137,7 +130,6 @@ const getActivePromotion = (req, res) => {
                 message: "CLIENT_ID_INVALID",
             });
         }
-        refreshClientPromotions(clientId);
         const promotion =
             clientPromotionsRepository.findActiveByClientId(clientId);
         return res.status(200).json({
@@ -199,6 +191,7 @@ const activateClientPromotion = (req, res) => {
             rules: rulesResult,
         });
     } catch (error) {
+        if (sendOperationConfigurationError(error, res)) return;
         console.error("Error activando promoción:", error);
         const message = error.message ?? "PROMOTION_ACTIVATE_FAILED";
         let status = 400;

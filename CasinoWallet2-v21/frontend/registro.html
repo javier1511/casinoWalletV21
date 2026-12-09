@@ -63,18 +63,57 @@
                         <div class="registro__OCR-container">
                             <div class="registro__OCR-title-container"></div>
 
-                            <div class="registro__OCR">
-                                <div
-                                    class="registro__OCR-inputs-container"
-                                ></div>
-
-                                <div class="registro__OCR-button-container">
+                            <div class="registro__ine-session">
+                                <div class="registro__ine-session-header">
+                                    <div>
+                                        <strong class="registro__ine-session-heading">
+                                            Captura guiada de INE con cámara
+                                        </strong>
+                                        <p class="registro__ine-session-desc">
+                                            Abre la ventana segura de IdentiFlow para capturar frente y reverso del INE y llenar automáticamente los datos del cliente.
+                                        </p>
+                                    </div>
                                     <button
                                         type="button"
-                                        class="registro__OCR-button"
+                                        id="ineSessionStartButton"
+                                        class="registro__ine-session-btn"
                                     >
-                                        Capturar
+                                        Capturar INE con cámara
                                     </button>
+                                </div>
+                                <div
+                                    id="ineSessionLiveBar"
+                                    class="registro__ine-session-live"
+                                    hidden
+                                >
+                                    <p
+                                        id="ineSessionLiveText"
+                                        class="registro__ine-session-text"
+                                        role="status"
+                                    ></p>
+                                    <div class="registro__ine-session-actions">
+                                        <button
+                                            type="button"
+                                            id="ineSessionReopenButton"
+                                            class="usuarios-admin__action-btn"
+                                        >
+                                            Reabrir ventana
+                                        </button>
+                                        <button
+                                            type="button"
+                                            id="ineSessionCheckButton"
+                                            class="usuarios-admin__action-btn usuarios-admin__action-btn--accent"
+                                        >
+                                            Consultar resultado
+                                        </button>
+                                        <button
+                                            type="button"
+                                            id="ineSessionCancelButton"
+                                            class="usuarios-admin__action-btn usuarios-admin__action-btn--danger"
+                                        >
+                                            Cancelar
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
                         </div>

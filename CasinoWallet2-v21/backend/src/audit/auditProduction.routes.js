@@ -20,6 +20,12 @@ import { findAuditTicketInSnapshot } from "./auditReports.service.js";
 import { auditError, openSnapshot, snapshotStatus } from "./auditSnapshot.js";
 import { installReportViews } from "./auditReportProjection.js";
 import { withReportDatabase } from "./auditReportContext.js";
+import { loyaltyReport } from "../loyalty/loyaltyReport.service.js";
+import {
+    fiscalReportHandler,
+    fiscalReportPdfHandler,
+    fiscalReportXlsxHandler,
+} from "../fiscal/fiscal.routes.js";
 
 const router = Router();
 router.use(verifyAccountToken, allowRoles(...AUDIT_ROLES));
@@ -54,6 +60,7 @@ function readReport(handler) {
 }
 
 const reports = {
+    "/loyalty/reports": (req,res) => res.json({ok:true,data:loyaltyReport(req.query.startDate,req.query.endDate)}),
     "/dailyReport": DailyReportByDate,
     "/dailyReport/pdf": DailyReportPdfByDate,
     "/reporteMensual": salesChartByDate,
@@ -70,6 +77,9 @@ const reports = {
     "/rules/created-report/:ruleId/executions": ruleExecutionReport,
     "/transacciones": getSalesByDate,
     "/sales/audit": getSalesAuditByDate,
+    "/fiscal/report": fiscalReportHandler,
+    "/fiscal/report/pdf": fiscalReportPdfHandler,
+    "/fiscal/report/xlsx": fiscalReportXlsxHandler,
 };
 
 const receiptReports = {

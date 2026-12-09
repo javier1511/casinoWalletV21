@@ -1,0 +1,257 @@
+{
+  "simulator": "loopback HTTP",
+  "gateways": 300,
+  "phases": {
+    "registerCustomers": {
+      "wallMs": 230.37
+    },
+    "provisionAndAuthorize": {
+      "wallMs": 1146.49
+    },
+    "historicalFixtures": {
+      "wallMs": 470.05
+    },
+    "healthyBurst": {
+      "concurrentHeartbeatLimit": 40,
+      "heartbeats": {
+        "count": 300,
+        "wallMs": 1041.46,
+        "p50Ms": 94.14,
+        "p95Ms": 417.43,
+        "p99Ms": 423,
+        "maxMs": 424.16
+      },
+      "queueInclusiveHeartbeats": {
+        "count": 300,
+        "wallMs": 1041.46,
+        "p50Ms": 727.01,
+        "p95Ms": 1040.21,
+        "p99Ms": 1041.12,
+        "maxMs": 1041.45
+      },
+      "reportReads": {
+        "count": 20,
+        "wallMs": 1041.46,
+        "p50Ms": 392.83,
+        "p95Ms": 394.89,
+        "p99Ms": 394.95,
+        "maxMs": 394.95
+      },
+      "allRequestsSucceeded": true
+    },
+    "mixedBurst": {
+      "concurrentHeartbeatLimit": 40,
+      "heartbeats": {
+        "count": 300,
+        "wallMs": 893.67,
+        "p50Ms": 92.74,
+        "p95Ms": 330.08,
+        "p99Ms": 333.39,
+        "maxMs": 334.32
+      },
+      "queueInclusiveHeartbeats": {
+        "count": 300,
+        "wallMs": 893.67,
+        "p50Ms": 604.29,
+        "p95Ms": 892.61,
+        "p99Ms": 893.45,
+        "maxMs": 893.66
+      },
+      "reportReads": {
+        "count": 20,
+        "wallMs": 893.67,
+        "p50Ms": 314.4,
+        "p95Ms": 319.12,
+        "p99Ms": 319.16,
+        "maxMs": 319.16
+      },
+      "allRequestsSucceeded": true
+    },
+    "timeoutMonitor": {
+      "wallMs": 6.57
+    },
+    "firstAlertScan": {
+      "wallMs": 7.04
+    },
+    "repeatedAlertScans": {
+      "count": 5,
+      "wallMs": 14.79,
+      "p50Ms": 2.95,
+      "p95Ms": 3.05,
+      "p99Ms": 3.05,
+      "maxMs": 3.05
+    },
+    "publishMixedB": {
+      "wallMs": 329.05
+    },
+    "recoveryBurst": {
+      "concurrentHeartbeatLimit": 40,
+      "heartbeats": {
+        "count": 300,
+        "wallMs": 859.31,
+        "p50Ms": 81.76,
+        "p95Ms": 327.97,
+        "p99Ms": 330.79,
+        "maxMs": 331.46
+      },
+      "queueInclusiveHeartbeats": {
+        "count": 300,
+        "wallMs": 859.31,
+        "p50Ms": 585.8,
+        "p95Ms": 858.31,
+        "p99Ms": 859.12,
+        "maxMs": 859.3
+      },
+      "reportReads": {
+        "count": 20,
+        "wallMs": 859.31,
+        "p50Ms": 315.89,
+        "p95Ms": 319.33,
+        "p99Ms": 319.39,
+        "maxMs": 319.39
+      },
+      "allRequestsSucceeded": true
+    },
+    "recoveryScan": {
+      "wallMs": 5.54
+    },
+    "publishRecoveredB": {
+      "wallMs": 338.4
+    },
+    "combinedCashAndGatewayBurst": {
+      "concurrentHeartbeatLimit": 40,
+      "heartbeats": {
+        "count": 300,
+        "wallMs": 929.32,
+        "p50Ms": 67.48,
+        "p95Ms": 443.77,
+        "p99Ms": 449.9,
+        "maxMs": 451.25
+      },
+      "queueInclusiveHeartbeats": {
+        "count": 300,
+        "wallMs": 929.32,
+        "p50Ms": 694.48,
+        "p95Ms": 894.15,
+        "p99Ms": 928.92,
+        "maxMs": 929.31
+      },
+      "reportReads": {
+        "count": 20,
+        "wallMs": 929.32,
+        "p50Ms": 425.12,
+        "p95Ms": 429.18,
+        "p99Ms": 429.22,
+        "maxMs": 429.22
+      },
+      "allRequestsSucceeded": true,
+      "deposits": {
+        "count": 30,
+        "wallMs": 929.32,
+        "p50Ms": 451.65,
+        "p95Ms": 452.07,
+        "p99Ms": 452.1,
+        "maxMs": 452.1
+      }
+    },
+    "depositIdempotentReplays": {
+      "count": 30,
+      "wallMs": 20.58,
+      "p50Ms": 19.08,
+      "p95Ms": 19.32,
+      "p99Ms": 19.34,
+      "maxMs": 19.34
+    },
+    "publishCombinedB": {
+      "wallMs": 330.1
+    }
+  },
+  "assertions": {
+    "alertCounts": {
+      "AFT_UNAVAILABLE": 18,
+      "CREDIT_WITHOUT_SESSION": 10,
+      "MACHINE_DISCONNECTED": 26,
+      "RECOVERY_REVIEW": 8,
+      "SAS_DOOR_OPEN": 24
+    },
+    "mixedHealth": {
+      "machines": 300,
+      "connected": 274,
+      "occupied": 90,
+      "stale": 26,
+      "available": 120,
+      "operationalOccupied": 82,
+      "offline": 26,
+      "outOfService": 12,
+      "attention": 60,
+      "requiresAttention": 86,
+      "reviews": 8,
+      "persistentAlerts": 86,
+      "pendingLoadCount": 0,
+      "pendingLoadAmount": 0,
+      "pendingCashouts": 0,
+      "credit": 250,
+      "creditVerified": 264,
+      "occupancyPercent": 30
+    },
+    "historicalSessions": 1890,
+    "clientMachinePairs": 1800,
+    "registrationSummary": {
+      "total": 300,
+      "average": 37.5,
+      "previousTotal": 0,
+      "changePercent": null,
+      "bestDate": {
+        "day": "2026-11-29",
+        "registrations": 100
+      },
+      "deposited": 0,
+      "played": 300
+    },
+    "finalHealth": {
+      "machines": 300,
+      "connected": 300,
+      "occupied": 90,
+      "stale": 0,
+      "available": 210,
+      "operationalOccupied": 82,
+      "offline": 0,
+      "outOfService": 0,
+      "attention": 8,
+      "requiresAttention": 8,
+      "reviews": 8,
+      "persistentAlerts": 8,
+      "pendingLoadCount": 0,
+      "pendingLoadAmount": 0,
+      "pendingCashouts": 0,
+      "credit": 0,
+      "creditVerified": 300,
+      "occupancyPercent": 30
+    },
+    "alertsResolved": 78,
+    "financialRecoveriesStillPending": 8,
+    "walletUnchanged": true,
+    "walletUnchangedBeforeCombinedLoad": true,
+    "auditParity": true,
+    "combinedLoad": {
+      "deposits": 30,
+      "idempotentReplays": 30,
+      "cashiers": 6,
+      "grossCents": 40875,
+      "creditedCents": 37807,
+      "ledgerReconciledInA": true,
+      "auditSaleAndBreakdownParity": true,
+      "privateDepositLedgerNotProjected": true,
+      "integrityCheck": "ok"
+    },
+    "totalSignedHeartbeats": 1200,
+    "totalConcurrentReports": 80
+  },
+  "limitations": [
+    "Synthetic SAS frames, not real hardware or serial transport; 300 distinct signed gateway identities share one test process.",
+    "300 logical heartbeat submissions per burst use up to 40 concurrent device connections plus 20 report requests and, for the combined phase, 30 deposit requests; the unconstrained 320-request loopback experiment exhausted the local socket backlog.",
+    "Synthetic historical session and recovery read-model fixtures; original three heartbeat-only phases preserve wallets. Combined phase executes ordinary test deposits in the temporary database; no physical AFT, real money or settlement.",
+    "Only loopback traffic; neither LAN/Wi-Fi packet loss nor physical peripherals tested.",
+    "Latency reflects this host and concurrent test load, not a production SLA."
+  ]
+}

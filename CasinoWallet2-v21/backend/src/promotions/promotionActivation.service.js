@@ -11,6 +11,7 @@ import { evaluatePromotion } from "./promotionEligibility.service.js";
 import promotionsRepository from "./promotions.repository.js";
 import machineSessionsRepository from "../gateway/machineSessions.repository.js";
 import walletTransactionsRepository from "../gateway/walletTransactions.repository.js";
+import { assertOperationReady } from "../services/operationReadiness.service.js";
 
 /* =========================================================
    FIND CLIENT
@@ -294,6 +295,10 @@ const activatePromotion = ({
         if (currentTarget.status !== "available") {
             throw new Error("CLIENT_PROMOTION_NOT_AVAILABLE");
         }
+        // Sólo una ACTIVACIÓN nueva acredita saldo. Se valida dentro del
+        // mismo bloqueo de escritura; una consulta/expiración previa no
+        // queda convertida en una obligación fiscal ficticia.
+        assertOperationReady(currentClock.businessDate);
 
         /* =========================================
     BUSCAR OTRA ACTIVE
@@ -371,7 +376,7 @@ const activatePromotion = ({
        remaining_amount
     ========================================= */
 
-        const promotionAfter = promotionBefore + grantedAmount;
+        const promotionAfter = (Math.round(promotionBefore * 100) + Math.round(grantedAmount * 100)) / 100;
 
         /* =========================================
     ACTUALIZAR CLIENTE

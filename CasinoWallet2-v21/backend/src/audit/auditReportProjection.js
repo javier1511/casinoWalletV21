@@ -1,7 +1,7 @@
 import { createHash, createHmac } from "node:crypto";
 import { auditError } from "./auditSnapshot.js";
 
-const profileVersion = 2;
+const profileVersion = 12;
 const walletSources = ["balance", "promotion", "promotion_locked", "promotion_withdrawable", "courtesy"];
 const sourceTotals = walletSources.flatMap((source) => [
     `${source}_used`, `${source}_coin_in_amount`, `${source}_machine_win`, `${source}_winnings`,
@@ -11,19 +11,27 @@ const sourceTotals = walletSources.flatMap((source) => [
 
 const accountingFields = ["verified", "source", "code", "value", "updatedAt"];
 const telemetryFields = {
-    online: true, sasAddress: true, doorOpen: true, lastSeenAt: true,
+    online: true, sasAddress: true, doorOpen: true, doorObservedAt: true, lastSeenAt: true,
     meters: { coinIn: true, coinOut: true, gamesPlayed: true, updatedAt: true },
     meterDelivery: { pending: true },
     accounting: Object.fromEntries(accountingFields.map((field) => [field, true])),
     credit: { verified: true, totalCents: true, cashableCents: true, restrictedCents: true,
         nonrestrictedCents: true, updatedAt: true, source: true },
 };
+const aftFields = Object.fromEntries(["success", "updatedAt", "transferToMachine", "transferFromMachine", "inHouseEnabled",
+    "anyAftEnabled", "availableTransfers", "gameLockStatus", "hostCashoutStatus", "aftStatus"].map(field => [field, true]));
+const roomAlertDetails = Object.fromEntries(["reason", "lastSeenAt", "activeSessions", "doorOpen", "observedAt",
+    "transferToMachine", "transferFromMachine", "inHouseEnabled", "anyAftEnabled", "availableTransfers", "totalCents",
+    "recordStatus", "duplicateGroups", "inconsistentCards", "pendingClaims", "reservedCents", "affectedGroups",
+    "excessFolios", "lastPublishedAt", "pendingSince", "eventType", "occurredAt"].map(field => [field, true]));
 const ruleResultFields = {
     rule_id: true, rule_name: true, matched: true, reason: true,
+    marketing_campaign_ids: [true], marketing_campaign_evaluated_ids: [true],
     window: { startDate: true, endDate: true, creationCutoff: true, basis: true },
     conditions: [{ parameter: true, label: true, actual: true, operator: true, expected: true, second_value: true, matched: true }],
-    actions: [{ executed: true, action_type: true, reason: true, old_category: true, new_category: true,
-        requested_count: true, claims: [{ id: true, status: true, client_promotion_id: true, activated: true }] }],
+    actions: [{ executed: true, action_type: true, reason: true, old_category: true, new_category: true, points: true,
+        promotion_id: true, marketing_campaign_id: true, quantity: true, previous: true,
+        requested_count: true, remaining_cents: true, claims: [{ id: true, status: true, client_promotion_id: true, activated: true }] }],
 };
 
 export function reportCardDigest(uid) {
@@ -34,6 +42,7 @@ export function reportCardDigest(uid) {
 
 function selectJsonFields(value, fields) {
     if (Array.isArray(fields)) {
+        if (fields[0] === true) return Array.isArray(value) ? value.filter(item => item === null || ["number", "boolean", "string"].includes(typeof item)) : [];
         return Array.isArray(value) ? value.map((item) => selectJsonFields(item, fields[0])).filter(Boolean) : [];
     }
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -53,7 +62,15 @@ function selectJsonFields(value, fields) {
 function projectJson(value, fields) {
     if (!value) return null;
     try {
-        return JSON.stringify(selectJsonFields(JSON.parse(value), fields));
+        const projected = selectJsonFields(JSON.parse(value), fields);
+        if (fields === ruleResultFields && Array.isArray(projected?.conditions)) {
+            projected.conditions = projected.conditions.map((condition) =>
+                condition?.parameter === "birth_date"
+                    ? { ...condition, actual: null, expected: null, second_value: null }
+                    : condition,
+            );
+        }
+        return JSON.stringify(projected);
     } catch {
         return null;
     }
@@ -62,6 +79,11 @@ function projectJson(value, fields) {
 // El tipo SQLite también forma parte del reporte. Por ejemplo, una categoría
 // almacenada como texto debe conservar la conversión de sus filtros numéricos.
 const profiles = {
+    cashier_fund_movements: {
+        INTEGER: "id business_day_id cashier_session_id user_id amount_cents",
+        TEXT: "business_date created_at",
+        indexes: ["business_date, user_id", "cashier_session_id"],
+    },
     sales: {
         INTEGER: "id user_id client_id business_day_id cashier_session_id cancelled_by_user_id",
         REAL: "fondo efectivo tarjeta dolares reposicion_tarjeta promocion cortesia pago pago_balance pago_promotion_withdrawable pago_courtesy jackpot",
@@ -72,9 +94,68 @@ const profiles = {
         indexes: ["status, business_date", "client_id, business_date", "user_id, business_date"],
     },
     sale_deposit_breakdown: {
-        INTEGER: "sale_id gross_cents base_cents reserve_cents custody_cents credited_cents play_only_cents",
+        INTEGER: "sale_id gross_cents base_cents reserve_cents custody_cents credited_cents play_only_cents fiscal_withheld_cents fiscal_profile_id commercial_policy_id commercial_policy_version",
         indexes: ["sale_id"],
     },
+    sale_withdrawal_breakdown: {
+        INTEGER: "sale_id full_withdrawal gross_cents refund_cents prize_cents federal_cents state_cents unclassified_cents origin_gross_cents origin_redeemable_cents cycle_after_sale_id balance_after_cents cycle_after_session_id available_prize_cents remaining_capital_cents prior_refund_cents prior_prize_cents prior_federal_cents prior_state_cents prior_net_paid_cents origin_reference_gross_cents origin_reference_redeemable_cents other_tax_cents assumed_tax_cents fiscal_profile_id",
+        TEXT: "withdrawal_kind",
+        indexes: ["sale_id"],
+    },
+    fiscal_profiles: {
+        INTEGER: "id version fiscal_validated approved_by archived_by created_by updated_by",
+        TEXT: "code name entity_code entity_name status valid_from_date valid_until_date currency rounding_mode withdrawal_rule_mode validation_reference validation_notes approved_at approval_reason archived_at archive_reason created_at updated_at",
+        indexes: ["id", "entity_code, status, valid_from_date, valid_until_date"],
+    },
+    fiscal_tax_concepts: {
+        INTEGER: "id fiscal_profile_id rate_bps enabled display_order",
+        TEXT: "code name jurisdiction taxpayer_role event_type taxable_base_type settlement_mode causation_moment legal_reference validation_note",
+        indexes: ["fiscal_profile_id, display_order, id"],
+    },
+    fiscal_deductions: {
+        INTEGER: "id fiscal_profile_id amount_cents created_by approved_by revoked_by",
+        TEXT: "concept_code kind business_date period_start_date period_end_date applies_to legal_basis document_reference description status created_at approved_at approval_reason revoked_at revocation_reason",
+        indexes: ["status, period_start_date, period_end_date, fiscal_profile_id"],
+    },
+    commercial_deposit_policies: {
+        INTEGER: "id version base_percent_bps reserve_percent_bps approved_by archived_by created_by updated_by",
+        TEXT: "code name status valid_from_date valid_until_date notes approved_at approval_reason archived_at archive_reason created_at updated_at",
+        indexes: ["id", "status, valid_from_date, valid_until_date"],
+    },
+    fiscal_configuration_audit: {
+        INTEGER: "id entity_id actor_id",
+        TEXT: "entity_type action actor_name reason valid_from_date valid_until_date previous_status new_status before_json after_json created_at",
+        indexes: ["entity_type, entity_id, id"],
+    },
+    sale_fiscal_assessments: {
+        INTEGER: "id sale_id reverses_assessment_id fiscal_profile_id fiscal_profile_version actor_id gross_cents taxable_base_cents refund_cents prize_cents caused_tax_cents withheld_tax_cents assumed_by_operator_cents client_net_cents",
+        TEXT: "entry_kind operation_type business_date fiscal_profile_name entity_code entity_name actor_name payment_method_summary reason created_at",
+        indexes: ["business_date, operation_type, entry_kind", "sale_id, operation_type, entry_kind", "fiscal_profile_id, business_date"],
+    },
+    sale_fiscal_tax_lines: {
+        INTEGER: "id assessment_id sale_id rate_bps taxable_base_cents caused_cents withheld_cents assumed_by_operator_cents",
+        TEXT: "entry_kind concept_code concept_name jurisdiction taxpayer_role event_type taxable_base_type causation_moment settlement_mode legal_reference",
+        indexes: ["assessment_id, id", "sale_id, concept_code"],
+    },
+    marketing_campaigns: { INTEGER:"id budget_cents created_by promotion_auto_activate promotion_forfeit_winnings",TEXT:"name objective starts_on ends_on starts_time ends_time promotion_delivery_mode status created_at",indexes:["id"] },
+    loyalty_movements: { INTEGER:"id client_id points_units remaining_units amount_cents campaign_id rule_id actor_id source_sale_id",TEXT:"source business_date expires_on description created_at",indexes:["business_date","client_id"] },
+    loyalty_redemptions: { INTEGER:"id client_id reward_id points_units courtesy_cents gateway_id delivered_by",TEXT:"folio reward_name kind status business_date created_at delivered_at",indexes:["business_date","client_id"] },
+    loyalty_redemption_allocations: { INTEGER:"redemption_id movement_id points_units",indexes:["redemption_id","movement_id"] },
+    loyalty_settings: { INTEGER:"id allow_multiple expiration_days courtesy_enabled courtesy_points courtesy_cents created_by",TEXT:"created_at",indexes:["id"] },
+    loyalty_accrual_rules: { INTEGER:"id setting_id enabled amount_cents points start_event_id",TEXT:"source",indexes:["setting_id"] },
+    loyalty_rewards: { INTEGER:"id points stock active created_by",TEXT:"name description kind starts_on ends_on created_at",indexes:["id"] },
+    crm_segments: { INTEGER:"id created_by",TEXT:"name created_at",indexes:["id"] },
+    crm_segment_members: { INTEGER:"segment_id client_id",indexes:["segment_id"] },
+    campaign_raffles: { INTEGER:"campaign_id rule_id threshold_cents max_folios",TEXT:"basis claim_until configured_at terms eligibility_text",indexes:["campaign_id"] },
+    campaign_raffle_draws: { INTEGER:"id campaign_id prize_cents",TEXT:"draw_at",indexes:["campaign_id"] },
+    campaign_raffle_events: { INTEGER:"id campaign_id client_id subject_id amount_cents",TEXT:"subject_type business_date occurred_at reversed_at",indexes:["client_id","business_date"] },
+    campaign_raffle_tickets: { INTEGER:"id campaign_id client_id raffle_event_id",TEXT:"business_date issued_at",indexes:["client_id","business_date"] },
+    campaign_raffle_folios: { INTEGER:"id ticket_id",TEXT:"voided_at",indexes:["ticket_id"] },
+    marketing_campaign_segments: { INTEGER:"campaign_id segment_id",indexes:["campaign_id"] },
+    marketing_campaign_rules: { INTEGER:"campaign_id rule_id",indexes:["campaign_id"] },
+    marketing_campaign_promotions: { INTEGER:"campaign_id promotion_id",indexes:["campaign_id"] },
+    marketing_activities: { INTEGER:"id campaign_id active created_by",TEXT:"kind name description scheduled_on created_at",indexes:["campaign_id"] },
+    marketing_activity_participants: { INTEGER:"activity_id client_id registered_by",TEXT:"business_date created_at",indexes:["activity_id"] },
     clients: {
         INTEGER: "id",
         REAL: "balance promotion_balance promotion_withdrawable_balance courtesy_balance",
@@ -133,7 +214,7 @@ const profiles = {
         indexes: ["business_date, id"],
     },
     rules: {
-        INTEGER: "id priority start_sales_id start_assignment_id start_event_id analysis_days max_grants created_by",
+        INTEGER: "id priority start_sales_id start_assignment_id start_event_id analysis_days max_grants created_by campaign_managed",
         REAL: "threshold_amount",
         TEXT: `name description rule_type event status created_date created_time updated_date updated_time
             created_at updated_at deleted_at analysis_scope recurrence threshold_parameter created_business_date`,
@@ -170,6 +251,23 @@ const profiles = {
         INTEGER: "id",
         TEXT: "connection_status last_seen_at",
         indexes: ["id"],
+    },
+    gateway_provisioning: {
+        INTEGER: "gateway_id reported_at",
+        TEXT: "report_json",
+        json: { report_json: { aft: aftFields } },
+        indexes: ["gateway_id"],
+    },
+    room_alert_scan_state: {
+        INTEGER: "singleton",
+        TEXT: "scanned_at",
+        indexes: ["singleton"],
+    },
+    room_alerts: {
+        INTEGER: "id machine_id",
+        TEXT: "kind machine_name zone code severity message status first_detected_at last_detected_at details_json attended_at resolved_at",
+        json: { details_json: roomAlertDetails },
+        indexes: ["id", "status,last_detected_at", "machine_id,status"],
     },
     session_operating_context: {
         INTEGER: "session_id",
@@ -254,6 +352,30 @@ const reportTables = Object.entries(profiles).map(([table, profile]) => {
     return { table, columns, sourceColumns, profile, jsonFields, transformations };
 });
 
+const quoteIdentifier = value => `"${String(value).replaceAll('"','""')}"`;
+
+function generatedReportTables(database) {
+    // Este prefijo está reservado para las tablas generadas de B. La tabla
+    // estática de metadatos no forma parte de la proyección reemplazable.
+    return database.prepare(`SELECT name,sql FROM sqlite_master WHERE type='table'
+        AND name GLOB 'audit_report_*' AND name<>'audit_report_metadata'`).all();
+}
+
+function reportSchemaIsCurrent(database) {
+    const tables = new Map(generatedReportTables(database).map(row => [row.name,row.sql]));
+    if (tables.size !== reportTables.length) return false;
+    for (const { table, columns, profile } of reportTables) {
+        const target = `audit_report_${table}`;
+        if (!/\)\s+STRICT\s*$/i.test(tables.get(target) ?? "")) return false;
+        const actual = database.pragma(`table_info(${quoteIdentifier(target)})`);
+        if (actual.length !== columns.length || columns.some(({ name,type },index) =>
+            actual[index].name !== name || actual[index].type.toUpperCase() !== type)) return false;
+        const indexes = new Set(database.pragma(`index_list(${quoteIdentifier(target)})`).map(row => row.name));
+        if ((profile.indexes ?? []).some((_fields,index) => !indexes.has(`${target}_${index}`))) return false;
+    }
+    return true;
+}
+
 export function extractReportProjection(database) {
     const hash = createHash("sha256");
     const tables = reportTables.map(({ table, sourceColumns, profile, jsonFields, transformations }) => {
@@ -285,7 +407,7 @@ function currentReportMetadata(database) {
 
 export function reportProjectionIsCurrent(database, projection) {
     const metadata = currentReportMetadata(database);
-    return metadata?.profile_version === profileVersion && metadata.projection_hash === projection?.hash;
+    return metadata?.profile_version === profileVersion && metadata.projection_hash === projection?.hash && reportSchemaIsCurrent(database);
 }
 
 export function stageReportProjection(database, generation, projection) {
@@ -308,11 +430,17 @@ export function publishReportProjection(database, generation) {
         database.exec("DELETE FROM audit_report_metadata");
         return;
     }
+    const rebuild = current?.profile_version !== profileVersion || !reportSchemaIsCurrent(database);
+    if (rebuild) {
+        // B es una copia derivada; una publicación válida vuelve a construir
+        // sólo las tablas reservadas para perfiles, incluidas las obsoletas.
+        for (const { name } of generatedReportTables(database)) database.exec(`DROP TABLE ${quoteIdentifier(name)}`);
+    }
     for (const { table, columns, profile } of reportTables) {
         const target = `audit_report_${table}`;
-        if (current?.profile_version !== profileVersion) {
+        if (rebuild) {
             const definition = columns.map(({ name, type }) => `"${name}" ${type}`).join(", ");
-            database.exec(`DROP TABLE IF EXISTS ${target}; CREATE TABLE ${target} (${definition}) STRICT`);
+            database.exec(`CREATE TABLE ${target} (${definition}) STRICT`);
             for (const [index, fields] of (profile.indexes ?? []).entries()) {
                 database.exec(`CREATE INDEX ${target}_${index} ON ${target} (${fields})`);
             }
@@ -333,7 +461,7 @@ export function publishReportProjection(database, generation) {
 }
 
 export function installReportViews(database) {
-    if (currentReportMetadata(database)?.profile_version !== profileVersion) {
+    if (currentReportMetadata(database)?.profile_version !== profileVersion || !reportSchemaIsCurrent(database)) {
         throw auditError(503, "AUDIT_REPORT_PROJECTION_UNAVAILABLE", "Sincroniza la base B para consultar los reportes de producción.");
     }
     const views = reportTables.map(({ table, columns }) => {

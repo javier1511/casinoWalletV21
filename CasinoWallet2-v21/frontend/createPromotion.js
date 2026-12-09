@@ -12,6 +12,7 @@ renderMenu(document.querySelector(".menu-container"));
 const promotionForm = document.querySelector("#promotion-form");
 const promotionStatus = document.querySelector("#page-status");
 const promotionPreview = document.querySelector("#preview");
+const operatingDay = document.querySelector("#promotion-operational-day");
 const submitButton = document.querySelector("#submit");
 const promotionAlert = new Modal();
 const currency = new CurrencyFormatter();
@@ -30,48 +31,6 @@ const promotionHelp = {
         description:
             "Capital promocional de cada entrega. Crear la campaña no acredita dinero.",
         example: "100.00 entrega $100 de promoción cuando se active.",
-    },
-    valid_from_date: {
-        title: "Inicio",
-        description:
-            "Primer día operativo en el que se permite otorgar el beneficio. La madrugada pertenece al día operativo que siga abierto.",
-    },
-    valid_until_date: {
-        title: "Fin",
-        description:
-            "Último día operativo de la campaña. Sin hora final, vence cuando se cierre esa jornada. Cada entrega conserva este mismo vencimiento.",
-    },
-    valid_from_time: {
-        title: "Hora inicial",
-        description:
-            "Hora local a partir de la cual inicia la campaña en su primera jornada. Los horarios repetidos de entrega se configuran en Reglas.",
-    },
-    valid_until_time: {
-        title: "Hora final",
-        description:
-            "Hora local de vencimiento en la última jornada. Si cae después de medianoche respecto a su apertura, corresponde a esa madrugada.",
-    },
-    delivery_mode: {
-        title: "Entrega",
-        description:
-            "Por operador: el empleado otorga. Por regla con confirmación: la regla reserva el beneficio y el empleado confirma. Automática por regla: se otorga al cumplir las condiciones.",
-        example:
-            "Una regla puede entregar este beneficio después de cada depósito válido de $100.",
-    },
-    auto_activate: {
-        title: "Asignar y activar",
-        description:
-            "Asignar registra el beneficio. Activar acredita su saldo una sola vez. La activación espera si existe otra promoción activa o una sesión en máquina.",
-    },
-    forfeit_winnings_on_expiration: {
-        title: "Ganancias al vencer",
-        description:
-            "Define el tratamiento de las ganancias que sigan bloqueadas al terminar la campaña. Conservarlas no las convierte automáticamente en saldo cobrable; quedan identificadas para resolución.",
-    },
-    status: {
-        title: "Estado",
-        description:
-            "Borrador e inactiva no permiten nuevas entregas. Activa habilita la campaña dentro de su vigencia; por regla también necesita una regla activa.",
     },
     description: {
         title: "Descripción",
@@ -97,16 +56,11 @@ const getPromotionData = () => {
         name: fields.name.value,
         amount: fields.amount.value,
         description: fields.description.value,
-        valid_from_date: fields.valid_from_date.value,
-        valid_until_date: fields.valid_until_date.value,
-        valid_from_time: fields.valid_from_time.value,
-        valid_until_time: fields.valid_until_time.value,
-        delivery_mode: fields.delivery_mode.value,
-        auto_activate: Number(fields.auto_activate.value),
-        forfeit_winnings_on_expiration: Number(
-            fields.forfeit_winnings_on_expiration.value,
-        ),
-        status: fields.status.value,
+        template_only: true,
+        valid_from_date: "9999-12-31",
+        valid_until_date: "9999-12-31",
+        status: "draft",
+        delivery_mode: "rule_manual",
     };
 };
 /* =========================================================
@@ -131,7 +85,7 @@ const renderErrors = (errors) => {
 ========================================================= */
 const renderPromotionPreview = () => {
     const data = getPromotionData();
-    promotionPreview.textContent = `${data.name || "Nombre pendiente"} · ${currency.format(data.amount)} por entrega. Vigencia: ${data.valid_from_date || "inicio pendiente"} a ${data.valid_until_date || "fin pendiente"}.`;
+    promotionPreview.textContent = `${data.name || "Nombre pendiente"} · ${currency.format(data.amount)} por entrega. Configura su vigencia y entrega desde Campañas.`;
 };
 promotionForm.addEventListener("input", renderPromotionPreview);
 promotionForm.addEventListener("change", renderPromotionPreview);
@@ -154,16 +108,16 @@ promotionForm.addEventListener("submit", async (event) => {
             headers: {
                 "Content-Type": "application/json",
             },
-            body: JSON.stringify(validation.value),
+            body: JSON.stringify({...validation.value,template_only:true}),
         });
         const result = await response.json();
         if (!response.ok) {
             renderErrors(result.fields || {});
             throw new Error(result.message || "No se pudo crear la promoción.");
         }
-        promotionStatus.textContent = `Promoción ${result.data.promotion.name} creada correctamente.`;
+        promotionStatus.textContent = `Promoción ${result.data.promotion.name} creada correctamente como plantilla en borrador.`;
         promotionAlert.open(
-            `${promotionStatus.textContent} ${validation.value.delivery_mode === "operator" ? "Disponible para entrega por operador dentro de su vigencia." : "Configura su entrega en Reglas."}`,
+            `${promotionStatus.textContent} Vincúlala y guarda en Campañas para asignarle vigencia, modalidad y estado.`,
         );
         promotionForm.reset();
         renderPromotionPreview();
@@ -176,3 +130,16 @@ promotionForm.addEventListener("submit", async (event) => {
     }
 });
 renderPromotionPreview();
+
+async function loadOperationalDay() {
+    try {
+        const response = await apiFetch(`${API_URL}/days/operationDate`);
+        const day = await response.json();
+        operatingDay.textContent = response.ok && day.business_date
+            ? `Día operativo abierto: ${day.business_date}. Esta plantilla adquirirá su vigencia y estado al guardarse en Campañas.`
+            : "No hay un día operativo abierto. Esta plantilla adquirirá su vigencia y estado al guardarse en Campañas.";
+    } catch {
+        operatingDay.textContent = "No fue posible consultar el día operativo.";
+    }
+}
+loadOperationalDay();

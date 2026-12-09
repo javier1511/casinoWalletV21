@@ -6,6 +6,7 @@ export const searchClients = (req, res) => {
             primer_apellido,
             segundo_apellido,
             celular,
+            email,
             curp,
             nacimiento,
             card_uid,
@@ -27,6 +28,10 @@ export const searchClients = (req, res) => {
         if (celular) {
             conditions.push("celular LIKE @celular");
             params.celular = `%${celular}%`;
+        }
+        if (email) {
+            conditions.push("LOWER(email) LIKE LOWER(@email)");
+            params.email = `%${email}%`;
         }
         if (curp) {
             conditions.push("UPPER(curp) LIKE UPPER(@curp)");
@@ -54,6 +59,7 @@ export const searchClients = (req, res) => {
             primer_apellido,
             segundo_apellido,
             celular,
+            email,
             direccion_1,
             direccion_2,
             direccion_3,

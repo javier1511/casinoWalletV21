@@ -15,8 +15,8 @@
                         <p class="ops-eyebrow">CASINOWALLET · OPERACIÓN</p>
                         <h1>Clientes por máquina</h1>
                         <p>
-                            Distingue dinero cargado, volumen apostado, premios,
-                            retiros y las cuatro carteras.
+                            Consulta la actividad por cliente y máquina,
+                            resultados confirmados y calidad de las mediciones.
                         </p>
                     </div>
                 </header>
@@ -41,13 +41,23 @@
                             type="number"
                             min="1"
                             placeholder="Todas" /></label
+                    ><label>Zona de apertura<input name="zone" placeholder="Todas las zonas" /></label
+                    <label>Estado de sesión<select name="status">
+                        <option value="all">Todos</option>
+                        <option value="active">Activa</option>
+                        <option value="completed">Completada</option>
+                        <option value="cancelled">Cancelada</option>
+                        <option value="incident">Con incidencia</option>
+                    </select></label
                     ><label
                         >Ordenar por<select name="sort">
                             <option value="visits">Más días de visita</option>
                             <option value="sessions">Más sesiones</option>
                             <option value="games">Más giros</option>
                             <option value="wagered">Mayor apuesta</option>
-                            <option value="play_time">Más tiempo jugado</option>
+                            <option value="play_time">Mayor duración de sesiones</option>
+                            <option value="net">Mayor resultado casino</option>
+                            <option value="returned">Mayor importe devuelto</option>
                         </select></label
                     ><button>Consultar</button
                     ><button id="export" type="button" class="button-secondary">
@@ -55,11 +65,13 @@
                     </button>
                 </form>
                 <p class="ops-note">
-                    Sin fechas: historial completo. Con fechas: sólo el rango
-                    elegido. El ranking y la gráfica usan la página consultada.
+                    Sin fechas se consulta el historial completo. Con fechas se
+                    usa el periodo operativo elegido. El resumen y el ranking
+                    consideran todo el filtro, aunque la tabla esté paginada.
                 </p>
                 <p id="report-note" class="ops-note"></p>
-                <section id="summary" class="ops-kpis"></section>
+                <section id="summary" aria-label="Resumen de clientes por máquina"></section>
+                <p id="page-summary" class="ops-note"></p>
                 <section id="analytics" class="analytics-chart-grid"></section>
                 <section id="time-chart" class="report-chart-view"></section>
                 <section id="rows" class="ops-table-wrap"></section>

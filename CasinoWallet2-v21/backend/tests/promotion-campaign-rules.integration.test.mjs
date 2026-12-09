@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { insert } from "./helpers.mjs";
+import { insert, configureSyntheticOperationsFixture } from "./helpers.mjs";
 
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "cw2-campaign-rules-"));
 process.env.CASINO_FINANCIAL_TEST = "1";
@@ -43,7 +43,7 @@ function reset() {
     db.transaction(() => {
         db.pragma("defer_foreign_keys = ON");
         for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all()) {
-            if (name !== "security_metadata") db.exec(`DELETE FROM "${name}"`);
+            if (!["security_metadata", "fiscal_profiles", "fiscal_tax_concepts", "commercial_deposit_policies", "balance_wagering_rules"].includes(name)) db.exec(`DELETE FROM "${name}"`);
         }
         for (const table of ["users", "business_days", "clients", "gateways", "machines"]) {
             for (const row of fixture[table]) insert(db, table, row);
@@ -73,6 +73,7 @@ function reset() {
         });
         db.prepare("INSERT INTO promotion_automation_state (id, last_client_id) VALUES (1, 0)").run();
     }).immediate();
+    if (!db.prepare("SELECT 1 FROM fiscal_profiles WHERE status='active'").get()) configureSyntheticOperationsFixture(db, 3);
 }
 function campaign(extra = {}) {
     return campaigns.create({
@@ -440,36 +441,6 @@ test("integridad referencial y física de SQLite", () => {
     assert.equal(db.pragma("integrity_check", { simple: true }), "ok");
 });
 
-/* El controlador de ventas conserva su idempotencia de dinero y también
-   recupera el bono pendiente por la rama temprana de una solicitud repetida. */
-test("reintento HTTP real recupera reglas fallidas sin registrar dos ventas", async () => {
-    const { createSale } = await import("../src/controllers/sales.controller.js");
-    const p = campaign(); rule(p);
-    const request = {
-        user: { id: 1, role: "user" },
-        get: key => key === "idempotency-key" ? "request-deposit-controller-0001" : undefined,
-        body: {
-            business_day_id: 1, cashier_session_id: 1, user_id: 1, client_id: 1,
-            nombre: "PRUEBA", card_uid: "AABBCCDD", business_date: "2026-10-27",
-            client_register_date: "2026-10-27", client_birth_date: "1990-01-01", client_gender: "M", usuario: "PRUEBA",
-            fecha_real: "2026-10-27", hora_real: "18:50:00", efectivo: 25, tarjeta: 25, dolares: 50
-        }
-    };
-    const response = () => ({ statusCode: 200, body: null, status(n) { this.statusCode = n; return this; }, json(v) { this.body = v; return this; } });
-    db.exec("CREATE TRIGGER fail_rule_bonus BEFORE INSERT ON client_promotions BEGIN SELECT RAISE(ABORT,'TEST_BONUS_COMMIT_FAILURE'); END;");
-    const first = response(); createSale(request, first);
-    assert.equal(first.statusCode, 201, JSON.stringify(first.body));
-    assert.equal(count("sales"), 1); assert.equal(wallet().balance, 292.50); assert.equal(count("client_promotions"), 0);
-    db.exec("DROP TRIGGER fail_rule_bonus");
-    db.prepare("UPDATE rule_event_outbox SET next_attempt_ms=0").run();
-    const retry = response(); createSale(request, retry);
-    assert.equal(retry.statusCode, 200, JSON.stringify(retry.body));
-    assert.equal(retry.body.idempotentReplay, true);
-    assert.equal(retry.body.receipt.folio, first.body.receipt.folio);
-    assert.equal(count("sales"), 1); assert.equal(wallet().balance, 292.50);
-    assert.equal(count("client_promotions"), 1); assert.equal(retry.body.client.promotion_balance, 100);
-});
-
 /* Dos procesos Node separados compiten por el mismo archivo SQLite.
    No basta un booleano en memoria para esta protección. */
 for (const eventCount of [1, 2]) {
@@ -528,4 +499,36 @@ test("categorías A→B→A no generan eventos infinitos ni bonos repetidos", ()
     assert.equal(count("rule_category_effects"), 2);
     const results = db.prepare("SELECT result_json FROM rule_event_outbox").all().map(row => row.result_json).join(" ");
     assert.match(results, /CATEGORY_RULE_CYCLE_PREVENTED/);
+});
+
+// Esta prueba registra un asiento fiscal inmutable: se ejecuta al final,
+// antes de cerrar y desechar el archivo de laboratorio ?ntegro.
+/* El controlador de ventas conserva su idempotencia de dinero y también
+   recupera el bono pendiente por la rama temprana de una solicitud repetida. */
+test("reintento HTTP real recupera reglas fallidas sin registrar dos ventas", async () => {
+    const { createSale } = await import("../src/controllers/sales.controller.js");
+    const p = campaign(); rule(p);
+    const request = {
+        user: { id: 1, role: "user" },
+        get: key => key === "idempotency-key" ? "request-deposit-controller-0001" : undefined,
+        body: {
+            business_day_id: 1, cashier_session_id: 1, user_id: 1, client_id: 1,
+            nombre: "PRUEBA", card_uid: "AABBCCDD", business_date: "2026-10-27",
+            client_register_date: "2026-10-27", client_birth_date: "1990-01-01", client_gender: "M", usuario: "PRUEBA",
+            fecha_real: "2026-10-27", hora_real: "18:50:00", efectivo: 25, tarjeta: 25, dolares: 50
+        }
+    };
+    const response = () => ({ statusCode: 200, body: null, status(n) { this.statusCode = n; return this; }, json(v) { this.body = v; return this; } });
+    db.exec("CREATE TRIGGER fail_rule_bonus BEFORE INSERT ON client_promotions BEGIN SELECT RAISE(ABORT,'TEST_BONUS_COMMIT_FAILURE'); END;");
+    const first = response(); createSale(request, first);
+    assert.equal(first.statusCode, 201, JSON.stringify(first.body));
+    assert.equal(count("sales"), 1); assert.equal(wallet().balance, 292.50); assert.equal(count("client_promotions"), 0);
+    db.exec("DROP TRIGGER fail_rule_bonus");
+    db.prepare("UPDATE rule_event_outbox SET next_attempt_ms=0").run();
+    const retry = response(); createSale(request, retry);
+    assert.equal(retry.statusCode, 200, JSON.stringify(retry.body));
+    assert.equal(retry.body.idempotentReplay, true);
+    assert.equal(retry.body.receipt.folio, first.body.receipt.folio);
+    assert.equal(count("sales"), 1); assert.equal(wallet().balance, 292.50);
+    assert.equal(count("client_promotions"), 1); assert.equal(retry.body.client.promotion_balance, 100);
 });

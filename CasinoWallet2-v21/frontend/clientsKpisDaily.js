@@ -126,6 +126,10 @@ const kpisHeader = [
         field: "dolares",
     },
     {
+        text: "Reposición de tarjeta",
+        field: "reposicion_tarjeta",
+    },
+    {
         text: "Pagos totales",
         field: "pago",
     },
@@ -255,6 +259,7 @@ const renderKpisData = (data) => {
         <p class= 'text__data'>${escapeReportText(currency.format(item.efectivo))}</p>
         <p class= 'text__data'>${escapeReportText(currency.format(item.tarjeta))}</p>
         <p class= 'text__data'>${escapeReportText(currency.format(item.dolares))}</p>
+        <p class= 'text__data'>${escapeReportText(currency.format(item.reposicion_tarjeta ?? 0))}</p>
         <p class= 'text__data'>${escapeReportText(currency.format(item.pago))}</p>
         <p class= 'text__data'>${escapeReportText(currency.format(item.pago_balance))}</p>
         <p class= 'text__data'>${escapeReportText(currency.format(item.pago_promotion_withdrawable))}</p>

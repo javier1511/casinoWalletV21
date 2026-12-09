@@ -2,8 +2,9 @@ import {
     cardReplacementErrors,
     replaceClientCard,
 } from "../services/cardReplacement.service.js";
-import { normalizeUid } from "../security/cardSecurity.js";
+import { cardStatus, normalizeUid } from "../security/cardSecurity.js";
 import { getDepositPlayOnlyBalance } from "../repositories/saleDeposit.repository.js";
+import { getBalanceWageringProgress } from "../services/balanceWagering.service.js";
 import db from "../database/db.js";
 
 const cleanRfid = normalizeUid;
@@ -79,6 +80,7 @@ export const getClientByRfid = (req, res) => {
             segundo_apellido,
             genero,
             celular,
+            email,
             curp,
             nacimiento,
             registro,
@@ -101,10 +103,27 @@ export const getClientByRfid = (req, res) => {
                 message: "Cliente no encontrado",
             });
         }
+        const activeMachineSession = db
+            .prepare(
+                `
+            SELECT id, machine_id, status, started_date, started_time
+            FROM machine_sessions
+            WHERE client_id = ? AND status = 'active'
+            LIMIT 1
+            `,
+            )
+            .get(client.id) || null;
+        const securityCard = cardStatus(client.id);
         return res.status(200).json({
             ok: true,
             data: {
-                client: { ...client, deposit_play_only_balance: getDepositPlayOnlyBalance(client.id) },
+                client: {
+                    ...client,
+                    deposit_play_only_balance: getDepositPlayOnlyBalance(client.id),
+                    balance_wagering: getBalanceWageringProgress(client.id),
+                    active_machine_session: activeMachineSession,
+                    card_status: securityCard?.status ?? "enabled",
+                },
             },
         });
     } catch (error) {

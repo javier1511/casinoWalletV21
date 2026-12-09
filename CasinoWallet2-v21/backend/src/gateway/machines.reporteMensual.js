@@ -1,3 +1,4 @@
+import { aggregateReportMoney } from "../utils/reportMoney.js";
 import db from "../audit/auditReportContext.js";
 export const machineSessionsReportByMonth = (req, res) => {
     try {
@@ -204,50 +205,12 @@ export const machineSessionsReportByMonth = (req, res) => {
        CALCULATE TOTAL
     ========================================================= */
 
-        result.forEach((item) => {
+        aggregateReportMoney(result, total, ["balance_used","promotion_used","promotion_withdrawable_used","courtesy_used","promotion_locked_used","promotion_locked_coin_in_amount","promotion_locked_machine_win","promotion_locked_winnings","balance_coin_in_amount","balance_machine_win","balance_winnings","promotion_coin_in_amount","promotion_machine_win","promotion_winnings","promotion_withdrawable_coin_in_amount","promotion_withdrawable_machine_win","promotion_withdrawable_winnings","courtesy_coin_in_amount","courtesy_machine_win","courtesy_winnings","coin_in_amount","coin_out_amount","machine_win","cashout_amount"]);
+        for (const item of result) {
             total.sessions += item.sessions || 0;
-
-            /*
-          No sumamos clients ni machines aquí.
-           Un mismo cliente o máquina puede aparecer
-          en varios meses y produciría duplicados.
-      */
-
-            total.balance_used += item.balance_used || 0;
-            total.promotion_used += item.promotion_used || 0;
-            total.promotion_withdrawable_used +=
-                item.promotion_withdrawable_used || 0;
-            total.courtesy_used += item.courtesy_used || 0;
-            total.promotion_locked_used += item.promotion_locked_used || 0;
-            total.promotion_locked_coin_in_amount +=
-                item.promotion_locked_coin_in_amount || 0;
-            total.promotion_locked_machine_win +=
-                item.promotion_locked_machine_win || 0;
-            total.promotion_locked_winnings +=
-                item.promotion_locked_winnings || 0;
-            total.balance_coin_in_amount += item.balance_coin_in_amount || 0;
-            total.balance_machine_win += item.balance_machine_win || 0;
-            total.balance_winnings += item.balance_winnings || 0;
-            total.promotion_coin_in_amount +=
-                item.promotion_coin_in_amount || 0;
-            total.promotion_machine_win += item.promotion_machine_win || 0;
-            total.promotion_winnings += item.promotion_winnings || 0;
-            total.promotion_withdrawable_coin_in_amount +=
-                item.promotion_withdrawable_coin_in_amount || 0;
-            total.promotion_withdrawable_machine_win +=
-                item.promotion_withdrawable_machine_win || 0;
-            total.promotion_withdrawable_winnings +=
-                item.promotion_withdrawable_winnings || 0;
-            total.courtesy_coin_in_amount += item.courtesy_coin_in_amount || 0;
-            total.courtesy_machine_win += item.courtesy_machine_win || 0;
-            total.courtesy_winnings += item.courtesy_winnings || 0;
-            total.coin_in_amount += item.coin_in_amount || 0;
-            total.coin_out_amount += item.coin_out_amount || 0;
-            total.machine_win += item.machine_win || 0;
-            total.cashout_amount += item.cashout_amount || 0;
             total.games_played_delta += item.games_played_delta || 0;
             total.play_time_seconds += item.play_time_seconds || 0;
-        });
+        }
 
         /* =========================================================
        TOTAL UNIQUE CLIENTS AND MACHINES

@@ -1,3 +1,4 @@
+import { reverseRaffleSale } from "../loyalty/campaignRaffle.service.js";
 import { businessWeekday } from "../utils/businessDate.js";
 import { autoAssignPromotions } from "../promotions/promotionAssignment.service.js";
 import {
@@ -7,6 +8,11 @@ import {
     persistSaleRequest,
 } from "../services/digitalReceipts.service.js";
 import { assertClientCardEnabled } from "../security/cardSecurity.js";
+import {
+    acquireClientOperationLock,
+    getSecurityPolicy,
+} from "../security/securityCoordination.service.js";
+import { moneyToCents } from "../security/aftEvidence.js";
 import db from "../database/db.js";
 import reportDatabase from "../audit/auditReportContext.js";
 import { getCurrentDateTime } from "../utils/dateTime.js";
@@ -14,11 +20,30 @@ import walletTransactionsRepository from "../gateway/walletTransactions.reposito
 import { dispatchPendingRuleEvents } from "../rules/ruleEvents.service.js";
 import { calculateSaleDeposit } from "../services/saleDeposit.service.js";
 import {
+    calculateFullDepositBreakdown,
+    depositPreviewFingerprint,
+} from "../fiscal/fiscalCalculation.engine.js";
+import {
+    getActiveCommercialDepositPolicyForDate,
+    getActiveFiscalProfileForDate,
+    previewAuthorizedDeposit,
+} from "../fiscal/fiscalConfig.service.js";
+import {
+    formatPaymentMethodSummary,
+    reverseSaleFiscalAssessments,
+    saveSaleFiscalAssessment,
+} from "../fiscal/fiscalLedger.service.js";
+import { getBalanceWageringProgress, saveBalanceWageringDeposit } from "../services/balanceWagering.service.js";
+import { assertOperationReady, sendOperationConfigurationError } from "../services/operationReadiness.service.js";
+import { assessWithdrawal, formatWithdrawal, saveWithdrawal, withdrawalFingerprint } from "../services/withdrawalAccounting.service.js";
+import { dispatchLoyaltyEvents, reverseDepositPoints } from "../loyalty/loyalty.service.js";
+import {
     cardReplacementErrors,
     replaceClientCard,
     replacementUid,
 } from "../services/cardReplacement.service.js";
 import { hasRole, ROLES } from "../config/roles.js";
+import { roleHasAnyPermission } from "../security/rolePermissions.service.js";
 import {
     getSaleDeposit,
     getDepositPlayOnlyBalance,
@@ -33,24 +58,32 @@ const toAmount = (value) => {
     if (value == null || value === "") {
         return 0;
     }
-    if (
-        !["number", "string"].includes(typeof value) ||
-        !/^(0|[1-9]\d*)(\.\d{1,2})?$/.test(String(value))
-    ) {
-        return null;
-    }
-    const number = Number(value);
-    if (
-        Number.isFinite(number) &&
-        Number.isSafeInteger(Math.round(number * 100))
-    ) {
-        return number;
-    } else {
+    try {
+        const cents = moneyToCents(value);
+        const amount = cents / 100;
+        return amountCents(amount) === cents && moneyToCents(amount) === cents ? amount : null;
+    } catch {
         return null;
     }
 };
+const amountCents = (amount) => {
+    const cents = Math.round(Number(amount) * 100);
+    if (!Number.isSafeInteger(cents)) {
+        throw new Error("SALE_AMOUNT_OUT_OF_RANGE");
+    }
+    return cents;
+};
+const moneySum = (...amounts) => {
+    const totalCents = amounts.reduce((total, amount) => total + BigInt(amountCents(amount)), 0n);
+    const cents = Number(totalCents);
+    const amount = cents / 100;
+    if (!Number.isSafeInteger(cents) || amountCents(amount) !== cents) {
+        throw new Error("SALE_AMOUNT_OUT_OF_RANGE");
+    }
+    return amount;
+};
 const moneyEquals = (first, second) => {
-    return Math.abs(Number(first) - Number(second)) < 0.000001;
+    return amountCents(first) === amountCents(second);
 };
 const isReplacementOnly = (receipt) => {
     const amounts = receipt?.amounts;
@@ -83,7 +116,128 @@ const getClientWallets = (clientId) => {
         `,
         )
         .get(clientId);
-    return client && { ...client, deposit_play_only_balance: getDepositPlayOnlyBalance(client.id) };
+    return client && { ...client, deposit_play_only_balance: getDepositPlayOnlyBalance(client.id),
+        balance_wagering: getBalanceWageringProgress(client.id) };
+};
+
+const hasUnresolvedMachineFunds = clientId => Boolean(db.prepare(`SELECT 1 FROM financial_recoveries
+    WHERE client_id=? AND status<>'completed' UNION ALL SELECT 1 FROM machine_fund_loads
+    WHERE client_id=? AND status IN ('pending','processing') LIMIT 1`).get(clientId,clientId));
+
+// Una salida fiscal ya liquidada no puede reabrir el ciclo si desde entonces
+// el cliente recibió otro abono, jugó o movió su cartera. El corte por folio
+// del evento de cierre evita depender de la hora de una edición posterior.
+function hasLaterFiscalActivity(sale) {
+    const laterSale = db.prepare(`SELECT 1 FROM sales WHERE client_id=? AND id>? AND status='active'
+        AND efectivo+tarjeta+dolares+pago+jackpot+cortesia+fondo>0 LIMIT 1`).get(sale.client_id,sale.id);
+    const laterSession = db.prepare(`SELECT 1 FROM machine_sessions m WHERE m.client_id=? AND
+        (m.status='active' OR EXISTS(SELECT 1 FROM rule_event_outbox e
+            WHERE e.event_key='machine_session_completed:'||m.id||':'||m.created_at
+            AND CAST(json_extract(e.context_json,'$.sales_cutoff_id') AS INTEGER)>=?)) LIMIT 1`).get(sale.client_id,sale.id);
+    const ledgerEnd = db.prepare("SELECT MAX(id) FROM wallet_transactions WHERE client_id=? AND reference=? AND status='completed'")
+        .pluck().get(sale.client_id,`SALE:${sale.id}`);
+    const laterMovement = ledgerEnd && db.prepare("SELECT 1 FROM wallet_transactions WHERE client_id=? AND id>? AND status='completed' LIMIT 1")
+        .get(sale.client_id,ledgerEnd);
+    return Boolean(laterSale || laterSession || laterMovement);
+}
+
+/* Vista previa autorizada del depósito: consulta política comercial y perfil fiscal
+   vigentes sin crear ventas ni movimientos. La venta vuelve a calcular y valida la huella. */
+export const previewDeposit = (req, res) => {
+    const keys = ["efectivo", "tarjeta", "dolares"];
+    const amounts = Object.fromEntries(keys.map((key) => [key, toAmount(req.body?.[key])]));
+    if (Object.values(amounts).some((amount) => amount === null || amount < 0)) {
+        return res.status(400).json({ ok: false, message: "Los montos del depósito deben ser válidos y no negativos" });
+    }
+    try {
+        const operation = db.prepare(`
+            SELECT d.business_date
+            FROM cashier_sessions c JOIN business_days d ON d.id = c.business_day_id
+            WHERE c.user_id = ? AND c.status = 'open' AND d.status = 'open'
+            ORDER BY c.id DESC LIMIT 1
+        `).get(req.user.id);
+        const requestedDate = typeof req.body?.business_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.business_date)
+            ? req.body.business_date
+            : null;
+        const businessDate = operation?.business_date || requestedDate || null;
+        assertOperationReady(businessDate);
+        const preview = previewAuthorizedDeposit({
+            cash: amounts.efectivo,
+            card: amounts.tarjeta,
+            dollars: amounts.dolares,
+            businessDate,
+        });
+        return res.status(200).json({ ok: true, ...preview });
+    } catch (error) {
+        if (sendOperationConfigurationError(error, res)) return;
+        if (error.message === "SALE_DEPOSIT_OUT_OF_RANGE") {
+            return res.status(400).json({ ok: false, message: "El depósito excede el límite admitido" });
+        }
+        if (error.code === "FISCAL_MULTIPLE_ACTIVE_PROFILES" || error.code === "COMMERCIAL_POLICY_OVERLAP_ACTIVE" || error.message === "DEPOSIT_DEDUCTIONS_EXCEED_GROSS") {
+            return res.status(409).json({ ok: false, code: error.code || error.message, message: error.message });
+        }
+        console.error("Error al calcular vista previa de depósito:", error);
+        return res.status(500).json({ ok: false, message: "No se pudo calcular el desglose del depósito" });
+    }
+};
+
+/* El anticipo no crea ventas ni movimientos. El registro repite la evaluación
+   bajo su propia transacción y puede verificar la huella presentada por caja. */
+export const previewWithdrawal = (req, res) => {
+    const clientId = Number(req.params.clientId);
+    if (!Number.isSafeInteger(clientId) || clientId <= 0) return res.status(400).json({ok:false,message:"Cliente inválido"});
+    const kind=req.body?.withdrawal_kind ?? "full";
+    if (!["full","prize_only"].includes(kind)) return res.status(400).json({ok:false,message:"Tipo de retiro inválido"});
+    const keys = ["efectivo","tarjeta","dolares","cortesia","pago","pago_balance","pago_promotion_withdrawable","pago_courtesy","jackpot"];
+    const amounts = Object.fromEntries(keys.map(key=>[key,toAmount(req.body?.[key])]));
+    if (Object.values(amounts).some(amount=>amount===null || amount<0)) return res.status(400).json({ok:false,message:"Los montos deben ser válidos"});
+    const { efectivo,tarjeta,dolares,cortesia,pago,pago_balance,pago_promotion_withdrawable,pago_courtesy,jackpot } = amounts;
+    try {
+        if (!moneyEquals(pago,moneySum(pago_balance,pago_promotion_withdrawable,pago_courtesy))) return res.status(400).json({ok:false,message:"La distribución del pago no coincide con el pago total"});
+        const result = db.transaction(()=>{
+            const blocked = code => ({eligible:false,code,withdrawal:null,fingerprint:null,pendingWagering:0,activeSession:false});
+            const client=getClientWallets(clientId);
+            if (!client) return blocked("CLIENT_NOT_FOUND");
+            if (pago+jackpot<=0) return blocked("WITHDRAWAL_AMOUNT_REQUIRED");
+            const operation=db.prepare(`SELECT d.business_date FROM cashier_sessions c JOIN business_days d ON d.id=c.business_day_id
+                WHERE c.user_id=? AND c.status='open' AND d.status='open' ORDER BY c.id DESC LIMIT 1`).get(req.user.id);
+            if (!operation) return blocked("CASHIER_SESSION_CLOSED");
+            assertOperationReady(operation.business_date);
+            try { assertClientCardEnabled(clientId,client.card_uid); }
+            catch(error) { return blocked(error.message); }
+            if (hasUnresolvedMachineFunds(clientId)) return blocked("CLIENT_HAS_UNRESOLVED_MACHINE_FUNDS");
+            const activeCommercialPolicy = getActiveCommercialDepositPolicyForDate(operation.business_date);
+            const activeFiscalProfile = getActiveFiscalProfileForDate(operation.business_date);
+            const deposit = calculateFullDepositBreakdown({
+                cash: efectivo,
+                card: tarjeta,
+                dollars: dolares,
+                commercialPolicy: activeCommercialPolicy,
+                fiscalProfile: activeFiscalProfile,
+            });
+            const redeemableDepositCents=deposit.creditedCents-(deposit.playOnlyCents||0);
+            const balanceBefore=Number(client.balance||0);
+            const promotionWithdrawableBefore=Number(client.promotion_withdrawable_balance||0);
+            const courtesyBefore=Number(client.courtesy_balance||0);
+            const balanceAfter=moneySum(balanceBefore,redeemableDepositCents/100,-pago_balance,-jackpot);
+            const promotionWithdrawableAfter=moneySum(promotionWithdrawableBefore,-pago_promotion_withdrawable);
+            const courtesyAfter=moneySum(courtesyBefore,cortesia,-pago_courtesy);
+            if (balanceAfter<0) return blocked("INSUFFICIENT_BALANCE");
+            if (promotionWithdrawableAfter<0) return blocked("INSUFFICIENT_PROMOTION_WITHDRAWABLE");
+            if (courtesyAfter<0) return blocked("INSUFFICIENT_COURTESY");
+            const assessment=assessWithdrawal({clientId,grossAmount:moneySum(pago,jackpot),balancePayment:moneySum(pago_balance,jackpot),deposit,redeemableDepositCents,
+                businessDate:operation.business_date,balanceBefore,balanceAfter,promotionWithdrawableAfter,courtesyAfter,kind,fiscalProfile:activeFiscalProfile});
+            return {eligible:!assessment.code,code:assessment.code,withdrawal:formatWithdrawal(assessment.withdrawal),
+                fingerprint:assessment.code ? null : withdrawalFingerprint(assessment.withdrawal,clientId),pendingWagering:assessment.pendingWagering,activeSession:assessment.activeSession};
+        })();
+        return res.status(result.code==="CLIENT_NOT_FOUND" ? 404 : 200).json({ok:true,...result});
+    } catch(error) {
+        if (sendOperationConfigurationError(error, res)) return;
+        if (error.message==="SALE_DEPOSIT_OUT_OF_RANGE") return res.status(400).json({ok:false,message:"El depósito excede el límite admitido"});
+        if (error.message==="SALE_AMOUNT_OUT_OF_RANGE") return res.status(400).json({ok:false,message:"El importe total excede el límite admitido"});
+        console.error("Error al calcular retiro:",error);
+        return res.status(500).json({ok:false,message:"No se pudo calcular el retiro"});
+    }
 };
 
 /* =========================================================
@@ -117,33 +271,7 @@ export const createSale = (req, res) => {
             });
         }
         if (
-            Number(req.body?.pago) > 0 &&
-            (db
-                .prepare(
-                    `
-        SELECT
-            1
-        FROM
-            financial_recoveries
-        WHERE
-            client_id = ?
-            AND status <> 'completed'
-        `,
-                )
-                .get(guardedClientId) ||
-                db
-                    .prepare(
-                        `
-        SELECT
-            1
-        FROM
-            machine_fund_loads
-        WHERE
-            client_id = ?
-            AND status IN ('pending', 'processing')
-        `,
-                    )
-                    .get(guardedClientId))
+            (Number(req.body?.pago) > 0 || Number(req.body?.jackpot) > 0) && hasUnresolvedMachineFunds(guardedClientId)
         ) {
             return res.status(409).json({
                 ok: false,
@@ -199,6 +327,12 @@ export const createSale = (req, res) => {
         );
         const pagoCourtesyNumber = toAmount(pago_courtesy);
         const jackpotNumber = toAmount(jackpot);
+        const withdrawalKind=req.body?.withdrawal_kind ?? "full";
+        if (!["full","prize_only"].includes(withdrawalKind)) return res.status(400).json({ok:false,message:"Tipo de retiro inválido"});
+
+        if (fondoNumber > 0) {
+            return res.status(400).json({ ok: false, saleCommitted: false, message: "El fondo de caja se registra por separado, sin cliente, en Registrar fondo." });
+        }
 
         /* =================================================
     CAMPOS REQUERIDOS
@@ -276,11 +410,11 @@ export const createSale = (req, res) => {
         }
         let newCardUid;
         if (replacementAmount > 0) {
-            if (!hasRole(req.user.role, [ROLES.ADMIN, ROLES.MODERATOR])) {
+            if (!roleHasAnyPermission(req.user.role, ["cards_security"])) {
                 return res.status(403).json({
                     ok: false,
                     saleCommitted: false,
-                    message: "La reposición requiere un administrador o moderador.",
+                    message: "La reposición requiere permiso de control de tarjetas.",
                 });
             }
             const authorizationTime = req.browserSession?.reauthenticatedAt;
@@ -305,10 +439,11 @@ export const createSale = (req, res) => {
     pago_courtesy
     ================================================= */
 
-        const paymentDistribution =
-            pagoBalanceNumber +
-            pagoPromotionWithdrawableNumber +
-            pagoCourtesyNumber;
+        const paymentDistribution = moneySum(
+            pagoBalanceNumber,
+            pagoPromotionWithdrawableNumber,
+            pagoCourtesyNumber,
+        );
         if (!moneyEquals(pagoNumber, paymentDistribution)) {
             return res.status(400).json({
                 ok: false,
@@ -324,13 +459,13 @@ export const createSale = (req, res) => {
             });
         }
 
-        // La caja registra lo recibido y Balance recibe el importe menos la reserva.
-        const deposit = calculateSaleDeposit({
+        // Validar rango del depósito antes de abrir la transacción.
+        // El cálculo comercial y fiscal definitivo se recalcula y valida dentro de la transacción.
+        calculateSaleDeposit({
             cash: efectivoNumber,
             card: tarjetaNumber,
             dollars: dolaresNumber,
         });
-        const withdrawableDeposit = deposit.creditedCents / 100;
 
         /* =================================================
     TRANSACCIÓN SQLITE
@@ -379,34 +514,38 @@ export const createSale = (req, res) => {
             if (!operation || operation.business_date !== business_date) {
                 throw new Error("BUSINESS_DATE_CONFLICT");
             }
+            assertOperationReady(operation.business_date);
+            const activeCommercialPolicy = getActiveCommercialDepositPolicyForDate(operation.business_date);
+            const activeFiscalProfile = getActiveFiscalProfileForDate(operation.business_date);
+            const deposit = calculateFullDepositBreakdown({
+                cash: efectivoNumber,
+                card: tarjetaNumber,
+                dollars: dolaresNumber,
+                commercialPolicy: activeCommercialPolicy,
+                fiscalProfile: activeFiscalProfile,
+            });
             if (
-                (pagoNumber > 0 || jackpotNumber > 0) &&
-                (db
-                    .prepare(
-                        `
-        SELECT
-            1
-        FROM
-            financial_recoveries
-        WHERE
-            client_id = ?
-            AND status <> 'completed'
-        `,
-                    )
-                    .get(client_id) ||
-                    db
-                        .prepare(
-                            `
-        SELECT
-            1
-        FROM
-            machine_fund_loads
-        WHERE
-            client_id = ?
-            AND status IN ('pending', 'processing')
-        `,
-                        )
-                        .get(client_id))
+                req.body.deposit_expected != null
+                && req.body.deposit_expected !== depositPreviewFingerprint(deposit, operation.business_date)
+            ) {
+                throw new Error("DEPOSIT_PREVIEW_CHANGED");
+            }
+            if (
+                req.body.commercial_policy_version != null
+                && Number(req.body.commercial_policy_version) !== Number(deposit.commercialPolicyVersion ?? 0)
+            ) {
+                throw new Error("DEPOSIT_PREVIEW_CHANGED");
+            }
+            if (
+                req.body.fiscal_profile_version != null
+                && Number(req.body.fiscal_profile_version) !== Number(activeFiscalProfile?.version ?? 0)
+            ) {
+                throw new Error("DEPOSIT_PREVIEW_CHANGED");
+            }
+            const redeemableDepositCents = deposit.creditedCents - (deposit.playOnlyCents || 0);
+            const withdrawableDeposit = redeemableDepositCents / 100;
+            if (
+                (pagoNumber > 0 || jackpotNumber > 0) && hasUnresolvedMachineFunds(client_id)
             ) {
                 throw new Error("CLIENT_HAS_UNRESOLVED_MACHINE_FUNDS");
             }
@@ -474,10 +613,38 @@ export const createSale = (req, res) => {
       CLIENTE
       ===================================== */
 
-            // Pagos autorizados por la sesión del cajero, sin PIN del jugador.
-            // Las tarjetas revocadas o que no corresponden al cliente siguen bloqueadas.
-            if (pagoNumber > 0 || jackpotNumber > 0) {
+            // Pagos y abonos autorizados por la sesión del cajero, sin PIN del jugador.
+            // Las tarjetas revocadas o que no corresponden al cliente siguen bloqueadas (salvo reemplazo de tarjeta).
+            // La reposición ya fue validada arriba (monto, autorización y UID).
+            // Las ventas normales nunca deben intentar convertir el formulario a UID.
+            const isCardReplacement = replacementAmount > 0 && Boolean(newCardUid);
+            if (
+                pagoNumber > 0 ||
+                jackpotNumber > 0 ||
+                (!isCardReplacement &&
+                    (efectivoNumber > 0 ||
+                        tarjetaNumber > 0 ||
+                        dolaresNumber > 0 ||
+                        cortesiaNumber > 0))
+            ) {
                 assertClientCardEnabled(client_id, card_uid);
+            }
+            if (
+                !isCardReplacement &&
+                (efectivoNumber > 0 ||
+                    tarjetaNumber > 0 ||
+                    dolaresNumber > 0 ||
+                    cortesiaNumber > 0) &&
+                getSecurityPolicy().block_cashier_deposits_during_active_session
+            ) {
+                const playingNow = db
+                    .prepare(
+                        "SELECT id FROM machine_sessions WHERE client_id = ? AND status = 'active' LIMIT 1",
+                    )
+                    .get(client_id);
+                if (playingNow) {
+                    throw new Error("CLIENT_ACTIVE_MACHINE_SESSION");
+                }
             }
             const client = getClientWallets(client_id);
             if (!client) {
@@ -507,15 +674,15 @@ export const createSale = (req, res) => {
              */
 
             if (
-                pagoBalanceNumber + jackpotNumber >
-                balanceBefore + fondoNumber + withdrawableDeposit
+                amountCents(moneySum(pagoBalanceNumber, jackpotNumber)) >
+                amountCents(moneySum(balanceBefore, fondoNumber, withdrawableDeposit))
             ) {
                 throw new Error("INSUFFICIENT_BALANCE");
             }
-            if (pagoPromotionWithdrawableNumber > promotionWithdrawableBefore) {
+            if (amountCents(pagoPromotionWithdrawableNumber) > amountCents(promotionWithdrawableBefore)) {
                 throw new Error("INSUFFICIENT_PROMOTION_WITHDRAWABLE");
             }
-            if (pagoCourtesyNumber > courtesyBefore + cortesiaNumber) {
+            if (amountCents(pagoCourtesyNumber) > amountCents(moneySum(courtesyBefore, cortesiaNumber))) {
                 throw new Error("INSUFFICIENT_COURTESY");
             }
 
@@ -523,11 +690,12 @@ export const createSale = (req, res) => {
       CAMBIOS POR VENTA
       ===================================== */
 
-            const balanceChange =
-                fondoNumber +
-                withdrawableDeposit -
-                pagoBalanceNumber -
-                jackpotNumber;
+            const balanceChange = moneySum(
+                fondoNumber,
+                withdrawableDeposit,
+                -pagoBalanceNumber,
+                -jackpotNumber,
+            );
 
             /*
              * sales.promocion se conserva como dato de la venta,
@@ -537,17 +705,30 @@ export const createSale = (req, res) => {
             const promotionChange = 0;
             const promotionWithdrawableChange =
                 -pagoPromotionWithdrawableNumber;
-            const courtesyChange = cortesiaNumber - pagoCourtesyNumber;
+            const courtesyChange = moneySum(cortesiaNumber, -pagoCourtesyNumber);
 
             /* =====================================
       CARTERAS DESPUÉS
       ===================================== */
 
-            const balanceAfter = balanceBefore + balanceChange;
-            const promotionAfter = promotionBefore + promotionChange;
+            const balanceAfter = moneySum(balanceBefore, balanceChange);
+            const promotionAfter = promotionBefore;
             const promotionWithdrawableAfter =
-                promotionWithdrawableBefore + promotionWithdrawableChange;
-            const courtesyAfter = courtesyBefore + courtesyChange;
+                moneySum(promotionWithdrawableBefore, promotionWithdrawableChange);
+            const courtesyAfter = moneySum(courtesyBefore, courtesyChange);
+            const assessment = assessWithdrawal({
+                clientId: client_id,
+                grossAmount: moneySum(pagoNumber, jackpotNumber),
+                balancePayment:moneySum(pagoBalanceNumber, jackpotNumber),
+                deposit,redeemableDepositCents,businessDate:operation.business_date,
+                balanceBefore,balanceAfter,promotionWithdrawableAfter,courtesyAfter,
+                otherCredit: fondoNumber > 0,
+                kind:withdrawalKind,
+                fiscalProfile: activeFiscalProfile,
+            });
+            if (assessment.code) throw new Error(assessment.code);
+            const withdrawal=assessment.withdrawal;
+            if (req.body.withdrawal_expected != null && req.body.withdrawal_expected !== withdrawalFingerprint(withdrawal,client_id)) throw new Error("WITHDRAWAL_PREVIEW_CHANGED");
             if (balanceAfter < 0) {
                 throw new Error("INSUFFICIENT_BALANCE");
             }
@@ -695,11 +876,41 @@ export const createSale = (req, res) => {
                     updated_at: timestamp,
                 });
             const saleId = Number(saleResult.lastInsertRowid);
+            const cashierActor = db.prepare("SELECT id, username FROM users WHERE id = ?").get(req.user.id);
             if (newCardUid) {
                 replaceClientCard({ clientId: Number(client_id), newUid: newCardUid, actorId: req.user.id, saleId });
             }
             if (deposit.grossCents > 0) {
                 saveSaleDeposit(saleId, deposit);
+                if (deposit.fiscal) {
+                    saveSaleFiscalAssessment({
+                        saleId,
+                        operationType: "deposit",
+                        businessDate: operation.business_date,
+                        calculation: deposit.fiscal,
+                        actor: cashierActor,
+                        paymentMethodSummary: formatPaymentMethodSummary(
+                            { efectivo: efectivoNumber, tarjeta: tarjetaNumber, dolares: dolaresNumber },
+                            "deposit",
+                        ),
+                    });
+                }
+                saveBalanceWageringDeposit(saleId, deposit.grossCents, moneyEquals(balanceBefore, 0) &&
+                    !db.prepare("SELECT 1 FROM machine_sessions WHERE client_id = ? AND status = 'active'").get(client_id));
+            }
+            saveWithdrawal(saleId, withdrawal);
+            if (withdrawal?.fiscal) {
+                saveSaleFiscalAssessment({
+                    saleId,
+                    operationType: "withdrawal",
+                    businessDate: operation.business_date,
+                    calculation: withdrawal.fiscal,
+                    actor: cashierActor,
+                    paymentMethodSummary: formatPaymentMethodSummary(
+                        { pago: pagoNumber, jackpot: jackpotNumber },
+                        "withdrawal",
+                    ),
+                });
             }
 
             /* =====================================
@@ -754,7 +965,7 @@ export const createSale = (req, res) => {
       ================================================= */
 
             if (balanceChange !== 0) {
-                const nextBalance = ledgerBalance + balanceChange;
+                const nextBalance = moneySum(ledgerBalance, balanceChange);
                 walletTransactionsRepository.create({
                     client_id,
                     machine_id: null,
@@ -791,7 +1002,7 @@ export const createSale = (req, res) => {
       ================================================= */
 
             if (promotionChange > 0) {
-                const nextPromotion = ledgerPromotion + promotionChange;
+                const nextPromotion = moneySum(ledgerPromotion, promotionChange);
                 walletTransactionsRepository.create({
                     client_id,
                     machine_id: null,
@@ -824,9 +1035,10 @@ export const createSale = (req, res) => {
       ================================================= */
 
             if (pagoPromotionWithdrawableNumber > 0) {
-                const nextPromotionWithdrawable =
-                    ledgerPromotionWithdrawable -
-                    pagoPromotionWithdrawableNumber;
+                const nextPromotionWithdrawable = moneySum(
+                    ledgerPromotionWithdrawable,
+                    -pagoPromotionWithdrawableNumber,
+                );
                 walletTransactionsRepository.create({
                     client_id,
                     machine_id: null,
@@ -861,7 +1073,7 @@ export const createSale = (req, res) => {
       ================================================= */
 
             if (cortesiaNumber > 0) {
-                const nextCourtesy = ledgerCourtesy + cortesiaNumber;
+                const nextCourtesy = moneySum(ledgerCourtesy, cortesiaNumber);
                 walletTransactionsRepository.create({
                     client_id,
                     machine_id: null,
@@ -887,7 +1099,7 @@ export const createSale = (req, res) => {
                 ledgerCourtesy = nextCourtesy;
             }
             if (pagoCourtesyNumber > 0) {
-                const nextCourtesy = ledgerCourtesy - pagoCourtesyNumber;
+                const nextCourtesy = moneySum(ledgerCourtesy, -pagoCourtesyNumber);
                 walletTransactionsRepository.create({
                     client_id,
                     machine_id: null,
@@ -941,12 +1153,24 @@ export const createSale = (req, res) => {
                 promotionWithdrawableChange,
                 courtesyChange,
                 client: updatedClient,
-                receipt: createReceipt(saleId),
+                receipt: createReceipt(saleId, { capturePresentation: true }),
             };
             persistSaleRequest(requestIdentity, result);
             return result;
         });
-        const result = createSaleTransaction.immediate();
+        const releaseCashierLock = acquireClientOperationLock({
+            clientId: Number(client_id),
+            cardUid: card_uid,
+            source: `cashier:${req.user?.id || user_id || "caja"}`,
+            kind: "cashier",
+        });
+        let result;
+        try {
+            result = createSaleTransaction.immediate();
+        } finally {
+            releaseCashierLock();
+        }
+        try { dispatchLoyaltyEvents(); } catch (error) { console.warn("[PUNTOS]",error.message); }
         /* El disparador guardó el depósito dentro del commit financiero.
     Se despacha incluso al consultar un reintento idempotente: un error
     de reglas jamás vuelve a registrar la venta ni pierde el evento. */
@@ -990,6 +1214,7 @@ export const createSale = (req, res) => {
             automaticPromotions,
         });
     } catch (error) {
+        if (sendOperationConfigurationError(error, res)) return;
         const replacementError = cardReplacementErrors[error.message];
         if (replacementError) {
             return res.status(replacementError[0]).json({
@@ -1001,10 +1226,21 @@ export const createSale = (req, res) => {
         }
         console.error("Error creando venta:", error);
         const errorMap = {
+            BALANCE_WAGERING_PENDING: [409, "El saldo de Balance tiene apuestas pendientes de conciliar para cumplir el wagering configurado"],
+            WITHDRAWAL_MUST_BE_TOTAL: [409, "El retiro debe liquidar los saldos retirables y las sesiones abiertas del cliente"],
+            WITHDRAWAL_PRIZE_EXCEEDS_AVAILABLE: [409, "El importe supera el premio disponible para retirar conservando el capital del cliente"],
+            WITHDRAWAL_PRIZE_ONLY_DISABLED_BY_FISCAL_PROFILE: [409, "El perfil fiscal vigente exige retiro total para esta plaza"],
+            WITHDRAWAL_FISCAL_HISTORY_PENDING: [409, "El historial de abonos requiere conciliación fiscal antes de registrar el retiro"],
+            WITHDRAWAL_PREVIEW_CHANGED: [409, "Los importes o el historial del retiro cambiaron. Revisa el cálculo y vuelve a confirmar."],
+            DEPOSIT_PREVIEW_CHANGED: [409, "La política comercial o fiscal de acreditación cambió. Revisa el desglose actualizado y vuelve a confirmar."],
+            DEPOSIT_DEDUCTIONS_EXCEED_GROSS: [409, "La suma de reserva comercial y retenciones fiscales excede el importe bruto recibido"],
+            FISCAL_MULTIPLE_ACTIVE_PROFILES: [409, "Existen múltiples perfiles fiscales activos para esta fecha operativa; requiere conciliación antes de registrar"],
+            FISCAL_WITHHOLDING_EXCEEDS_BASE: [409, "Las retenciones fiscales configuradas exceden la base gravable"],
             SALE_DEPOSIT_OUT_OF_RANGE: [
                 400,
                 "El importe total del depósito excede el límite admitido",
             ],
+            SALE_AMOUNT_OUT_OF_RANGE: [400, "El importe total excede el límite admitido"],
             SALE_REQUEST_KEY_REQUIRED: [
                 400,
                 "Falta el identificador único de la venta",
@@ -1029,6 +1265,18 @@ export const createSale = (req, res) => {
             CLIENT_HAS_UNRESOLVED_MACHINE_FUNDS: [
                 409,
                 "El cliente tiene fondos de máquina pendientes de conciliación",
+            ],
+            CLIENT_ACTIVE_MACHINE_SESSION: [
+                409,
+                "El cliente tiene una sesión de máquina activa; requiere cierre conciliado antes de esta operación en caja",
+            ],
+            CLIENT_CASHIER_OPERATION_IN_PROGRESS: [
+                409,
+                "Ya hay una operación monetaria en caja en curso para este cliente",
+            ],
+            RFID_SIMULTANEOUS_PRESENTATION: [
+                409,
+                "Se detectó presentación simultánea de tarjeta RFID en otro punto; operación bloqueada y registrada",
             ],
             BUSINESS_DAY_NOT_FOUND: [404, "El día operativo no existe"],
             BUSINESS_DAY_CLOSED: [409, "El día operativo está cerrado"],
@@ -1061,10 +1309,24 @@ export const createSale = (req, res) => {
                 "El movimiento de carteras no coincide con el libro mayor",
             ],
         };
-        const mapped = errorMap[error.message];
+        const mapped = errorMap[error.code || error.message];
         if (mapped) {
+            const errorCode = error.code || error.message;
             return res.status(mapped[0]).json({
                 ok: false,
+                ...([
+                    "BALANCE_WAGERING_PENDING",
+                    "WITHDRAWAL_MUST_BE_TOTAL",
+                    "WITHDRAWAL_FISCAL_HISTORY_PENDING",
+                    "WITHDRAWAL_PREVIEW_CHANGED",
+                    "WITHDRAWAL_PRIZE_EXCEEDS_AVAILABLE",
+                    "WITHDRAWAL_PRIZE_ONLY_DISABLED_BY_FISCAL_PROFILE",
+                    "DEPOSIT_PREVIEW_CHANGED",
+                    "DEPOSIT_DEDUCTIONS_EXCEED_GROSS",
+                    "FISCAL_MULTIPLE_ACTIVE_PROFILES",
+                    "FISCAL_WITHHOLDING_EXCEEDS_BASE",
+                ].includes(errorCode)
+                    ? { code: errorCode, saleCommitted: false } : {}),
                 message: mapped[1],
             });
         }
@@ -1157,6 +1419,50 @@ export const cancelSaleById = (req, res) => {
             if (sale.status === "cancelled") {
                 throw new Error("SALE_ALREADY_CANCELLED");
             }
+            const actor = db.prepare("SELECT id, role FROM users WHERE id=?").get(cancelledByUserId);
+            if (!actor || !roleHasAnyPermission(actor.role, ["cashier_sales", "cashier_transactions"]) ||
+                (actor.role !== ROLES.ADMIN && Number(sale.user_id) !== actor.id)) {
+                throw new Error("SALE_CANCELLATION_FORBIDDEN");
+            }
+            const openShift = db.prepare(`SELECT 1 FROM cashier_sessions c JOIN business_days d ON d.id=c.business_day_id
+                WHERE c.id=? AND c.business_day_id=? AND c.status='open' AND d.status='open'`).get(sale.cashier_session_id, sale.business_day_id);
+            if (!openShift) throw new Error("SALE_CANCELLATION_CLOSED_SHIFT");
+            const affectsClientWallets =
+                Number(sale.efectivo || 0) +
+                Number(sale.tarjeta || 0) +
+                Number(sale.dolares || 0) +
+                Number(sale.cortesia || 0) +
+                Number(sale.pago || 0) +
+                Number(sale.jackpot || 0) >
+                0;
+            if (affectsClientWallets && sale.client_id) {
+                const activeSession = db
+                    .prepare("SELECT id FROM machine_sessions WHERE client_id = ? AND status = 'active' LIMIT 1")
+                    .get(sale.client_id);
+                const pendingLoad = db
+                    .prepare("SELECT id FROM machine_fund_loads WHERE client_id = ? AND status IN ('pending', 'processing') LIMIT 1")
+                    .get(sale.client_id);
+                const openRecovery = db
+                    .prepare("SELECT id FROM financial_recoveries WHERE client_id = ? AND status <> 'completed' LIMIT 1")
+                    .get(sale.client_id);
+                const openResolution = db
+                    .prepare("SELECT id FROM session_resolutions WHERE client_id = ? AND status <> 'settled' LIMIT 1")
+                    .get(sale.client_id);
+                if (activeSession || pendingLoad || openRecovery || openResolution) {
+                    throw new Error("SALE_CANCELLATION_ACTIVE_SESSION_OR_PENDING_FUNDS");
+                }
+            }
+            reverseDepositPoints(saleId);
+            if (sale.efectivo + sale.tarjeta + sale.dolares + sale.pago + sale.jackpot > 0 &&
+                db.prepare(`SELECT 1 FROM sale_withdrawal_breakdown w JOIN sales s ON s.id = w.sale_id
+                    WHERE s.client_id = ? AND s.id > ? AND s.status = 'active'
+                    AND w.unclassified_cents = 0 LIMIT 1`).get(sale.client_id, saleId)) {
+                throw new Error("SALE_FISCAL_HISTORY_REQUIRES_REVIEW");
+            }
+            if (sale.pago+sale.jackpot>0 && db.prepare("SELECT 1 FROM sale_withdrawal_breakdown WHERE sale_id=? AND unclassified_cents=0").get(saleId) &&
+                hasLaterFiscalActivity(sale)) {
+                throw new Error("SALE_FISCAL_HISTORY_REQUIRES_REVIEW");
+            }
 
             /* =================================================
       BENEFICIOS ORIGINADOS POR ESTE DEPÓSITO
@@ -1206,7 +1512,8 @@ export const cancelSaleById = (req, res) => {
                 .prepare(
                     `
         SELECT
-            id
+            id,
+            username
         FROM
             users
         WHERE
@@ -1234,14 +1541,13 @@ export const cancelSaleById = (req, res) => {
             const deposit = getSaleDeposit(saleId);
             const originalDeposit = deposit
                 ? (deposit.creditedCents - (deposit.playOnlyCents ?? 0)) / 100
-                : Number(sale.efectivo ?? 0) +
-                  Number(sale.tarjeta ?? 0) +
-                  Number(sale.dolares ?? 0);
-            const balanceChange =
-                Number(sale.fondo ?? 0) +
-                originalDeposit -
-                Number(sale.pago_balance ?? 0) -
-                Number(sale.jackpot ?? 0);
+                : moneySum(sale.efectivo ?? 0, sale.tarjeta ?? 0, sale.dolares ?? 0);
+            const balanceChange = moneySum(
+                sale.fondo ?? 0,
+                originalDeposit,
+                -Number(sale.pago_balance ?? 0),
+                -Number(sale.jackpot ?? 0),
+            );
 
             /*
              * Cancelar una venta NO modifica promotion_balance.
@@ -1252,8 +1558,7 @@ export const cancelSaleById = (req, res) => {
             const promotionWithdrawableChange = -Number(
                 sale.pago_promotion_withdrawable ?? 0,
             );
-            const courtesyChange =
-                Number(sale.cortesia ?? 0) - Number(sale.pago_courtesy ?? 0);
+            const courtesyChange = moneySum(sale.cortesia ?? 0, -Number(sale.pago_courtesy ?? 0));
 
             /* =====================================
       CARTERAS ACTUALES
@@ -1270,11 +1575,11 @@ export const cancelSaleById = (req, res) => {
       REVERTIR CAMBIOS
       ===================================== */
 
-            const balanceAfter = balanceBefore - balanceChange;
-            const promotionAfter = promotionBefore - promotionChange;
+            const balanceAfter = moneySum(balanceBefore, -balanceChange);
+            const promotionAfter = promotionBefore;
             const promotionWithdrawableAfter =
-                promotionWithdrawableBefore - promotionWithdrawableChange;
-            const courtesyAfter = courtesyBefore - courtesyChange;
+                moneySum(promotionWithdrawableBefore, -promotionWithdrawableChange);
+            const courtesyAfter = moneySum(courtesyBefore, -courtesyChange);
 
             /*
              * Si el dinero agregado por la venta ya
@@ -1379,7 +1684,7 @@ export const cancelSaleById = (req, res) => {
 
             if (balanceChange !== 0) {
                 const reverseChange = -balanceChange;
-                const nextBalance = ledgerBalance + reverseChange;
+                const nextBalance = moneySum(ledgerBalance, reverseChange);
                 walletTransactionsRepository.create({
                     client_id: sale.client_id,
                     machine_id: null,
@@ -1412,7 +1717,7 @@ export const cancelSaleById = (req, res) => {
       ================================================= */
 
             if (promotionChange > 0) {
-                const nextPromotion = ledgerPromotion - promotionChange;
+                const nextPromotion = moneySum(ledgerPromotion, -promotionChange);
                 walletTransactionsRepository.create({
                     client_id: sale.client_id,
                     machine_id: null,
@@ -1449,8 +1754,7 @@ export const cancelSaleById = (req, res) => {
                 sale.pago_promotion_withdrawable ?? 0,
             );
             if (paidPromotionWithdrawable > 0) {
-                const nextPromotionWithdrawable =
-                    ledgerPromotionWithdrawable + paidPromotionWithdrawable;
+                const nextPromotionWithdrawable = moneySum(ledgerPromotionWithdrawable, paidPromotionWithdrawable);
                 walletTransactionsRepository.create({
                     client_id: sale.client_id,
                     machine_id: null,
@@ -1483,7 +1787,7 @@ export const cancelSaleById = (req, res) => {
 
             const courtesyGranted = Number(sale.cortesia ?? 0);
             if (courtesyGranted > 0) {
-                const nextCourtesy = ledgerCourtesy - courtesyGranted;
+                const nextCourtesy = moneySum(ledgerCourtesy, -courtesyGranted);
                 walletTransactionsRepository.create({
                     client_id: sale.client_id,
                     machine_id: null,
@@ -1518,7 +1822,7 @@ export const cancelSaleById = (req, res) => {
 
             const paidCourtesy = Number(sale.pago_courtesy ?? 0);
             if (paidCourtesy > 0) {
-                const nextCourtesy = ledgerCourtesy + paidCourtesy;
+                const nextCourtesy = moneySum(ledgerCourtesy, paidCourtesy);
                 walletTransactionsRepository.create({
                     client_id: sale.client_id,
                     machine_id: null,
@@ -1571,6 +1875,12 @@ export const cancelSaleById = (req, res) => {
       SALE CANCELADA
       ===================================== */
 
+            reverseRaffleSale(saleId);
+            reverseSaleFiscalAssessments({
+                saleId,
+                actor: cancellingUser,
+                reason: cancellation_reason.trim(),
+            });
             const cancelledSale = db
                 .prepare(
                     `
@@ -1610,6 +1920,9 @@ export const cancelSaleById = (req, res) => {
         const errorMap = {
             SALE_NOT_FOUND: [404, "Transacción no encontrada"],
             SALE_ALREADY_CANCELLED: [409, "La transacción ya fue cancelada"],
+            SALE_CANCELLATION_FORBIDDEN: [403, "No tienes autorización para cancelar esta transacción"],
+            SALE_CANCELLATION_CLOSED_SHIFT: [409, "No se puede cancelar una transacción de un turno o día operativo cerrado"],
+            SALE_FISCAL_HISTORY_REQUIRES_REVIEW: [409, "Existen operaciones fiscales, saldos o juego posteriores; requiere conciliación antes de cancelar esta venta"],
             SALE_PROMOTION_REQUIRES_RECONCILIATION: [
                 409,
                 "El depósito generó una promoción. Cancela primero su asignación mediante el flujo auditado; si tiene ganancias o juego liquidado, requiere conciliación antes de devolver el depósito.",
@@ -1626,6 +1939,15 @@ export const cancelSaleById = (req, res) => {
                 409,
                 "La venta no puede cancelarse porque parte de sus fondos ya fueron utilizados",
             ],
+            SALE_CARD_REPLACEMENT_NOT_CANCELLABLE: [
+                409,
+                "La reposición de tarjeta no puede cancelarse directamente desde ventas",
+            ],
+            SALE_CANCELLATION_ACTIVE_SESSION_OR_PENDING_FUNDS: [
+                409,
+                "El cliente tiene una sesión activa, transferencia AFT en curso o recuperación pendiente",
+            ],
+            SALE_AMOUNT_OUT_OF_RANGE: [400, "El importe total excede el límite admitido"],
             SALE_COULD_NOT_BE_CANCELLED: [
                 409,
                 "La transacción no pudo ser cancelada",
@@ -1639,10 +1961,11 @@ export const cancelSaleById = (req, res) => {
         if (mapped) {
             return res.status(mapped[0]).json({
                 ok: false,
+                ...(error.message==="SALE_FISCAL_HISTORY_REQUIRES_REVIEW" ? {code:error.message} : {}),
                 message: mapped[1],
             });
         }
-        return res.status(500).json({
+        return res.status(error.status || 500).json({
             ok: false,
             message: error.message ?? "No se pudo cancelar la venta",
         });

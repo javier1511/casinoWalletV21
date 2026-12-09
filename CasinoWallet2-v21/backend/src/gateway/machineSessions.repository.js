@@ -440,10 +440,10 @@ const incrementUsedFunds = ({
             `
         UPDATE machine_sessions
         SET
-            balance_used = COALESCE(balance_used, 0) + @balance_used,
-            promotion_used = COALESCE(promotion_used, 0) + @promotion_used,
-            promotion_withdrawable_used = COALESCE(promotion_withdrawable_used, 0) + @promotion_withdrawable_used,
-            courtesy_used = COALESCE(courtesy_used, 0) + @courtesy_used,
+            balance_used = ROUND(COALESCE(balance_used, 0) + @balance_used, 2),
+            promotion_used = ROUND(COALESCE(promotion_used, 0) + @promotion_used, 2),
+            promotion_withdrawable_used = ROUND(COALESCE(promotion_withdrawable_used, 0) + @promotion_withdrawable_used, 2),
+            courtesy_used = ROUND(COALESCE(courtesy_used, 0) + @courtesy_used, 2),
             updated_date = @updated_date,
             updated_time = @updated_time,
             updated_at = @updated_at

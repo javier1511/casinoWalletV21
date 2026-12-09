@@ -29,6 +29,43 @@ class Menu {
                 return this.container.append(this.createLink(item));
             }
         });
+        this.container.addEventListener("click", (event) => this.navigate(event));
+        window.addEventListener("pageshow", (event) => {
+            if (!event.persisted) {
+                return;
+            }
+            window.clearTimeout(this.navigationTimer);
+            this.container.querySelectorAll(".menu__link--navigating").forEach((link) => {
+                link.classList.remove("menu__link--navigating");
+            });
+            this.container.closest(".app-layout")?.classList.remove("app-layout--leaving");
+            this.navigating = false;
+        });
+    }
+    navigate(event) {
+        const link = event.target.closest("a.menu__link[href]");
+        if (
+            !link || link.dataset.action || event.defaultPrevented ||
+            event.button !== 0 || event.ctrlKey || event.metaKey ||
+            event.shiftKey || event.altKey || link.target || link.hasAttribute("download") ||
+            window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
+        ) {
+            return;
+        }
+        const destination = new URL(link.href, location.href);
+        if (destination.origin !== location.origin || destination.href === location.href) {
+            return;
+        }
+        event.preventDefault();
+        if (this.navigating) {
+            return;
+        }
+        this.navigating = true;
+        link.classList.add("menu__link--navigating");
+        this.container.closest(".app-layout")?.classList.add("app-layout--leaving");
+        const duration = getComputedStyle(link).getPropertyValue("--cw-menu-transition").trim();
+        const milliseconds = duration.endsWith("ms") ? parseFloat(duration) : parseFloat(duration) * 1000;
+        this.navigationTimer = window.setTimeout(() => location.assign(destination.href), Number.isFinite(milliseconds) ? milliseconds : 450);
     }
     createGroup(item) {
         const group = document.createElement("div");
@@ -69,12 +106,25 @@ class Menu {
             link.href = item.href;
             const current = new URL(location.href);
             const target = new URL(item.href, current);
-            const report = auditReportPages.has(target.pathname.split("/").at(-1));
+            const page = target.pathname.split("/").at(-1);
+            const report = auditReportPages.has(page);
             const sameReportSource = (target.searchParams.get("base") === "B") ===
                 (current.searchParams.get("base") === "B");
+            const defaultView = {
+                "lealtad.html": "points",
+                "auditoria.html": "tickets",
+                "seguridad.html": "centro",
+            }[page];
+            const targetView = target.searchParams.get("view");
+            const currentView = current.searchParams.get("view") ||
+                (page === "auditoria.html" && {
+                    "#audit-reports": "consolidated",
+                    "#audit-exclusions": "adjustments",
+                }[current.hash]) || defaultView;
             if (
                 target.pathname === current.pathname &&
-                (!report || sameReportSource)
+                (!report || sameReportSource) &&
+                (!targetView || targetView === currentView)
             ) {
                 link.setAttribute("aria-current", "page");
             }
@@ -123,6 +173,7 @@ class Menu {
             }
         });
         parent.replaceChildren(toggle, this.container);
+        parent.parentElement?.classList.add("app-layout--ready");
     }
 }
 export default Menu;

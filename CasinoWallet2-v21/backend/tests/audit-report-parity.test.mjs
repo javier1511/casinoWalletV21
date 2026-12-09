@@ -30,6 +30,7 @@ const { createdRulesReport, ruleReportDetails, ruleExecutionReport } = await imp
 const { getRuleCatalog } = await import("../src/controllers/rules.controller.js");
 const { default: rules } = await import("../src/repositories/rules.repository.js");
 const { analyticsReportHandlers } = await import("../src/operations/operations.routes.js");
+const { getFiscalReport } = await import("../src/fiscal/fiscalReport.service.js");
 
 after(() => {
     production.close();
@@ -57,7 +58,7 @@ function request(name, controller, filters = {}, params = {}) {
     });
     assert.equal(status, 200, `${name}: ${data?.message ?? ""}`);
     return JSON.parse(JSON.stringify(data, (key, value) => {
-        return ["generatedAt", "ageSeconds", "metersAgeMs"].includes(key) ? undefined : value;
+        return ["generatedAt", "ageSeconds", "metersAgeMs", "activeSessionSeconds", "telemetryAgeSeconds", "creditAgeSeconds"].includes(key) || (key === "durationSeconds" && value != null && filters.inventoryOnly === "1") ? undefined : value;
     }));
 }
 
@@ -67,6 +68,17 @@ function comparePublishedReports(published, original) {
         return privateFields.includes(key) ? undefined : value;
     }));
     for (const name of Object.keys(original)) {
+        if (name === "room-alerts") {
+            assert.equal(published[name].data.canAttend, false);
+            assert.equal(original[name].data.canAttend, true);
+            const publicAlert = row => {
+                const { sessionId, ...details } = row.details;
+                return {...row, details, attendedBy:null, note:null};
+            };
+            assert.deepEqual(published[name].data.alerts, original[name].data.alerts.map(publicAlert));
+            assert.deepEqual(published[name].data.history, original[name].data.history.map(publicAlert));
+            continue;
+        }
         assert.deepEqual(omitPrivateFields(published[name]), omitPrivateFields(original[name]), name);
     }
 }
@@ -86,6 +98,10 @@ test("B conserva las mismas consultas de A sobre su generación publicada", asyn
         business_day_id: businessDayId, user_id: owner.id, opening_time: "18:00:00",
         status: "open", ...stamp,
     });
+    insert(production, "cashier_fund_movements", {
+        business_day_id: businessDayId, cashier_session_id: cashierSessionId, user_id: owner.id,
+        business_date: day, amount_cents: 100000, request_key: "audit-fund-test-0001", created_at: `${day}T18:00:00Z`,
+    });
     const sale = {
         business_day_id: businessDayId, cashier_session_id: cashierSessionId,
         user_id: owner.id, client_id: client.id, nombre: client.nombre,
@@ -103,6 +119,11 @@ test("B conserva las mismas consultas de A sobre su generación publicada", asyn
         sale_id: saleId, gross_cents: 550000, base_cents: 412500,
         reserve_cents: 41250, custody_cents: 371250, credited_cents: 508750,
     });
+    const payoutId = insert(production, "sales", { ...sale, efectivo: 0, cortesia: 0,
+        reposicion_tarjeta: 0, pago: 6000, pago_balance: 6000 });
+    insert(production, "sale_withdrawal_breakdown", { sale_id: payoutId, full_withdrawal: 1,
+        gross_cents: 600000, refund_cents: 508750, prize_cents: 91250, federal_cents: 913,
+        state_cents: 5475, unclassified_cents: 0 });
     const machineSessionId = insert(production, "machine_sessions", {
         ...fixture.machine_sessions[0], ...stamp, business_date: day, status: "completed",
         started_date: day, started_time: "18:30:00", ended_date: day, ended_time: "19:00:00",
@@ -154,6 +175,7 @@ test("B conserva las mismas consultas de A sobre su generación publicada", asyn
         ["ruleCatalog", getRuleCatalog],
         ["ruleDetails", ruleReportDetails, {}, { ruleId: rule.id }],
         ["ruleExecutions", ruleExecutionReport, {}, { ruleId: rule.id }],
+        ["fiscalReport", (req, res) => res.json({ ok: true, data: getFiscalReport(req.query) })],
         ...Object.entries(analyticsReportHandlers).map(([name, handler]) => [name, handler]),
     ];
     const readReports = () => Object.fromEntries(reports.map(([name, handler, filters, params]) => [
@@ -163,10 +185,23 @@ test("B conserva las mismas consultas de A sobre su generación publicada", asyn
     await synchronizeAudit(owner);
     const viewsFromA = readReports();
     assert.equal(viewsFromA.daily[0].deposit_credited_amount, 5087.50);
+    assert.equal(viewsFromA.daily[0].withdrawal_refund, 5087.50);
+    assert.equal(viewsFromA.daily[0].withdrawal_tax_total, 63.88);
+    assert.equal(viewsFromA.daily[0].withdrawal_net, 5936.12);
     assert.equal(viewsFromA.daily[0].balance_coin_in_amount, 45);
     assert.equal(viewsFromA.monthly[0].efectivo, 5500);
+    assert.equal(viewsFromA.daily[0].fondo, 1000);
+    assert.equal(viewsFromA.monthly[0].fondo, 1000);
+    assert.equal(viewsFromA.cashiers[0].fondo, 1000);
+    for (const report of [viewsFromA.daily[0], viewsFromA.monthly[0], viewsFromA.cashiers[0]]) {
+        assert.equal(report.enCaja, 638.88);
+        assert.equal(report.netwin, -425);
+    }
+    assert.equal(viewsFromA.clientKPIs[0].fondo, 0);
     assert.equal(viewsFromA.cashiers[0].reposicion_tarjeta, 75);
     assert.equal(viewsFromA.clientKPIs[0].efectivo, 5500);
+    assert.equal(viewsFromA.clientKPIs.at(-1).pago_balance, 6000);
+    assert.equal(viewsFromA.clientKPIs.at(-1).netwin, -425);
     assert.equal(viewsFromA.clientKPIsDaily[0].efectivo, 5500);
     assert.equal(viewsFromA.clientKPIsUnknownCard.length, 1);
     assert.equal(viewsFromA.machinesDaily[0].id, machineSessionId);
@@ -174,13 +209,15 @@ test("B conserva las mismas consultas de A sobre su generación publicada", asyn
     assert.equal(viewsFromA.sessions.data.rows[0].zone, "Zona a la apertura");
     assert.equal(viewsFromA.registrations.data.summary.total, 1);
     assert.ok(viewsFromA.zones.data.rows.some((row) => row.zone === "Zona a la apertura"));
+    assert.equal(viewsFromA.zones.data.machineRows[0].machineId, machine.id);
+    assert.equal(viewsFromA.zones.data.machineRows[0].activeSession, null);
     assert.equal(viewsFromA["client-machines"].data.total, 1);
     assert.equal(viewsFromA.health.data.rows[0].id, machine.id);
     assert.equal(viewsFromA.promotions.totals.wagered_cents, 1000);
     assert.equal(viewsFromA.promotionCatalog[0].id, promotion.id);
     assert.equal(viewsFromA.incidents.data.total, 1);
     assert.equal(viewsFromA.cancelledSales.data.total, 1);
-    assert.equal(viewsFromA.receipts.length, 2);
+    assert.equal(viewsFromA.receipts.length, 3);
     assert.equal(viewsFromA.rules.rows[0].name, "Regla de prueba");
     assert.equal(viewsFromA.ruleDetails.campaigns[0].id, promotion.id);
     assert.equal(viewsFromA.ruleExecutions.rows[0].result.matched, true);
@@ -210,4 +247,42 @@ test("B conserva las mismas consultas de A sobre su generación publicada", asyn
     comparePublishedReports(readB(), viewsFromA);
     await synchronizeAudit(owner);
     comparePublishedReports(readB(), updatedViewsFromA);
+});
+
+test("B publica las sesiones activas del inventario sin datos privados y sin fingir que es información en vivo", async () => {
+    const client = fixture.clients[0];
+    const machine = fixture.machines[0];
+    const activeSessionId = insert(production, "machine_sessions", {
+        machine_id: machine.id, client_id: client.id, card_uid: client.card_uid,
+        business_date: day, status: "active", denomination: 0.1,
+        balance_used: 77.5, started_date: day, started_time: "20:00:00",
+        created_at: `${day}T20:00:00Z`, ...stamp,
+    });
+    // Una sesión abierta sin conectividad no prueba que el cliente siga jugando.
+    production.prepare("UPDATE gateways SET connection_status = 'offline' WHERE id = ?").run(machine.gateway_id);
+    const readInventory = () => request("zones", analyticsReportHandlers.zones, { inventoryOnly: "1" });
+    const a = readInventory();
+    const active = a.data.machineRows.find(row => row.machineId === machine.id);
+    assert.equal(active.connected, false);
+    assert.equal(active.activeSession.id, activeSessionId);
+    assert.equal(active.activeSession.clientId, client.id);
+    assert.equal(active.activeSession.clientName, [client.nombre, client.primer_apellido, client.segundo_apellido].join(" ").trim());
+    assert.equal(active.activeSession.loaded, 77.5);
+    assert.equal(active.activeSession.wagered, null);
+    assert.equal(active.activeSession.won, null);
+    const readB = () => withAuditSnapshot(db => {
+        installReportViews(db);
+        return withReportDatabase(db, readInventory);
+    });
+    await synchronizeAudit(fixture.users[0]);
+    const b = readB();
+    assert.deepEqual(b, a);
+    assert.ok(!JSON.stringify(b.data.machineRows).includes(client.card_uid));
+    assert.ok(!JSON.stringify(b.data.machineRows).includes(client.curp));
+    production.prepare("UPDATE machine_sessions SET status = 'cancelled' WHERE id = ?").run(activeSessionId);
+    assert.equal(readInventory().data.machineRows.find(row => row.machineId === machine.id).activeSession, null);
+    // Hasta una sincronización posterior, B representa el último corte publicado.
+    assert.equal(readB().data.machineRows.find(row => row.machineId === machine.id).activeSession.id, activeSessionId);
+    await synchronizeAudit(fixture.users[0]);
+    assert.deepEqual(readB(), readInventory());
 });

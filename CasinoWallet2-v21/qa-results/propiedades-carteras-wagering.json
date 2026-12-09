@@ -1,0 +1,36 @@
+{
+  "name": "propiedades-carteras-wagering",
+  "cases": 1688,
+  "passed": 1688,
+  "failed": 0,
+  "groups": {
+    "trayectorias-generadas": {
+      "cases": 1550,
+      "passed": 1550,
+      "failed": 0
+    },
+    "wagering-deltas": {
+      "cases": 120,
+      "passed": 120,
+      "failed": 0
+    },
+    "dinero-invalido": {
+      "cases": 8,
+      "passed": 8,
+      "failed": 0
+    },
+    "insolvencia": {
+      "cases": 5,
+      "passed": 5,
+      "failed": 0
+    },
+    "no-inventar-retorno": {
+      "cases": 5,
+      "passed": 5,
+      "failed": 0
+    }
+  },
+  "failures": [],
+  "startedAt": "2026-12-01T02:20:10.875Z",
+  "finishedAt": "2026-12-01T02:20:10.926Z"
+}

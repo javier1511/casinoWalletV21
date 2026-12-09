@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <title>Segmentos CRM | CasinoWallet</title>
+    </head>
+    <body>
+        <div class="page-shell">
+            <div class="menu-container"></div>
+            <main class="page-content loyalty-page">
+                <h1>Segmentos guardados del CRM</h1>
+                <p>Los segmentos conservan el padrón de clientes seleccionado en el CRM. Puedes revisar sus integrantes o modificar el padrón manteniendo el mismo identificador y su relación con las campañas.</p>
+                <div class="crm__segments-tools">
+                    <a href="./crm.html">Crear segmento desde el CRM</a>
+                    <label for="segmentSearch">Buscar segmento</label>
+                    <input id="segmentSearch" type="search" placeholder="Nombre o ID" autocomplete="off">
+                </div>
+                <div id="segments"></div>
+                <section id="segmentMembers" hidden aria-labelledby="segmentMembersTitle"></section>
+                <p id="status" role="status"></p>
+            </main>
+        </div>
+        <script type="module" src="./segmentosCRM.js"></script>
+    </body>
+</html>

@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { frameFor, insert } from "./helpers.mjs";
+import { frameFor, insert, configureSyntheticOperationsFixture } from "./helpers.mjs";
 import { parseAftEvidence, sasCrc } from "../src/security/aftEvidence.js";
 import {
     parseMachineInformation,
@@ -226,7 +226,7 @@ function prepare({
                 "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
             )
             .all())
-            if (name !== "security_metadata") db.exec(`DELETE FROM "${name}"`);
+            if (!["security_metadata", "fiscal_profiles", "fiscal_tax_concepts", "commercial_deposit_policies", "balance_wagering_rules"].includes(name)) db.exec(`DELETE FROM "${name}"`);
         for (const key of [
             "users",
             "business_days",
@@ -294,6 +294,7 @@ function prepare({
         });
         replay.captureReplaySession(session());
     }).immediate();
+    if (!db.prepare("SELECT 1 FROM fiscal_profiles WHERE status='active'").get()) configureSyntheticOperationsFixture(db, 3);
     let loadIndex = 0;
     for (const { source, amount, breakdown } of funding) {
         const created = loads.create({
@@ -1228,4 +1229,21 @@ test("reserva inicial conjunta crea un comando y retiene las cinco carteras sin 
             }),
         /PENDING_FUND_LOAD/,
     );
+});
+
+test("la carga de $92.53 en una máquina de cinco centavos conserva $0.03 en Balance", async () => {
+    const { default: funds } = await import("../src/gateway/machineFunds.service.js");
+    const parameters = { balance: 9253, principal: 0, locked: 0, courtesy: 0, released: 0, intervals: [] };
+    prepare({ ...parameters, funding: [] });
+    db.prepare("UPDATE machine_sessions SET denomination=0.05 WHERE id=9").run();
+    const result = await funds.requestLoadFunds({ machineSessionId: 9, amount: 92.53, combineWallets: true });
+    assert.equal(result.loadedAmount, 92.5);
+    assert.equal(result.command.payload.requestedAmount, 92.5);
+    assert.equal(result.availableAfterRequest.balance, 0.03);
+    assert.equal(wallet().balance, 92.53);
+
+    // La confirmación AFT del simulador se registra dos veces: sólo se debita una vez.
+    prepare({ ...parameters, funding: [{ source: "balance", amount: 9250 }] });
+    assert.equal(wallet().balance, 0.03);
+    assert.equal(session().balance_used, 92.5);
 });

@@ -1,4 +1,5 @@
 import * as echarts from "./ChartLibrary.js";
+import { createFrameResize } from "./FrameResize.js";
 
 /* =========================================================
    REPORT CHART
@@ -20,9 +21,8 @@ class ReportChart {
         this.container = container;
         this.chart = null;
         this.observer = null;
-        this.resize = () => {
-            return this.chart?.resize();
-        };
+        this.resizeFrame = null;
+        this.resize = () => this.resizeFrame?.schedule();
     }
     render({
         labels = [],
@@ -54,11 +54,19 @@ class ReportChart {
             this.chart =
                 echarts.getInstanceByDom(this.container) ??
                 echarts.init(this.container);
-            window.addEventListener("resize", this.resize, {
+            const view = this.container.ownerDocument.defaultView;
+            this.view = view;
+            this.resizeFrame = createFrameResize(view, () => {
+                const { clientWidth, clientHeight } = this.container;
+                return clientWidth > 0 && clientHeight > 0
+                    ? `${clientWidth}:${clientHeight}:${view.devicePixelRatio || 1}`
+                    : null;
+            }, () => this.chart?.resize());
+            view.addEventListener("resize", this.resize, {
                 passive: true,
             });
-            if (typeof ResizeObserver !== "undefined") {
-                this.observer = new ResizeObserver(this.resize);
+            if (typeof view.ResizeObserver !== "undefined") {
+                this.observer = new view.ResizeObserver(this.resize);
                 this.observer.observe(this.container);
             }
         }
@@ -123,6 +131,13 @@ class ReportChart {
         };
         const valueAxis = {
             type: "value",
+            max: (extent) => {
+                if (!Number.isFinite(extent.max) || extent.max <= 0) return null;
+                const padded = extent.max * 1.18;
+                const magnitude = 10 ** Math.floor(Math.log10(padded));
+                const step = magnitude / 2;
+                return Number((Math.ceil(padded / step) * step).toFixed(6));
+            },
             axisLabel: {
                 formatter: money,
             },
@@ -152,8 +167,8 @@ class ReportChart {
                     },
                 },
                 grid: {
-                    top: 92,
-                    right: horizontal ? 115 : 40,
+                    top: 108,
+                    right: horizontal ? 115 : 44,
                     left: 18,
                     bottom: many ? 95 : 45,
                     containLabel: true,
@@ -213,12 +228,16 @@ class ReportChart {
                           ]
                     : [],
                 series: series.map((item) => {
+                    const isLine = item.type === "line";
                     return {
                         name: item.name,
                         type: item.type || "bar",
-                        barMaxWidth: 32,
-                        smooth: item.type === "line",
+                        barMaxWidth: labels.length <= 2 ? 56 : 34,
+                        barGap: "28%",
+                        smooth: isLine,
                         showSymbol: true,
+                        symbolSize: isLine ? 8 : 6,
+                        z: isLine ? 5 : 2,
                         data: item.data.map((value) => {
                             if (
                                 value == null ||
@@ -232,9 +251,28 @@ class ReportChart {
                         label: {
                             show: true,
                             position: horizontal ? "right" : "top",
+                            distance: isLine ? 14 : 6,
+                            fontSize: 12,
+                            ...(isLine
+                                ? {
+                                      fontWeight: 700,
+                                      color: "#1e5c52",
+                                      backgroundColor: "rgba(255, 255, 255, 0.94)",
+                                      borderColor: "#338276",
+                                      borderWidth: 1,
+                                      borderRadius: 4,
+                                      padding: [2, 6],
+                                  }
+                                : {
+                                      color: "#334155",
+                                  }),
                             formatter: (p) => {
                                 return money(p.value);
                             },
+                        },
+                        labelLayout: {
+                            hideOverlap: false,
+                            moveOverlap: horizontal ? "shiftX" : "shiftY",
                         },
                         emphasis: {
                             focus: "series",
@@ -246,13 +284,16 @@ class ReportChart {
                 notMerge: true,
             },
         );
-        this.resize();
+        this.resizeFrame?.schedule(true);
     }
 
     // Libera observadores al retirar una gráfica del documento.
     dispose() {
-        window.removeEventListener("resize", this.resize);
+        this.view?.removeEventListener("resize", this.resize);
         this.observer?.disconnect();
+        this.observer = null;
+        this.resizeFrame?.dispose();
+        this.resizeFrame = null;
         this.chart?.dispose();
         this.chart = null;
     }

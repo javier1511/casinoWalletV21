@@ -1,5 +1,9 @@
 import db, { usesAuditDatabase } from "../audit/auditReportContext.js";
 import { reportCardDigest } from "../audit/auditReportProjection.js";
+import { aggregateReportMoney } from "../utils/reportMoney.js";
+
+const walletFields = ["balance", "promotion_balance", "promotion_withdrawable_balance", "courtesy_balance"];
+const financialFields = [...walletFields, "fondo", "efectivo", "tarjeta", "dolares", "reposicion_tarjeta", "promocion", "pago_balance", "pago_promotion_withdrawable", "pago_courtesy", "pago", "jackpot", "netwin"];
 
 function cardFilter(uid) {
     return usesAuditDatabase()
@@ -75,6 +79,7 @@ export const clientsKpisByDate = (req, res) => {
             COALESCE(SUM(sales.efectivo), 0) AS efectivo,
             COALESCE(SUM(sales.tarjeta), 0) AS tarjeta,
             COALESCE(SUM(sales.dolares), 0) AS dolares,
+            COALESCE(SUM(sales.reposicion_tarjeta), 0) AS reposicion_tarjeta,
             COALESCE(SUM(sales.promocion), 0) AS promocion,
             COALESCE(SUM(sales.pago_balance), 0) AS pago_balance,
             COALESCE(SUM(sales.pago_promotion_withdrawable), 0) AS pago_promotion_withdrawable,
@@ -83,7 +88,7 @@ export const clientsKpisByDate = (req, res) => {
             COALESCE(SUM(sales.jackpot), 0) AS jackpot,
             COALESCE(
                 SUM(
-                    COALESCE(sales.efectivo, 0) + COALESCE(sales.tarjeta, 0) + COALESCE(sales.dolares, 0) - COALESCE(sales.pago, 0) - COALESCE(sales.jackpot, 0)
+                    COALESCE(sales.efectivo, 0) + COALESCE(sales.tarjeta, 0) + COALESCE(sales.dolares, 0) + COALESCE(sales.reposicion_tarjeta, 0) - COALESCE(sales.pago, 0) - COALESCE(sales.jackpot, 0)
                 ),
                 0
             ) AS netwin
@@ -129,6 +134,7 @@ export const clientsKpisByDate = (req, res) => {
             COALESCE(SUM(sales.efectivo), 0) AS efectivo,
             COALESCE(SUM(sales.tarjeta), 0) AS tarjeta,
             COALESCE(SUM(sales.dolares), 0) AS dolares,
+            COALESCE(SUM(sales.reposicion_tarjeta), 0) AS reposicion_tarjeta,
             COALESCE(SUM(sales.promocion), 0) AS promocion,
             COALESCE(SUM(sales.pago_balance), 0) AS pago_balance,
             COALESCE(SUM(sales.pago_promotion_withdrawable), 0) AS pago_promotion_withdrawable,
@@ -137,7 +143,7 @@ export const clientsKpisByDate = (req, res) => {
             COALESCE(SUM(sales.jackpot), 0) AS jackpot,
             COALESCE(
                 SUM(
-                    COALESCE(sales.efectivo, 0) + COALESCE(sales.tarjeta, 0) + COALESCE(sales.dolares, 0) - COALESCE(sales.pago, 0) - COALESCE(sales.jackpot, 0)
+                    COALESCE(sales.efectivo, 0) + COALESCE(sales.tarjeta, 0) + COALESCE(sales.dolares, 0) + COALESCE(sales.reposicion_tarjeta, 0) - COALESCE(sales.pago, 0) - COALESCE(sales.jackpot, 0)
                 ),
                 0
             ) AS netwin
@@ -192,29 +198,7 @@ export const clientsKpisByDate = (req, res) => {
     BUILD TOTAL
     ===================================================== */
 
-        result.forEach((item) => {
-            total.balance = total.balance + (item.balance || 0);
-            total.promotion_balance =
-                total.promotion_balance + (item.promotion_balance || 0);
-            total.promotion_withdrawable_balance =
-                total.promotion_withdrawable_balance +
-                (item.promotion_withdrawable_balance || 0);
-            total.courtesy_balance =
-                total.courtesy_balance + (item.courtesy_balance || 0);
-            total.fondo = total.fondo + (item.fondo || 0);
-            total.efectivo = total.efectivo + (item.efectivo || 0);
-            total.tarjeta = total.tarjeta + (item.tarjeta || 0);
-            total.dolares = total.dolares + (item.dolares || 0);
-            total.promocion = total.promocion + (item.promocion || 0);
-            total.pago_promotion_withdrawable =
-                total.pago_promotion_withdrawable +
-                (item.pago_promotion_withdrawable || 0);
-            total.pago_courtesy =
-                total.pago_courtesy + (item.pago_courtesy || 0);
-            total.pago = total.pago + (item.pago || 0);
-            total.jackpot = total.jackpot + (item.jackpot || 0);
-            total.netwin = total.netwin + (item.netwin || 0);
-        });
+        aggregateReportMoney(result, total, financialFields, walletFields);
 
         /* =====================================================
     ADD TOTAL
@@ -297,6 +281,7 @@ export const clientsDailyKpisByDate = (req, res) => {
             COALESCE(SUM(sales.efectivo), 0) AS efectivo,
             COALESCE(SUM(sales.tarjeta), 0) AS tarjeta,
             COALESCE(SUM(sales.dolares), 0) AS dolares,
+            COALESCE(SUM(sales.reposicion_tarjeta), 0) AS reposicion_tarjeta,
             COALESCE(SUM(sales.promocion), 0) AS promocion,
             COALESCE(SUM(sales.pago_balance), 0) AS pago_balance,
             COALESCE(SUM(sales.pago_promotion_withdrawable), 0) AS pago_promotion_withdrawable,
@@ -305,7 +290,7 @@ export const clientsDailyKpisByDate = (req, res) => {
             COALESCE(SUM(sales.jackpot), 0) AS jackpot,
             COALESCE(
                 SUM(
-                    COALESCE(sales.efectivo, 0) + COALESCE(sales.tarjeta, 0) + COALESCE(sales.dolares, 0) - COALESCE(sales.pago, 0) - COALESCE(sales.jackpot, 0)
+                    COALESCE(sales.efectivo, 0) + COALESCE(sales.tarjeta, 0) + COALESCE(sales.dolares, 0) + COALESCE(sales.reposicion_tarjeta, 0) - COALESCE(sales.pago, 0) - COALESCE(sales.jackpot, 0)
                 ),
                 0
             ) AS netwin
@@ -354,6 +339,7 @@ export const clientsDailyKpisByDate = (req, res) => {
             COALESCE(SUM(sales.efectivo), 0) AS efectivo,
             COALESCE(SUM(sales.tarjeta), 0) AS tarjeta,
             COALESCE(SUM(sales.dolares), 0) AS dolares,
+            COALESCE(SUM(sales.reposicion_tarjeta), 0) AS reposicion_tarjeta,
             COALESCE(SUM(sales.promocion), 0) AS promocion,
             COALESCE(SUM(sales.pago_balance), 0) AS pago_balance,
             COALESCE(SUM(sales.pago_promotion_withdrawable), 0) AS pago_promotion_withdrawable,
@@ -362,7 +348,7 @@ export const clientsDailyKpisByDate = (req, res) => {
             COALESCE(SUM(sales.jackpot), 0) AS jackpot,
             COALESCE(
                 SUM(
-                    COALESCE(sales.efectivo, 0) + COALESCE(sales.tarjeta, 0) + COALESCE(sales.dolares, 0) - COALESCE(sales.pago, 0) - COALESCE(sales.jackpot, 0)
+                    COALESCE(sales.efectivo, 0) + COALESCE(sales.tarjeta, 0) + COALESCE(sales.dolares, 0) + COALESCE(sales.reposicion_tarjeta, 0) - COALESCE(sales.pago, 0) - COALESCE(sales.jackpot, 0)
                 ),
                 0
             ) AS netwin
@@ -420,29 +406,7 @@ export const clientsDailyKpisByDate = (req, res) => {
     BUILD TOTAL
     ===================================================== */
 
-        result.forEach((item) => {
-            total.balance = total.balance + (item.balance || 0);
-            total.promotion_balance =
-                total.promotion_balance + (item.promotion_balance || 0);
-            total.promotion_withdrawable_balance =
-                total.promotion_withdrawable_balance +
-                (item.promotion_withdrawable_balance || 0);
-            total.courtesy_balance =
-                total.courtesy_balance + (item.courtesy_balance || 0);
-            total.fondo = total.fondo + (item.fondo || 0);
-            total.efectivo = total.efectivo + (item.efectivo || 0);
-            total.tarjeta = total.tarjeta + (item.tarjeta || 0);
-            total.dolares = total.dolares + (item.dolares || 0);
-            total.promocion = total.promocion + (item.promocion || 0);
-            total.pago_promotion_withdrawable =
-                total.pago_promotion_withdrawable +
-                (item.pago_promotion_withdrawable || 0);
-            total.pago_courtesy =
-                total.pago_courtesy + (item.pago_courtesy || 0);
-            total.pago = total.pago + (item.pago || 0);
-            total.jackpot = total.jackpot + (item.jackpot || 0);
-            total.netwin = total.netwin + (item.netwin || 0);
-        });
+        aggregateReportMoney(result, total, financialFields, walletFields);
 
         /* =====================================================
     ADD TOTAL

@@ -1,5 +1,4 @@
-import { apiFetch, sessionUser } from "./ApiFetch.js";
-import { hasRole } from "./RoleHome.js";
+import { apiFetch, hasPermission, sessionUser } from "./ApiFetch.js";
 import { API_URL } from "./config.js";
 
 // Un indicador discreto en el menú, no un modal por cada heartbeat.
@@ -8,7 +7,7 @@ export function attachRecoveryAlert(container, role) {
     if (stopPrevious) {
         stopPrevious();
     }
-    if (!hasRole(role, ["admin", "moderator"])) {
+    if (!hasPermission("sas_recovery")) {
         return;
     }
     const link = container.querySelector('a[href="./operacionesSas.html"]');

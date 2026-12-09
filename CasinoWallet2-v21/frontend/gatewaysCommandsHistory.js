@@ -1,3 +1,4 @@
+import { escapeReportText } from "./ReportFields.js";
 import "./PageSession.js";
 import { apiFetch as fetch } from "./ApiFetch.js";
 import renderMenu from "./menuItems.js";
@@ -86,59 +87,59 @@ const renderCommandsHistory = (commands) => {
                 <span class="commands__history-label">
                     ID:
                 </span>
-                ${command.id ?? ""}
+                ${escapeReportText(command.id ?? "")}
             </p>
 
             <p class="commands__history-text">
                 <span class="commands__history-label">
                     Comando:
                 </span>
-                ${command.command ?? ""}
+                ${escapeReportText(command.command ?? "")}
             </p>
 
             <p class="commands__history-text">
                 <span class="commands__history-label">
                     Estado:
                 </span>
-                ${command.status ?? ""}
+                ${escapeReportText(command.status ?? "")}
             </p>
 
             <p class="commands__history-text">
                 <span class="commands__history-label">
                     Creado:
                 </span>
-                ${command.created_date ?? ""}
-                ${command.created_time ?? ""}
+                ${escapeReportText(command.created_date ?? "")}
+                ${escapeReportText(command.created_time ?? "")}
             </p>
 
             <p class="commands__history-text">
                 <span class="commands__history-label">
                     Iniciado:
                 </span>
-                ${command.started_date ?? ""}
-                ${command.started_time ?? ""}
+                ${escapeReportText(command.started_date ?? "")}
+                ${escapeReportText(command.started_time ?? "")}
             </p>
 
             <p class="commands__history-text">
                 <span class="commands__history-label">
                     Completado:
                 </span>
-                ${command.completed_date ?? ""}
-                ${command.completed_time ?? ""}
+                ${escapeReportText(command.completed_date ?? "")}
+                ${escapeReportText(command.completed_time ?? "")}
             </p>
 
             <p class="commands__history-text">
                 <span class="commands__history-label">
                     Error:
                 </span>
-                ${command.error_message ?? ""}
+                ${escapeReportText(command.error_message ?? "")}
             </p>
 
             <p class="commands__history-result-title">
                 Resultado:
             </p>
 
-            <pre class="commands__history-result">${command.result ? JSON.stringify(command.result, null, 2) : ""}</pre>
+            <pre class="commands__history-result">${escapeReportText(command.result ? JSON.stringify(command.result, null, 2) : "")}</pre>
         `;
         commandsHistoryContainer.appendChild(commandContainer);
     });

@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import bcrypt from "bcryptjs";
-import { insert } from "./helpers.mjs";
+import { configureSyntheticOperationsFixture, insert } from "./helpers.mjs";
 
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "cw-api-inventory-"));
 process.env.CASINO_DB_PATH = path.join(directory, "test.sqlite");
@@ -44,6 +44,7 @@ db.prepare("UPDATE users SET password=?").run(bcrypt.hashSync(password, 4));
 const admin = db
     .prepare("SELECT * FROM users WHERE role='admin' LIMIT 1")
     .get();
+configureSyntheticOperationsFixture(db, admin.id);
 const server = app.listen(0, "127.0.0.1");
 await new Promise((resolve) => server.once("listening", resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
@@ -141,11 +142,14 @@ for (const entry of inventory.filter((entry) => entry.method === "GET")) {
             "/gateway/player-display": 401,
             "/sales/requests/:key": 404,
             "/sales/:id/receipt": 404,
+            "/receipt-templates/:id": 404,
             "/cashier/currentSession": 404,
             "/rules/:ruleId": 404,
             "/rules/created-report/:ruleId": 404,
             "/rules/created-report/:ruleId/executions": 404,
             "/recovery/batches/:id": 409,
+            "/sms/balance": 503,
+            "/ocr/sessions/:sessionId/result": 400,
         };
         assert.equal(
             response.status,

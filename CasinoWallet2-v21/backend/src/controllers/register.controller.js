@@ -14,6 +14,14 @@ const normalizeText = (value) => {
     const normalized = String(value).trim();
     return normalized || null;
 };
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_10_REGEX = /^\d{10}$/;
+
+const normalizeEmail = (value) => {
+    const normalized = normalizeText(value);
+    return normalized ? normalized.toLowerCase() : null;
+};
+
 const normalizeUpperCase = (value) => {
     const normalized = normalizeText(value);
     if (normalized) {
@@ -44,6 +52,7 @@ export const createClient = (req, res) => {
             primer_apellido,
             segundo_apellido,
             celular,
+            email,
             direccion_1,
             direccion_2,
             direccion_3,
@@ -67,6 +76,7 @@ export const createClient = (req, res) => {
         const normalizedPrimerApellido = normalizeText(primer_apellido);
         const normalizedSegundoApellido = normalizeText(segundo_apellido);
         const normalizedCelular = normalizeText(celular);
+        const normalizedEmail = normalizeEmail(email);
         const normalizedCurp = normalizeUpperCase(curp);
         const normalizedCardUid = normalizeUpperCase(card_uid);
         const balanceAmount = normalizeAmount(balance, 0);
@@ -84,12 +94,25 @@ export const createClient = (req, res) => {
         if (
             !normalizedNombre ||
             !normalizedCelular ||
+            !normalizedEmail ||
             !normalizedCurp ||
             !normalizedCardUid
         ) {
             return res.status(400).json({
                 ok: false,
-                message: "nombre, celular, CURP y card_uid son obligatorios",
+                message: "nombre, celular, correo electrónico, CURP y card_uid son obligatorios",
+            });
+        }
+        if (!PHONE_10_REGEX.test(normalizedCelular)) {
+            return res.status(400).json({
+                ok: false,
+                message: "El celular debe contener exactamente 10 dígitos numéricos",
+            });
+        }
+        if (!EMAIL_REGEX.test(normalizedEmail)) {
+            return res.status(400).json({
+                ok: false,
+                message: "Ingresa un correo electrónico válido",
             });
         }
 
@@ -98,15 +121,15 @@ export const createClient = (req, res) => {
     ================================================= */
 
         if (
-            balanceAmount === null ||
-            promotionAmount === null ||
-            promotionWithdrawableAmount === null ||
-            courtesyAmount === null
+            balanceAmount !== 0 ||
+            promotionAmount !== 0 ||
+            promotionWithdrawableAmount !== 0 ||
+            courtesyAmount !== 0
         ) {
             return res.status(400).json({
                 ok: false,
                 message:
-                    "Los saldos de las carteras deben ser números mayores o iguales a 0",
+                    "El registro debe iniciar con las carteras en cero. Registra los abonos mediante su operación de caja o beneficio.",
             });
         }
 
@@ -187,6 +210,7 @@ export const createClient = (req, res) => {
                 primer_apellido,
                 segundo_apellido,
                 celular,
+                email,
                 direccion_1,
                 direccion_2,
                 direccion_3,
@@ -213,6 +237,7 @@ export const createClient = (req, res) => {
                 @primer_apellido,
                 @segundo_apellido,
                 @celular,
+                @email,
                 @direccion_1,
                 @direccion_2,
                 @direccion_3,
@@ -240,6 +265,7 @@ export const createClient = (req, res) => {
                 primer_apellido: normalizedPrimerApellido,
                 segundo_apellido: normalizedSegundoApellido,
                 celular: normalizedCelular,
+                email: normalizedEmail,
                 direccion_1: normalizeText(direccion_1),
                 direccion_2: normalizeText(direccion_2),
                 direccion_3: normalizeText(direccion_3),
@@ -249,10 +275,10 @@ export const createClient = (req, res) => {
                 registro: registerDate,
                 hora: registerTime,
                 card_uid: normalizedCardUid,
-                balance: balanceAmount,
-                promotion_balance: promotionAmount,
-                promotion_withdrawable_balance: promotionWithdrawableAmount,
-                courtesy_balance: courtesyAmount,
+                balance: 0,
+                promotion_balance: 0,
+                promotion_withdrawable_balance: 0,
+                courtesy_balance: 0,
                 created_date: date,
                 created_time: time,
                 updated_date: date,
@@ -285,6 +311,7 @@ export const createClient = (req, res) => {
             primer_apellido,
             segundo_apellido,
             celular,
+            email,
             direccion_1,
             direccion_2,
             direccion_3,
@@ -383,6 +410,7 @@ export const updateClientById = (req, res) => {
             primer_apellido,
             segundo_apellido,
             celular,
+            email,
             direccion_1,
             direccion_2,
             direccion_3,
@@ -397,10 +425,12 @@ export const updateClientById = (req, res) => {
 
         const normalizedNombre = normalizeText(nombre);
         const normalizedCelular = normalizeText(celular);
+        const normalizedEmail = normalizeEmail(email);
         const normalizedCurp = normalizeUpperCase(curp);
         if (
             !normalizedNombre ||
             !normalizedCelular ||
+            !normalizedEmail ||
             !normalizedCurp ||
             !nacimiento ||
             !genero
@@ -408,7 +438,19 @@ export const updateClientById = (req, res) => {
             return res.status(400).json({
                 ok: false,
                 message:
-                    "nombre, celular, CURP, nacimiento y género son requeridos",
+                    "nombre, celular, correo electrónico, CURP, nacimiento y género son requeridos",
+            });
+        }
+        if (!PHONE_10_REGEX.test(normalizedCelular)) {
+            return res.status(400).json({
+                ok: false,
+                message: "El celular debe contener exactamente 10 dígitos numéricos",
+            });
+        }
+        if (!EMAIL_REGEX.test(normalizedEmail)) {
+            return res.status(400).json({
+                ok: false,
+                message: "Ingresa un correo electrónico válido",
             });
         }
 
@@ -463,6 +505,7 @@ export const updateClientById = (req, res) => {
             primer_apellido = @primer_apellido,
             segundo_apellido = @segundo_apellido,
             celular = @celular,
+            email = @email,
             direccion_1 = @direccion_1,
             direccion_2 = @direccion_2,
             direccion_3 = @direccion_3,
@@ -482,6 +525,7 @@ export const updateClientById = (req, res) => {
                 primer_apellido: normalizeText(primer_apellido),
                 segundo_apellido: normalizeText(segundo_apellido),
                 celular: normalizedCelular,
+                email: normalizedEmail,
                 direccion_1:
                     direccion_1 === undefined
                         ? currentClient.direccion_1
@@ -521,6 +565,7 @@ export const updateClientById = (req, res) => {
             primer_apellido,
             segundo_apellido,
             celular,
+            email,
             direccion_1,
             direccion_2,
             direccion_3,

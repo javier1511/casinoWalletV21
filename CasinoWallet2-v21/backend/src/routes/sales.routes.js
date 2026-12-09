@@ -7,10 +7,14 @@ import {
     createSale,
     cancelSaleById,
     getSalesAuditByDate,
+    previewDeposit,
+    previewWithdrawal,
 } from "../controllers/sales.controller.js";
 import { verifyToken } from "../middlewares/auth.middleware.js";
+import { reauthenticate, limitRequests } from "../security/sessionAuth.js";
+import { requirePermission } from "../security/rolePermissions.service.js";
 router.use(verifyToken);
-router.get("/requests/:key", (req, res) => {
+router.get("/requests/:key", requirePermission("cashier_sales"), (req, res) => {
     const row = db
         .prepare(
             `
@@ -35,7 +39,7 @@ router.get("/requests/:key", (req, res) => {
         data: visibleReceipt(req.user, row.sale_id),
     });
 });
-router.get("/:id/receipt", (req, res) => {
+router.get("/:id/receipt", requirePermission("cashier_sales", "cashier_transactions"), (req, res) => {
     try {
         res.json({
             ok: true,
@@ -48,7 +52,7 @@ router.get("/:id/receipt", (req, res) => {
         });
     }
 });
-router.get("/:id/receipt/pdf", async (req, res, next) => {
+router.get("/:id/receipt/pdf", requirePermission("cashier_sales", "cashier_transactions"), async (req, res, next) => {
     let receipt;
     try {
         receipt = visibleReceipt(req.user, req.params.id);
@@ -80,8 +84,10 @@ export async function sendSaleReceiptPdf(req, res, next, receipt) {
         next(error);
     }
 }
-router.post("/", createSale);
-router.post("/card-replacement", createSale);
-router.get("/audit", getSalesAuditByDate);
-router.put("/:id", cancelSaleById);
+router.post("/", requirePermission("cashier_sales"), createSale);
+router.post("/deposit-preview", requirePermission("cashier_sales"), previewDeposit);
+router.post("/withdrawal-preview/:clientId", requirePermission("cashier_sales"), previewWithdrawal);
+router.post("/card-replacement", requirePermission("cards_security"), createSale);
+router.get("/audit", requirePermission("cashier_transactions"), getSalesAuditByDate);
+router.put("/:id", requirePermission("cashier_sales", "cashier_transactions"), limitRequests("saleCancellationAuthorization", 20), reauthenticate, cancelSaleById);
 export default router;

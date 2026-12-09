@@ -103,11 +103,11 @@ const sasEventsSearchButton = document.querySelector(
     ".sasEvents__search-button",
 );
 const kpisDailyAlertModal = new Modal();
-const machineId = document.querySelector("#machineId");
+const machineIdInput = document.querySelector("#machineIdInput");
 const sasEventsSearchValidator = () => {
     const errors = [];
     const searchData = {
-        machineId: machineIdInput.value.trim(),
+        machineId: machineIdInput ? machineIdInput.value.trim() : "",
     };
     const hasSearchValue = Object.values(searchData).some((value) => {
         return value !== "";

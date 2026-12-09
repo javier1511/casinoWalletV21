@@ -141,19 +141,20 @@ export function verifiedCreditSplit(session, loads, current, expectedCents) {
         FROM wallet_transactions WHERE machine_session_id = ?`,
         )
         .all(session.id);
-    const sources = [
+    const walletSources = [
         "balance",
         "promotion",
         "courtesy",
         "promotion_withdrawable",
-        "promotion_locked",
     ];
-    const funded = sources.filter(
+    const fundedWallet = walletSources.filter(
         (source) => Number(load[source + "_amount"]) > 0,
     );
+    const hasLocked = Number(load.promotion_locked_amount) > 0;
+    if (fundedWallet.length === 0 && !hasLocked) fail();
     if (
-        movements.length !== funded.length ||
-        !funded.every((source) =>
+        movements.length !== fundedWallet.length ||
+        !fundedWallet.every((source) =>
             movements.some(
                 (movement) =>
                     movement.client_id === session.client_id &&
@@ -163,7 +164,7 @@ export function verifiedCreditSplit(session, loads, current, expectedCents) {
                         "load_" + source + "_to_machine" &&
                     movement.status === "completed" &&
                     movement.reference ===
-                        (funded.length === 1
+                        (fundedWallet.length === 1 && !hasLocked
                             ? `FUND_LOAD:${load.id}`
                             : `FUND_LOAD:${load.id}:${source}`) &&
                     moneyToCents(movement.amount) ===
@@ -174,6 +175,26 @@ export function verifiedCreditSplit(session, loads, current, expectedCents) {
         )
     )
         fail();
+    if (hasLocked) {
+        const lockedLoad = db
+            .prepare(
+                `SELECT l.session_id, l.client_promotion_id, l.amount_cents, l.state, cp.client_id
+                 FROM promotion_locked_loads l
+                 JOIN client_promotions cp ON cp.id = l.client_promotion_id
+                 WHERE l.fund_load_id = ?`,
+            )
+            .get(load.id);
+        const expectedLockedCents = moneyToCents(load.promotion_locked_amount);
+        if (
+            !lockedLoad ||
+            lockedLoad.client_id !== session.client_id ||
+            lockedLoad.session_id !== session.id ||
+            lockedLoad.state !== "loaded" ||
+            lockedLoad.amount_cents !== expectedLockedCents ||
+            moneyToCents(session.promotion_locked_used) !== expectedLockedCents
+        )
+            fail();
+    }
     const command = db
         .prepare(
             `

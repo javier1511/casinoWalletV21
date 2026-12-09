@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
+import { configureSyntheticOperationsFixture, insert } from './helpers.mjs';
 
 // INTEGRACIÓN en base SQLite NUEVA Y TEMPORAL, nunca en la BD del casino.
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cw-promotions-rules-'));
@@ -21,6 +22,8 @@ const {autoAssignPromotions,assignPromotion}=await import('../src/promotions/pro
 const {refreshClientPromotions}=await import('../src/promotions/promotionExpiration.service.js');
 const {activatePromotion}=await import('../src/promotions/promotionActivation.service.js');
 const {getCurrentDateTime}=await import('../src/utils/dateTime.js');
+const labAdmin=insert(db,'users',{username:'admin-lab-promotions',password:'test-only',role:'admin',created_date:'2026-10-21',created_time:'12:00:00',updated_date:'2026-10-21',updated_time:'12:00:00'});
+configureSyntheticOperationsFixture(db,labAdmin);
 
 const insertDay=db.prepare("INSERT INTO business_days(business_date,opening_time,status,created_date,created_time,updated_date,updated_time) VALUES(?,?,'open','2026-10-21','18:00:00','2026-10-21','18:00:00')");
 const clientInsert=db.prepare(`INSERT INTO clients(nombre,celular,curp,nacimiento,genero,registro,hora,card_uid,category,balance,

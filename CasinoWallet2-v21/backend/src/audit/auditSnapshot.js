@@ -3,10 +3,20 @@ import Database from "better-sqlite3";
 import { databasePath } from "../config/databasePath.js";
 
 const snapshotPath = `${databasePath}.audit.sqlite`;
-const snapshotSchema = fs.readFileSync(new URL("./auditSnapshot.sql", import.meta.url), "utf8");
+const snapshotSchema = fs.readFileSync(new URL("../database/schemaAudit.sql", import.meta.url), "utf8");
+const staticObjects = [...snapshotSchema.matchAll(/CREATE\s+(?:UNIQUE\s+)?(TABLE|INDEX)\s+IF\s+NOT\s+EXISTS\s+([a-z_][a-z0-9_]*)/gi)]
+    .map(([, type, name]) => `${type.toLowerCase()}:${name}`);
 
 export function auditError(status, code, message) {
     return Object.assign(new Error(message), { status, code });
+}
+
+export function initializeAuditSnapshot(database) {
+    const available = new Set(database.prepare("SELECT type || ':' || name FROM sqlite_master WHERE type IN ('table','index')").pluck().all());
+    if (staticObjects.every(name => available.has(name))) return;
+    // Únicamente se crean objetos estáticos faltantes. Las tablas de reportes
+    // versionadas se publican aparte y sus columnas vienen de su perfil seguro.
+    database.transaction(() => database.exec(snapshotSchema)).immediate();
 }
 
 export function openSnapshot(writer = false) {
@@ -19,14 +29,7 @@ export function openSnapshot(writer = false) {
         if (writer) {
             database.pragma("journal_mode = WAL");
             database.pragma("foreign_keys = ON");
-            const initialized = database.prepare(`
-                SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'
-                  AND name IN ('audit_staged_records', 'audit_adjustments', 'audit_report_metadata',
-                    'audit_staged_report_metadata', 'audit_staged_report_rows')
-            `).pluck().get() === 5;
-            if (!initialized) {
-                database.transaction(() => database.exec(snapshotSchema)).immediate();
-            }
+            initializeAuditSnapshot(database);
         }
         return database;
     } catch (error) {

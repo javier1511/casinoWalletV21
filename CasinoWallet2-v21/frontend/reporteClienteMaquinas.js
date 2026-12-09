@@ -13,6 +13,7 @@ import NumberFormatter from "./NumberFormatter.js";
 import DateTimeFormatter from "./DateTimeFormatter.js";
 import ExportCsv from "./ExportCsv.js";
 import { walletNames } from "./WalletNames.js";
+import { clientMachineKpiGroups } from "./ClientMachineIndicators.js";
 import "./PageSession.js";
 const reportPagination = new Pagination();
 const reportCurrency = new CurrencyFormatter();
@@ -61,11 +62,14 @@ const walletDetailsModal = new DetailsModal();
 const timeChart = new ReportChart(document.querySelector("#time-chart"));
 const activityChart = new ReportChart(document.querySelector("#analytics"));
 const form = document.querySelector("#filters");
+const exportButton = document.querySelector("#export");
+exportButton.disabled = true;
 form.elements.startDate.value = "";
 form.elements.endDate.value = "";
 const endpoint = "client-machines";
 let current;
 let page = 1;
+let requestId = 0;
 const metrics = [
     {
         title: "Sesiones",
@@ -131,7 +135,7 @@ const columns = [
         },
     },
     {
-        title: "Tiempo jugado",
+        title: "Tiempo de sesiones cerradas",
         key: "play_time_seconds",
         render: (row) => {
             return duration(row.play_time_seconds);
@@ -154,120 +158,93 @@ const columns = [
         title: "Promoción retirable cargada",
         key: "promotion_withdrawable_loaded",
     },
+    { title: "Zonas de apertura / referencia", key: "zones", value: row => row.zones?.join(" · ") ?? "" },
+    { title: "Sesiones sin zona histórica", key: "legacy_sessions" },
+    { title: "Sesiones completadas", key: "completed" },
+    { title: "Sesiones con giros registrados", key: "games_measured_sessions" },
+    { title: "Sesiones con tiempo verificable", key: "duration_measured_sessions" },
+    { title: "Duración promedio de sesión", key: "average_session_seconds" },
+    { title: "Apostado promedio por cierre", key: "average_wagered" },
+    { title: "Primera sesión del filtro", key: "first_visit" },
 ];
-async function loadReportData() {
-    const dateError = validateReportDates(
-        form.elements.startDate.value,
-        form.elements.endDate.value,
-    );
-    if (dateError) {
-        ui.setStatus(dateError, true);
-        return;
+async function loadReportData(filters = Object.fromEntries(new FormData(form))) {
+    const startValue = filters.startDate;
+    const endValue = filters.endDate;
+    if (startValue || endValue) {
+        const dateError = validateReportDates(startValue, endValue);
+        if (dateError) {
+            ui.setStatus(dateError, true);
+            return;
+        }
     }
     current = null;
+    exportButton.disabled = true;
+    const id = ++requestId;
     ui.setStatus("Consultando indicadores…");
     try {
-        current = await getReportData(endpoint, {
-            ...Object.fromEntries(new FormData(form)),
+        const response = await getReportData(endpoint, {
+            ...filters,
             page,
             pageSize: 25,
         });
-        /* =====================================================
-    RESUMEN Y GRÁFICA
-    Zonas: inventario actual y actividad histórica separada.
-    Clientes: ranking de la página visible, que puede usar
-    el periodo operativo seleccionado.
-    ===================================================== */
-        const rows = current.rows || [];
-        document.querySelector("#summary").replaceChildren();
-        const paresClienteMaquinaIndicator = new IndicatorCard({
-            title: "Pares cliente/máquina",
-            value: reportNumber.format(current.total),
-            description: "En todo el filtro",
-        });
-        paresClienteMaquinaIndicator.render(document.querySelector("#summary"));
-        const mostradosIndicator = new IndicatorCard({
-            title: "Mostrados",
-            value: reportNumber.format(rows.length),
-            description: `Página ${current.page}`,
-        });
-        mostradosIndicator.render(document.querySelector("#summary"));
-        const girosDeLaPaginaIndicator = new IndicatorCard({
-            title: "Giros de la página",
-            value: reportNumber.format(
-                rows.reduce((n, r) => {
-                    return n + Number(r.games || 0);
-                }, 0),
-            ),
-            description: "Sesiones completadas",
-        });
-        girosDeLaPaginaIndicator.render(document.querySelector("#summary"));
-        const tiempoDeJuegoIndicator = new IndicatorCard({
-            title: "Tiempo de juego",
-            value: duration(
-                rows.reduce((n, r) => {
-                    return n + Number(r.play_time_seconds || 0);
-                }, 0),
-            ),
-            description: "De los registros mostrados",
-        });
-        tiempoDeJuegoIndicator.render(document.querySelector("#summary"));
+        if (id !== requestId) return;
+        current = response;
+        const rows = current.rows ?? [];
+        const ranking = current.ranking ?? [];
+        const summaryContainer = document.querySelector("#summary");
+        summaryContainer.replaceChildren();
+        for (const group of clientMachineKpiGroups(current)) {
+            const section = document.createElement("section");
+            const heading = document.createElement("h2");
+            heading.textContent = group.title;
+            const cards = document.createElement("div");
+            cards.className = "ops-kpis";
+            for (const [title, value, description] of group.cards) {
+                new IndicatorCard({ title, value, description }).render(cards);
+            }
+            section.append(heading, cards);
+            summaryContainer.appendChild(section);
+        }
+        document.querySelector("#page-summary").textContent =
+            `Página ${current.page} · ${reportNumber.format(rows.length)} pares mostrados de ${reportNumber.format(current.total)}. Los indicadores de arriba corresponden a todo el filtro.`;
+        const sortMetrics = {
+            visits: { key: "visits", label: "Días de visita" },
+            sessions: { key: "sessions", label: "Sesiones" },
+            games: { key: "games", label: "Giros registrados" },
+            wagered: { key: "wagered", label: "Apostado confirmado", currency: true },
+            play_time: { key: "play_time_seconds", label: "Tiempo de sesiones cerradas", unit: "min" },
+            net: { key: "net", label: "Resultado del casino", currency: true },
+            returned: { key: "returned", label: "Importe devuelto", currency: true },
+        };
+        const rankingMetric = sortMetrics[filters.sort] ?? sortMetrics.visits;
+        const labels = ranking.map(row => `${row.client_name ?? row.client_id} · ${row.machine_name ?? row.machine_id}`);
         activityChart.render({
-            title: "Máquinas preferidas por cliente",
-            description:
-                "Ranking de los registros visibles. Cambia Ordenar por para comparar giros, tiempo o apuestas; utiliza Cliente ID para conocer sus máquinas preferidas históricamente.",
-            labels: rows.map((row) => {
-                return `${row.client_name} · ${row.machine_name}`;
-            }),
-            series: [
-                {
-                    name: "Días de visita",
-                    data: rows.map((row) => {
-                        return Number(row.visits || 0);
-                    }),
-                },
-                {
-                    name: "Sesiones",
-                    data: rows.map((row) => {
-                        return Number(row.sessions || 0);
-                    }),
-                },
-                {
-                    name: "Giros",
-                    data: rows.map((row) => {
-                        return row.games;
-                    }),
-                },
-            ],
-            currency: false,
+            title: "Primeros 10 pares del filtro",
+            description: `Ordenados por ${rankingMetric.label.toLowerCase()}. El ranking considera todo el filtro, independientemente de la página.`,
+            labels,
+            series: [{
+                name: rankingMetric.label,
+                data: ranking.map(row => row[rankingMetric.key] == null ? null : rankingMetric.unit === "min" ? row[rankingMetric.key] / 60 : row[rankingMetric.key]),
+            }],
+            currency: rankingMetric.currency === true,
             horizontal: true,
-            initialVisible: 2,
+            unit: rankingMetric.unit,
+            decimals: rankingMetric.unit ? 1 : 0,
         });
         timeChart.render({
-            title: "Tiempo de juego por cliente y máquina",
-            description:
-                "Minutos de las sesiones liquidadas de esta página. Las fechas corresponden al día operativo.",
-            labels: rows.map((row) => {
-                return `${row.client_name} · ${row.machine_name}`;
-            }),
-            series: [
-                {
-                    name: "Minutos",
-                    data: rows.map((row) => {
-                        if (row.play_time_seconds == null) {
-                            return null;
-                        } else {
-                            return row.play_time_seconds / 60;
-                        }
-                    }),
-                },
-            ],
+            title: "Duración de sesiones del ranking",
+            description: "Minutos de las sesiones cerradas con inicio y fin verificables de los 10 primeros pares.",
+            labels,
+            series: [{
+                name: "Minutos",
+                data: ranking.map(row => row.play_time_seconds == null ? null : row.play_time_seconds / 60),
+            }],
             currency: false,
             horizontal: true,
             unit: "min",
             decimals: 1,
         });
-        /* Renderiza 20 encabezados y 20 campos explícitos. Los textos externos se escapan antes de insertarlos en HTML. */
+        /* Los encabezados conservan el orden de las celdas explícitas. */
         const renderClientMachineRows = (container, data) => {
             container.replaceChildren();
             container.classList.add("explicit-report");
@@ -300,7 +277,7 @@ async function loadReportData() {
                     field: "games",
                 },
                 {
-                    text: "Tiempo jugado",
+                    text: "Tiempo de sesiones cerradas",
                     field: "play_time_seconds",
                 },
                 {
@@ -351,6 +328,14 @@ async function loadReportData() {
                     text: "Promoción retirable cargada",
                     field: "promotion_withdrawable_loaded",
                 },
+                { text: "Zonas de apertura / referencia", field: "zones" },
+                { text: "Sesiones sin zona histórica", field: "legacy_sessions" },
+                { text: "Sesiones completadas", field: "completed" },
+                { text: "Sesiones con giros registrados", field: "games_measured_sessions" },
+                { text: "Sesiones con tiempo verificable", field: "duration_measured_sessions" },
+                { text: "Duración promedio de sesión", field: "average_session_seconds" },
+                { text: "Apostado promedio por cierre", field: "average_wagered" },
+                { text: "Primera sesión del filtro", field: "first_visit" },
                 {
                     text: "Carteras",
                     field: "",
@@ -465,47 +450,44 @@ async function loadReportData() {
 <p class="explicit-report__cell">${escapeReportText(reportCurrency.format(item.promotion_loaded))}</p>
 <p class="explicit-report__cell">${escapeReportText(reportCurrency.format(item.courtesy_loaded))}</p>
 <p class="explicit-report__cell">${escapeReportText(reportCurrency.format(item.promotion_withdrawable_loaded))}</p>
-<div class="explicit-report__cell" data-cell="18"></div>
-<div class="explicit-report__cell" data-cell="19"></div>
+<p class="explicit-report__cell">${escapeReportText(item.zones?.join(" · ") || "Sin registrar")}</p>
+<p class="explicit-report__cell">${escapeReportText(reportNumber.format(item.legacy_sessions))}</p>
+<p class="explicit-report__cell">${escapeReportText(reportNumber.format(item.completed))}</p>
+<p class="explicit-report__cell">${escapeReportText(reportNumber.format(item.games_measured_sessions))}</p>
+<p class="explicit-report__cell">${escapeReportText(reportNumber.format(item.duration_measured_sessions))}</p>
+<p class="explicit-report__cell">${escapeReportText(duration(item.average_session_seconds))}</p>
+<p class="explicit-report__cell">${escapeReportText(reportCurrency.format(item.average_wagered))}</p>
+<p class="explicit-report__cell">${escapeReportText(reportDateTime.format(item.first_visit))}</p>
+<div class="explicit-report__cell" data-cell="wallets"></div>
+<div class="explicit-report__cell" data-cell="sessions"></div>
 `;
-                const detail18 = renderCell19(item);
-                const detailContainer18 =
-                    rowContainer.querySelector('[data-cell="18"]');
-                if (detail18 instanceof Node) {
-                    detailContainer18.appendChild(detail18);
-                } else {
-                    detailContainer18.textContent = detail18 ?? "Sin registro";
-                }
+                rowContainer.querySelector('[data-cell="wallets"]').appendChild(renderCell19(item));
                 const _reportLink = document.createElement("a");
                 _reportLink.textContent = "Ver expediente";
                 _reportLink.className = "ops-link";
-                _reportLink.href = `./machineSessions.html?clientId=${item.client_id}&machineId=${item.machine_id}`;
-                const detail19 = _reportLink;
-                const detailContainer19 =
-                    rowContainer.querySelector('[data-cell="19"]');
-                if (detail19 instanceof Node) {
-                    detailContainer19.appendChild(detail19);
-                } else {
-                    detailContainer19.textContent = detail19 ?? "Sin registro";
-                }
+                const sessionFilters = new URLSearchParams({ clientId: item.client_id, machineId: item.machine_id });
+                if (filters.status && filters.status !== "all") sessionFilters.set("status", filters.status);
+                _reportLink.href = `./machineSessions.html?${sessionFilters}`;
+                rowContainer.querySelector('[data-cell="sessions"]').appendChild(_reportLink);
                 container.appendChild(rowContainer);
             });
         };
         renderClientMachineRows(document.querySelector("#rows"), rows);
+        exportButton.disabled = rows.length === 0;
         document.querySelector("#report-note").textContent = current.note;
         reportPagination.render(
             document.querySelector("#pager"),
             current,
             (next) => {
                 page = next;
-                loadReportData();
+                loadReportData(filters);
             },
         );
         ui.setStatus(
             `Consulta ${reportDateTime.format(current.generatedAt)} · Importes liquidados excluyen sesiones pendientes`,
         );
     } catch (error) {
-        ui.setStatus(error.message, true);
+        if (id === requestId) ui.setStatus(error.message, true);
     }
 }
 form.addEventListener("submit", (event) => {
@@ -513,7 +495,7 @@ form.addEventListener("submit", (event) => {
     page = 1;
     loadReportData();
 });
-document.querySelector("#export").addEventListener("click", () => {
+exportButton.addEventListener("click", () => {
     if (!current) {
         return;
     }

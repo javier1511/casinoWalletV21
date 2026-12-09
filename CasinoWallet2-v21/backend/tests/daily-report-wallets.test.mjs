@@ -18,7 +18,6 @@ const { getSalesByDate } = await import("../src/controllers/transacciones.contro
 after(() => {
     db.close();
     fs.unlinkSync(filename);
-    fs.unlinkSync(path.join(directory, "gateway-registry.sqlite"));
     fs.rmdirSync(directory);
 });
 

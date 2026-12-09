@@ -1,6 +1,7 @@
 import { revokeBrowserSession } from "../security/browserSession.js";
 import { reauthenticate, verifyAccountToken } from "../security/sessionAuth.js";
 import { limitRequests } from "../security/sessionAuth.js";
+import { getEffectivePermissionsForRole } from "../security/rolePermissions.service.js";
 import { Router } from "express";
 const router = Router();
 import {
@@ -17,8 +18,6 @@ import { ROLES } from "../config/roles.js";
 router.post("/signin", limitRequests("signin", 10), signIn);
 router.post(
     "/signup",
-    verifyAccountToken,
-    allowRoles(ROLES.ADMIN),
     checkRolesExisted,
     checkDuplicateUsername,
     signUp,
@@ -27,6 +26,7 @@ router.get("/session", verifyAccountToken, (req, res) => {
     return res.json({
         ok: true,
         user: req.user,
+        permissions: getEffectivePermissionsForRole(req.user?.role),
         csrfToken: req.browserSession?.csrfToken,
         expiresAt: req.browserSession?.expiresAt,
         idleExpiresAt: req.browserSession?.idleExpiresAt,

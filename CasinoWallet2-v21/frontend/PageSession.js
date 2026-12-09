@@ -1,5 +1,6 @@
 import { loadSession } from "./ApiFetch.js";
-import { homeForRole, userCreationRoles } from "./RoleHome.js";
+import { canAccessPage, homeForRole } from "./RoleHome.js";
+import { mountOperationReadiness } from "./OperationReadiness.js";
 import {
     auditReportPages,
     canViewAuditReportPage,
@@ -14,18 +15,19 @@ try {
     throw new Error("SESSION_REQUIRED");
 }
 const { role } = session.user;
+const permissions = Array.isArray(session.permissions) ? session.permissions : [];
 const address = new URL(location.href);
 const page = location.pathname.split("/").at(-1);
-const isAuditAdminPage = ["auditoria.html", "auditoriaAdmin.html"].includes(page);
 const auditRole = role === "auditor" || role === "superadmin";
 const canViewReports = canViewAuditReportPage(role, page);
+
 if (
-    (auditRole && page !== "cuenta.html" && !canViewReports && !(role === "superadmin" && isAuditAdminPage)) ||
-    (auditReportPages.has(page) && address.searchParams.get("base") === "B" && !canViewReports) ||
-    ((isAuditAdminPage || page === "comprobantes.html") && role !== "superadmin") ||
-    (page === "registroEmpleados.html" && !userCreationRoles.includes(role))
+    !canAccessPage(role, page, address.searchParams, permissions) ||
+    (auditReportPages.has(page) && address.searchParams.get("base") === "B" && !canViewReports)
 ) {
-    location.replace(homeForRole(role));
+    const destination = homeForRole(role, permissions);
+    const targetPage = destination.replace(/^\.\//, "").split("?")[0];
+    location.replace(targetPage === page ? "./cuenta.html" : destination);
     // Detiene la entrada de la página anterior durante el cambio de ubicación.
     await new Promise(() => {});
 }
@@ -34,6 +36,7 @@ if (auditRole && address.searchParams.has("base")) {
     history.replaceState(history.state, "", address);
 }
 configureReportSource(role, address);
+mountOperationReadiness(role, page);
 let lastActivityCheck = Date.now();
 const refreshOnActivity = () => {
     if (Date.now() - lastActivityCheck < 60000) {

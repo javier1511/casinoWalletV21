@@ -1,13 +1,13 @@
 import { Router } from "express";
 import {
     verifyToken,
-    allowRoles,
     reauthenticate,
     limitRequests,
 } from "./sessionAuth.js";
+import { requirePermission } from "./rolePermissions.service.js";
 import { cardStatus, enableCard, revokeCard } from "./cardSecurity.js";
 const router = Router();
-router.use(verifyToken, allowRoles("admin", "user", "moderator"));
+router.use(verifyToken, requirePermission("cards_security"));
 const handle = (action) => {
     return (req, res) => {
         try {
@@ -35,7 +35,6 @@ router.get(
 // No se pide al cliente ni se usa en la lectura normal de la máquina.
 router.put(
     "/:id/enable",
-    allowRoles("admin", "moderator"),
     limitRequests("enableCard", 10),
     reauthenticate,
     handle((req) => {
@@ -44,7 +43,6 @@ router.put(
 );
 router.put(
     "/:id/revoke",
-    allowRoles("admin", "moderator"),
     limitRequests("revokeCard", 10),
     reauthenticate,
     handle((req) => {

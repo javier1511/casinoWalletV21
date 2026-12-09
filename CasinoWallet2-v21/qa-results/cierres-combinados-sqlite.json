@@ -1,0 +1,31 @@
+{
+  "name": "cierres-combinados-sqlite",
+  "cases": 564,
+  "passed": 564,
+  "failed": 0,
+  "groups": {
+    "matriz-cierres": {
+      "cases": 558,
+      "passed": 558,
+      "failed": 0
+    },
+    "reglas-ganancias-reutilizadas": {
+      "cases": 1,
+      "passed": 1,
+      "failed": 0
+    },
+    "fallos-multicartera": {
+      "cases": 3,
+      "passed": 3,
+      "failed": 0
+    },
+    "caducidad-durante-sesion": {
+      "cases": 2,
+      "passed": 2,
+      "failed": 0
+    }
+  },
+  "failures": [],
+  "startedAt": "2026-12-01T02:19:53.290Z",
+  "finishedAt": "2026-12-01T02:20:10.760Z"
+}

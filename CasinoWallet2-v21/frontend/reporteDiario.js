@@ -40,7 +40,7 @@ const reportTitleClass = new Title({
 });
 reportTitleClass.render(reportTextContainer);
 const ReportSubtitleClass = new TextContent({
-    parraf: "Los depósitos muestran los importes con desglose de custodia. Las apuestas, el capital consumido y los premios por cartera corresponden a sesiones liquidadas.",
+    parraf: "Los depósitos muestran el desglose de custodia. Los retiros distinguen devolución, premio, retenciones y pago neto. Los abonos de origen de los retiros son importes de referencia del historial. Las apuestas y premios por cartera corresponden a sesiones liquidadas.",
     className: "report-subtitle",
 });
 ReportSubtitleClass.render(reportTextContainer);

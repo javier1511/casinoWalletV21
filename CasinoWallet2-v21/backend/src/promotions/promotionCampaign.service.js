@@ -1,6 +1,9 @@
 import db from "../database/db.js";
 import { getCurrentDateTime } from "../utils/dateTime.js";
-import { calculateCampaignDeadline } from "./promotionValidity.service.js";
+import {
+    calculateCampaignDeadline,
+    calculateCampaignStart,
+} from "./promotionValidity.service.js";
 
 /* =========================================================
    RELOJ ÚNICO DE LA CAMPAÑA
@@ -200,7 +203,8 @@ export const campaignAllowsNewFunds = (promotion) => {
         .prepare(
             `
         SELECT
-            business_date
+            business_date,
+            created_date
         FROM
             business_days
         WHERE
@@ -212,12 +216,16 @@ export const campaignAllowsNewFunds = (promotion) => {
         `,
         )
         .get();
+    const hasTimeWindow = Boolean(
+        state.campaign?.valid_from_time || state.campaign?.valid_until_time,
+    );
     return (
         !state.expired &&
         state.campaign?.status === "active" &&
         Boolean(day) &&
         day.business_date >= state.campaign.valid_from_date &&
         day.business_date <= state.campaign.valid_until_date &&
+        (!hasTimeWindow || clock.date >= day.created_date) &&
         campaignHasStarted(state.campaign, clock)
     );
 };
@@ -285,8 +293,8 @@ export const getExpirationStamp = (promotion) => {
     };
 };
 
-/* La hora inicial sólo se aplica al primer día de campaña. Una jornada
-   que sigue abierta después de medianoche no vuelve a bloquear el inicio. */
+/* La hora inicial sólo se aplica al primer día de campaña usando la misma
+   política centralizada de calculateCampaignStart que campaignEventClock. */
 export const campaignHasStarted = (campaign, clock = getCurrentDateTime()) => {
     if (!campaign.valid_from_time) {
         return true;
@@ -296,7 +304,9 @@ export const campaignHasStarted = (campaign, clock = getCurrentDateTime()) => {
             `
         SELECT
             business_date,
-            created_date
+            created_date,
+            created_time,
+            opening_time
         FROM
             business_days
         WHERE
@@ -317,7 +327,9 @@ export const campaignHasStarted = (campaign, clock = getCurrentDateTime()) => {
     if (day.business_date < campaign.valid_from_date) {
         return false;
     }
-    return (
-        clock.date > day.created_date || clock.time >= campaign.valid_from_time
-    );
+    const start = calculateCampaignStart({ campaign, businessDay: day });
+    if (!start) {
+        return true;
+    }
+    return `${clock.date} ${clock.time}` >= `${start.date} ${start.time}`;
 };

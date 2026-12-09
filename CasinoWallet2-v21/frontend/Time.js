@@ -18,10 +18,14 @@ class Time {
         this.timeValue.textContent = currentTime;
     }
     getDateTime() {
+        const now = new Date();
         return {
-            today: new Date().toLocaleDateString("en-GB"),
-            currentTime: new Date().toLocaleTimeString("es-MX", {
+            today: now.toLocaleDateString("en-GB", {
+                timeZone: "America/Mexico_City",
+            }),
+            currentTime: now.toLocaleTimeString("es-MX", {
                 hour12: false,
+                timeZone: "America/Mexico_City",
             }),
         };
     }
@@ -30,6 +34,10 @@ class Time {
         dateContainer.appendChild(this.dateValue);
         timeContainer.appendChild(this.timeLabel);
         timeContainer.appendChild(this.timeValue);
+        if (!this.timer) {
+            this.update();
+            this.timer = window.setInterval(() => this.update(), 1000);
+        }
     }
 }
 export default Time;

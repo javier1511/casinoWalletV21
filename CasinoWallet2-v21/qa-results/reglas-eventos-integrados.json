@@ -1,0 +1,21 @@
+{
+  "name": "reglas-eventos-integrados",
+  "cases": 4,
+  "passed": 4,
+  "failed": 0,
+  "groups": {
+    "evento-cierre": {
+      "cases": 3,
+      "passed": 3,
+      "failed": 0
+    },
+    "evento-promocion-completada": {
+      "cases": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "failures": [],
+  "startedAt": "2026-12-01T02:20:11.085Z",
+  "finishedAt": "2026-12-01T02:20:11.252Z"
+}

@@ -90,6 +90,10 @@ export function mergeSasTelemetry(
                 : (prior.online ?? false),
         sasAddress: nextAddress,
         doorOpen: sas.doorOpen ?? prior.doorOpen ?? null,
+        // El valor histórico puede conservarse para la interfaz. Una
+        // respuesta explícitamente desconocida invalida su observación actual.
+        doorObservedAt: typeof sas.doorOpen === "boolean" ? receivedAt :
+            sas.doorOpen === null ? null : prior.doorObservedAt ?? null,
         lastSeenAt: sas.lastSeenAt ?? prior.lastSeenAt ?? null,
         meters,
         gameDenomination,

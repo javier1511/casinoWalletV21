@@ -674,9 +674,9 @@ const releaseLockedWinnings = ({ id, amount }) => {
             `
         UPDATE client_promotions
         SET
-            locked_winnings_amount = locked_winnings_amount - @amount,
-            released_winnings_amount = released_winnings_amount + @amount,
-            withdrawable_amount = withdrawable_amount + @amount,
+            locked_winnings_amount = ROUND(locked_winnings_amount - @amount, 2),
+            released_winnings_amount = ROUND(released_winnings_amount + @amount, 2),
+            withdrawable_amount = ROUND(withdrawable_amount + @amount, 2),
             winnings_status = CASE
                 WHEN locked_winnings_amount - @amount <= 0.009 THEN 'released'
                 ELSE 'locked'
@@ -921,9 +921,9 @@ const markExpired = ({ id, forfeit_withdrawable_amount = 0 }) => {
             expired_remaining_amount = remaining_amount,
             expired_withdrawable_amount = @expired_withdrawable_amount,
             remaining_amount = 0,
-            withdrawable_amount = withdrawable_amount - @expired_withdrawable_amount,
-            forfeited_winnings_amount = forfeited_winnings_amount + @locked_forfeit,
-            locked_winnings_amount = locked_winnings_amount - @locked_forfeit,
+            withdrawable_amount = ROUND(withdrawable_amount - @expired_withdrawable_amount, 2),
+            forfeited_winnings_amount = ROUND(forfeited_winnings_amount + @locked_forfeit, 2),
+            locked_winnings_amount = ROUND(locked_winnings_amount - @locked_forfeit, 2),
             winnings_status = CASE
                 WHEN @locked_forfeit > 0 THEN 'forfeited'
                 ELSE winnings_status

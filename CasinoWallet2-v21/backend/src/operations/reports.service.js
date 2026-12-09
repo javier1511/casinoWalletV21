@@ -2,6 +2,8 @@ import db from "../audit/auditReportContext.js";
 import { dateRange, pagination, money, positiveId } from "./filters.js";
 import { sessionFilter, sessionJoins } from "./sessions.repository.js";
 import { readJson } from "./telemetry.service.js";
+import { machineOperationalAlert } from "./machineAlert.service.js";
+import { observedMeterMetrics } from "./telemetrySnapshot.js";
 const zoneName =
     "CASE WHEN ctx.session_id IS NOT NULL THEN COALESCE(NULLIF(ctx.zone,''),'Sin zona') ELSE COALESCE(NULLIF(m.zone,''),'Sin zona') END";
 const loaded =
@@ -9,29 +11,25 @@ const loaded =
 const settled = (column) => {
     return `COALESCE(SUM(CASE WHEN s.status='completed' THEN s.${column} ELSE 0 END),0)`;
 };
+const sessionSeconds = `(julianday(s.ended_date || ' ' || s.ended_time)
+    - julianday(s.started_date || ' ' || s.started_time)) * 86400`;
+const validDuration = `s.status='completed' AND (${sessionSeconds}) >= 0`;
 const commonTotals = `COUNT(*) AS sessions, COUNT(DISTINCT s.client_id) AS clients,
-  SUM(CASE WHEN s.status='active' THEN 1 ELSE 0 END) AS active,
-  SUM(CASE WHEN s.status<>'completed' THEN 1 ELSE 0 END) AS unsettled,
+  COUNT(DISTINCT s.machine_id) AS historical_machines,
+  COUNT(DISTINCT s.business_date) AS days,
+  COUNT(CASE WHEN s.status='active' THEN 1 END) AS active,
+  COUNT(CASE WHEN s.status='completed' THEN 1 END) AS completed,
+  COUNT(CASE WHEN s.status<>'completed' THEN 1 END) AS unsettled,
   COALESCE(SUM(${loaded}),0) AS loaded,
   ${settled("coin_in_amount")} AS wagered, ${settled("coin_out_amount")} AS won,
   ${settled("machine_win")} AS net, ${settled("cashout_amount")} AS returned,
-  ${settled("games_played_delta")} AS games,
-  /* Tiempo jugado: sólo cierres completos con inicio y fin.
-     Un registro sin ambos extremos no se interpreta como cero
-     confirmado de juego en los expedientes individuales. */
-  COALESCE(ROUND(SUM(
-    CASE WHEN s.status='completed'
-      AND s.started_date IS NOT NULL
-      AND s.started_time IS NOT NULL
-      AND s.ended_date IS NOT NULL
-      AND s.ended_time IS NOT NULL
-    THEN MAX(0,
-      (julianday(s.ended_date || ' ' || s.ended_time)
-       - julianday(s.started_date || ' ' || s.started_time)) * 86400)
-    ELSE 0 END
-  )),0) AS play_time_seconds,
+  CASE WHEN COUNT(*)=0 THEN 0 ELSE SUM(CASE WHEN s.status='completed' THEN s.games_played_delta END) END AS games,
+  COUNT(CASE WHEN s.status='completed' AND s.games_played_delta IS NOT NULL THEN 1 END) AS games_measured_sessions,
+  /* Tiempo de sesión cerrada sólo cuando ambos extremos son válidos. */
+  CASE WHEN COUNT(*)=0 THEN 0 ELSE ROUND(SUM(CASE WHEN ${validDuration} THEN ${sessionSeconds} END)) END AS play_time_seconds,
+  COUNT(CASE WHEN ${validDuration} THEN 1 END) AS duration_measured_sessions,
   COALESCE(SUM(pending.total),0) AS pending,
-  SUM(CASE WHEN r.status='needs_review' THEN 1 ELSE 0 END) AS review,
+  COUNT(CASE WHEN r.status='needs_review' THEN 1 END) AS review,
   ${["balance", "promotion", "courtesy", "promotion_withdrawable"]
       .map((source) => {
           return `
@@ -51,7 +49,7 @@ const commonTotals = `COUNT(*) AS sessions, COUNT(DISTINCT s.client_id) AS clien
     (SELECT a.returned_cents / 100.0 FROM promotion_replay_session_activity a
      WHERE a.session_id=s.id AND a.status='settled') ELSE 0 END), 0)
       AS promotion_locked_returned,
-  SUM(CASE WHEN ctx.session_id IS NULL THEN 1 ELSE 0 END) AS legacy_sessions`;
+  COUNT(CASE WHEN ctx.session_id IS NULL THEN 1 END) AS legacy_sessions`;
 export function registrationReport(query) {
     const range = dateRange(query);
     // La cohorte siempre se filtra por fecha operativa de registro.
@@ -233,125 +231,78 @@ export function registrationReport(query) {
         generatedAt: new Date().toISOString(),
     };
 }
-export function zoneReport(query) {
-    const filter = sessionFilter(query);
-    const history = db
-        .prepare(
-            `
-        SELECT
-            ${zoneName} AS zone,
-            ${commonTotals} ${sessionJoins} ${filter.sql}
-        GROUP BY
-            ${zoneName}
-        `,
-        )
-        .all(...filter.values);
-    // El inventario es actual. El rendimiento utiliza la zona capturada al abrir la sesión.
-    const inventory = db
-        .prepare(
-            `
-        SELECT
-            m.id,
-            m.name,
-            COALESCE(NULLIF(m.zone, ''), 'Sin zona') AS zone,
-            m.status,
-            m.sas_online,
-            g.connection_status,
-            g.last_seen_at,
-            t.payload_json,
-            EXISTS (
-                SELECT
-                    1
-                FROM
-                    machine_sessions s
-                WHERE
-                    s.machine_id = m.id
-                    AND s.status = 'active'
-            ) AS occupied
-        FROM
-            machines m
-            LEFT JOIN gateways g ON g.id = m.gateway_id
-            LEFT JOIN machine_telemetry t ON t.machine_id = m.id
-        `,
-        )
-        .all();
-    const result = new Map(
-        history.map((row) => {
-            return [
-                row.zone,
-                {
-                    ...row,
-                    machines: 0,
-                    connected: 0,
-                    occupied: 0,
-                    stale: 0,
-                    credit: 0,
-                    creditVerified: 0,
-                },
-            ];
-        }),
-    );
-    for (const machine of inventory) {
-        if (query.zone && machine.zone !== query.zone) {
-            continue;
-        }
-        if (query.machineId && machine.id !== Number(query.machineId)) {
-            continue;
-        }
-        if (!result.has(machine.zone)) {
-            result.set(machine.zone, {
-                zone: machine.zone,
-                sessions: 0,
-                clients: 0,
-                active: 0,
-                unsettled: 0,
-                loaded: 0,
-                wagered: 0,
-                won: 0,
-                net: 0,
-                returned: 0,
-                games: 0,
-                play_time_seconds: 0,
-                pending: 0,
-                review: 0,
-                legacy_sessions: 0,
-                machines: 0,
-                connected: 0,
-                occupied: 0,
-                stale: 0,
-                credit: 0,
-                creditVerified: 0,
-            });
-        }
-        const zone = result.get(machine.zone);
-        zone.machines++;
-        const age = Date.now() - Date.parse(machine.last_seen_at);
-        const fresh =
-            machine.connection_status === "online" &&
-            machine.sas_online &&
-            age >= 0 &&
-            age < 90000;
-        zone.connected += fresh ? 1 : 0;
-        zone.stale += fresh ? 0 : 1;
-        zone.occupied += machine.occupied ? 1 : 0;
-        const telemetry = readJson(machine.payload_json);
-        const creditAge = Date.now() - Date.parse(telemetry?.credit?.updatedAt);
-        if (
-            fresh &&
-            telemetry?.credit?.verified &&
-            creditAge >= 0 &&
-            creditAge < 60000
-        ) {
-            zone.credit += telemetry.credit.totalCents / 100;
-            zone.creditVerified++;
+function historicalTotals(filter) {
+    return db.prepare(`SELECT ${commonTotals} ${sessionJoins} ${filter.sql}`).get(...filter.values);
+}
+
+function inventoryTotals(rows) {
+    const totals = {
+        machines: rows.length, connected: 0, occupied: 0, stale: 0,
+        available: 0, operationalOccupied: 0, offline: 0, outOfService: 0,
+        attention: 0, requiresAttention: 0, reviews: 0, persistentAlerts: 0,
+        pendingLoadCount: 0, pendingLoadAmount: 0, pendingCashouts: 0,
+        credit: null, creditVerified: 0,
+    };
+    const fields = { available: "available", occupied: "operationalOccupied", offline: "offline", out_of_service: "outOfService", attention: "attention" };
+    for (const machine of rows) {
+        totals.connected += Number(machine.connected);
+        totals.stale += Number(!machine.connected);
+        totals.occupied += Number(machine.occupied);
+        totals[fields[machine.operationalState]]++;
+        totals.requiresAttention += Number(machine.requiresAttention);
+        for (const field of ["reviews", "persistentAlerts", "pendingLoadCount", "pendingLoadAmount", "pendingCashouts"]) totals[field] += machine[field];
+        if (machine.creditFresh) {
+            totals.credit = (totals.credit ?? 0) + machine.telemetry.credit.totalCents / 100;
+            totals.creditVerified++;
         }
     }
     return {
-        rows: [...result.values()].sort((a, b) => {
-            return b.net - a.net;
-        }),
-        generatedAt: new Date().toISOString(),
-        note: "Rendimiento: sesiones completadas del día operativo filtrado. Inventario y ocupación: situación actual. Las sesiones anteriores a esta versión conservan zona actual como referencia, no como historia probada. Clientes únicos por zona no se suman entre zonas.",
+        ...totals,
+        occupancyPercent: totals.machines ? money(100 * totals.occupied / totals.machines) : null,
+        pendingLoadAmount: money(totals.pendingLoadAmount),
+        credit: totals.credit == null ? null : money(totals.credit),
+    };
+}
+
+export function zoneReport(query) {
+    const inventoryOnly = query.inventoryOnly === "1" || query.inventoryOnly === true;
+    const machineId = query.machineId ? positiveId(query.machineId, "machineId") : null;
+    const selectedZone = query.zone ? String(query.zone).slice(0, 100) : null;
+    const now = Date.now();
+    const inventory = roomHealthRows(now);
+    const current = inventory.filter(machine => (!selectedZone || machine.zone === selectedZone) && (!machineId || machine.id === machineId));
+    const currentZones = new Map();
+    for (const machine of current) {
+        if (!currentZones.has(machine.zone)) currentZones.set(machine.zone, []);
+        currentZones.get(machine.zone).push(machine);
+    }
+    const inventoryRows = [...currentZones].map(([zone, machines]) => ({ zone, ...inventoryTotals(machines) }));
+    const filter = inventoryOnly ? null : sessionFilter(query);
+    const historyRows = filter ? db.prepare(`
+        SELECT ${zoneName} AS zone, ${commonTotals} ${sessionJoins} ${filter.sql}
+        GROUP BY ${zoneName} ORDER BY net DESC, zone
+    `).all(...filter.values) : [];
+    const history = filter ? historicalTotals(filter) : null;
+    const range = filter ? dateRange(query, false) : null;
+    const candidateRange = range ? {
+        start: new Date(Date.parse(range.start) - range.days * 86400000).toISOString().slice(0, 10),
+        end: new Date(Date.parse(range.start) - 86400000).toISOString().slice(0, 10),
+        days: range.days,
+    } : null;
+    const previousRange = candidateRange && /^\d{4}-\d{2}-\d{2}$/.test(candidateRange.start) && /^\d{4}-\d{2}-\d{2}$/.test(candidateRange.end) ? candidateRange : null;
+    const previous = previousRange ? historicalTotals(sessionFilter({ ...query, startDate: previousRange.start, endDate: previousRange.end })) : null;
+    const emptyHistory = historicalTotals({ sql: " WHERE 1=0", values: [] });
+    const result = new Map(historyRows.map(row => [row.zone, { ...row, ...inventoryTotals([]) }]));
+    for (const row of inventoryRows) result.set(row.zone, { ...(result.get(row.zone) ?? emptyHistory), ...row });
+    return {
+        rows: [...result.values()].sort((a, b) => b.net - a.net || a.zone.localeCompare(b.zone)),
+        historyRows,
+        inventoryRows,
+        machineRows: zoneMachineRows(current, now),
+        availableZones: [...new Set([...inventory.map(row => row.zone), ...historyRows.map(row => row.zone)])].sort(),
+        summary: { history, current: inventoryTotals(current), previous, previousRange },
+        generatedAt: new Date(now).toISOString(),
+        note: "Los resultados históricos usan la zona capturada al abrir la sesión. Sin registro histórico se muestra la zona actual como referencia. Los clientes únicos totales se cuentan una vez para todo el filtro. El inventario, ocupación y estado se refieren al momento de consulta; la ocupación es la proporción de máquinas con sesión activa sobre el inventario actual.",
     };
 }
 export function clientMachineReport(query) {
@@ -367,6 +318,8 @@ export function clientMachineReport(query) {
             ) AS client_name,
             ${commonTotals},
             COUNT(DISTINCT s.business_date) AS visits,
+            MIN(s.created_at) AS first_visit,
+            json_group_array(DISTINCT ${zoneName}) AS zones_json,
             MAX(s.created_at) AS last_visit ${sessionJoins} ${filter.sql}
         GROUP BY
             s.client_id,
@@ -377,19 +330,27 @@ export function clientMachineReport(query) {
       Permite consultar historial completo sin fechas y elegir
      la métrica. Se usa lista blanca, nunca SQL de req.query.
   ========================================================= */
+    const sortMap = {
+        visits: "visits DESC",
+        sessions: "sessions DESC",
+        games: "games DESC",
+        wagered: "wagered DESC",
+        play_time: "play_time_seconds DESC",
+        net: "net DESC",
+        returned: "returned DESC",
+    };
     const orderBy =
-        {
-            visits: "visits DESC",
-            sessions: "sessions DESC",
-            games: "games DESC",
-            wagered: "wagered DESC",
-            play_time: "play_time_seconds DESC",
-        }[query.sort] || "visits DESC";
-    const rows = db
-        .prepare(
-            `${group} ORDER BY ${orderBy},s.client_id,s.machine_id LIMIT ? OFFSET ?`,
-        )
-        .all(...filter.values, page.size, page.offset);
+        query.sort && Object.hasOwn(sortMap, query.sort)
+            ? sortMap[query.sort]
+            : "visits DESC";
+    const ordered = db.prepare(`${group} ORDER BY ${orderBy},s.client_id,s.machine_id LIMIT ? OFFSET ?`);
+    const formatRows = rows => rows.map(({ zones_json, ...row }) => ({
+        ...row,
+        zones: (readJson(zones_json, []) ?? []).sort(),
+        average_session_seconds: row.duration_measured_sessions ? Math.round(row.play_time_seconds / row.duration_measured_sessions) : null,
+        average_wagered: row.completed ? money(row.wagered / row.completed) : null,
+    }));
+    const rows = formatRows(ordered.all(...filter.values, page.size, page.offset));
     const total = db
         .prepare(
             `
@@ -400,16 +361,106 @@ export function clientMachineReport(query) {
         `,
         )
         .get(...filter.values).n;
+    const ranking = page.page === 1 && page.size >= 10 ? rows.slice(0, 10) : formatRows(ordered.all(...filter.values, 10, 0));
     return {
         rows,
+        ranking,
         total,
+        summary: { ...historicalTotals(filter), pairs: total },
         page: page.page,
         pageSize: page.size,
         generatedAt: new Date().toISOString(),
-        note: "Cargado no equivale a apostado ni a pérdida. Apuestas, premios y resultado incluyen únicamente sesiones completadas. Las sesiones abiertas y pendientes se muestran por separado. El desglose conserva las cuatro carteras.",
+        note: "El importe cargado y el importe apostado son conceptos distintos. Apuestas, premios y resultado corresponden a sesiones completadas. El total del filtro cuenta clientes y máquinas distintos, independientemente de la página. El tiempo y los giros incluyen sólo sesiones con datos registrados; las zonas históricas se toman de la apertura, con la zona actual como referencia cuando falta la instantánea.",
     };
 }
-export function roomHealth() {
+function reportTimestamp(value) {
+    // SQLite CURRENT_TIMESTAMP is UTC even when the host uses a local timezone.
+    return typeof value === "string" && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(value)
+        ? Date.parse(value.replace(" ", "T") + "Z") : Date.parse(value);
+}
+
+function ageSeconds(value, now) {
+    const timestamp = reportTimestamp(value);
+    return Number.isFinite(timestamp) && timestamp <= now ? Math.floor((now - timestamp) / 1000) : null;
+}
+
+/* Una lectura para todas las sesiones abiertas, sin consultas N+1 por máquina.
+ * Sólo publica los indicadores explícitos del reporte: ni UID ni carteras
+ * personales. La consulta también utiliza la proyección autorizada de B. */
+function zoneMachineRows(inventory, now) {
+    if (!inventory.length) return [];
+    const sessions = db.prepare(`
+        SELECT s.id, s.machine_id, s.client_id, s.created_at,
+            TRIM(c.nombre || ' ' || COALESCE(c.primer_apellido,'') || ' ' || COALESCE(c.segundo_apellido,'')) AS client_name,
+            ${loaded} AS loaded, s.coin_in_start, s.coin_out_start, s.games_played_start,
+            ctx.accounting_json
+        FROM machine_sessions s
+        LEFT JOIN clients c ON c.id=s.client_id
+        LEFT JOIN session_operating_context ctx ON ctx.session_id=s.id AND ctx.session_created_at=s.created_at
+        WHERE s.status='active'
+    `).all();
+    const byMachine = new Map();
+    for (const session of sessions) {
+        if (byMachine.has(session.machine_id)) byMachine.set(session.machine_id, null);
+        else byMachine.set(session.machine_id, session);
+    }
+    return inventory.map(machine => {
+        // No atribuir lecturas o un cliente cuando existan sesiones ambiguas.
+        const session = machine.active_sessions === 1 ? byMachine.get(machine.id) : null;
+        let activeSession = null;
+        if (session) {
+            const meters = machine.telemetry?.meters;
+            const meterAge = ageSeconds(meters?.updatedAt, now);
+            const meterTimestamp = reportTimestamp(meters?.updatedAt);
+            const startedTimestamp = reportTimestamp(session.created_at);
+            const recent = machine.connected && meterAge !== null && meterAge < 90 &&
+                Number.isFinite(startedTimestamp) && meterTimestamp >= startedTimestamp;
+            const openingAccounting = readJson(session.accounting_json);
+            const currentAccounting = machine.telemetry?.accounting;
+            const accountingAge = ageSeconds(currentAccounting?.updatedAt, now);
+            const metrics = recent ? observedMeterMetrics({
+                session, meters, openingAccounting, currentAccounting,
+                currentFresh: accountingAge !== null && accountingAge < 90 &&
+                    reportTimestamp(currentAccounting?.updatedAt) >= startedTimestamp,
+            }) : null;
+            const provisionalAmounts = ["provisional", "provisional_opening_unit"].includes(metrics?.status);
+            activeSession = {
+                id: session.id,
+                clientId: session.client_id,
+                clientName: session.client_name || null,
+                startedAt: Number.isFinite(startedTimestamp) ? new Date(startedTimestamp).toISOString() : null,
+                durationSeconds: ageSeconds(session.created_at, now),
+                loaded: session.loaded == null || !Number.isFinite(session.loaded) ? null : money(session.loaded),
+                wagered: provisionalAmounts ? metrics.amountWagered : null,
+                won: provisionalAmounts ? metrics.amountWon : null,
+                games: metrics?.deltas.gamesPlayed ?? null,
+                metricsStatus: !machine.connected ? "offline" : !recent ? "unverified" : metrics.status,
+                meterObservedAt: recent ? meters.updatedAt : null,
+            };
+        }
+        return {
+            machineId: machine.id,
+            machineName: machine.name,
+            machineCode: machine.machine_code,
+            zone: machine.zone,
+            operationalState: machine.operationalState,
+            connected: machine.connected,
+            lastSeenAt: Number.isFinite(reportTimestamp(machine.last_seen_at)) ? new Date(reportTimestamp(machine.last_seen_at)).toISOString() : null,
+            activeSessions: machine.active_sessions,
+            activeSession,
+            // Crédito físico observado en el equipo, nunca saldo de la cuenta.
+            creditObservedAmount: machine.creditFresh ? machine.telemetry.credit.totalCents / 100 : null,
+            creditObservedAt: machine.creditFresh ? machine.telemetry.credit.updatedAt : null,
+            pendingLoadCount: machine.pendingLoadCount,
+            pendingLoadAmount: machine.pendingLoadAmount,
+            reviews: machine.reviews,
+        };
+    });
+}
+
+const allowedAftFields = ["success", "updatedAt", "transferToMachine", "transferFromMachine", "inHouseEnabled", "anyAftEnabled", "availableTransfers", "gameLockStatus", "hostCashoutStatus", "aftStatus"];
+
+function roomHealthRows(now) {
     const rows = db
         .prepare(
             `
@@ -425,6 +476,8 @@ export function roomHealth() {
             g.last_seen_at,
             t.payload_json,
             t.received_at,
+            p.report_json AS provisioning_report,
+            p.reported_at AS provisioning_reported_at,
             (
                 SELECT
                     COUNT(*)
@@ -435,6 +488,18 @@ export function roomHealth() {
                     AND s.status = 'active'
             ) AS active_sessions,
             (
+                SELECT MIN(s.created_at)
+                FROM machine_sessions s
+                WHERE s.machine_id=m.id AND s.status='active'
+            ) AS active_started_at,
+            (
+                SELECT COUNT(*)
+                FROM machine_sessions s
+                WHERE s.machine_id=m.id AND s.status<>'completed' AND s.cashout_transaction_id IS NOT NULL
+            ) AS pendingCashouts,
+            COALESCE(loads.total,0) AS pendingLoadAmount,
+            COALESCE(loads.count,0) AS pendingLoadCount,
+            (
                 SELECT
                     COUNT(*)
                 FROM
@@ -442,33 +507,77 @@ export function roomHealth() {
                 WHERE
                     r.machine_id = m.id
                     AND r.status = 'needs_review'
-            ) AS reviews
+            ) AS reviews,
+            (
+                SELECT COUNT(*) FROM room_alerts alert
+                WHERE alert.machine_id=m.id AND (alert.status='open' OR (alert.status='attended' AND alert.kind='condition'))
+            ) AS persistentAlerts
         FROM
             machines m
             LEFT JOIN gateways g ON g.id = m.gateway_id
             LEFT JOIN machine_telemetry t ON t.machine_id = m.id
+            LEFT JOIN gateway_provisioning p ON p.gateway_id = g.id
+            LEFT JOIN (
+                SELECT s.machine_id, COUNT(*) AS count, SUM(l.requested_amount) AS total
+                FROM machine_fund_loads l JOIN machine_sessions s ON s.id=l.machine_session_id
+                WHERE l.status IN ('pending','processing') GROUP BY s.machine_id
+            ) loads ON loads.machine_id=m.id
         ORDER BY
             zone,
             m.name
         `,
         )
         .all();
+    return rows.map(({ payload_json, provisioning_report, provisioning_reported_at, active_started_at, ...row }) => {
+        const telemetry = readJson(payload_json);
+        const lastContact = ageSeconds(row.last_seen_at, now);
+        const connected = row.connection_status === "online" && row.sas_online === 1 && lastContact !== null && lastContact < 90;
+        const occupied = row.active_sessions > 0;
+        const creditAgeSeconds = ageSeconds(telemetry?.credit?.updatedAt, now);
+        const creditFresh = connected && telemetry?.credit?.verified === true && Number.isSafeInteger(telemetry.credit.totalCents) && telemetry.credit.totalCents >= 0 && creditAgeSeconds !== null && creditAgeSeconds < 60;
+        const rawAft = readJson(provisioning_report)?.aft;
+        const aft = rawAft && typeof rawAft === "object" ? Object.fromEntries(allowedAftFields.filter(field => Object.hasOwn(rawAft, field)).map(field => [field, rawAft[field]])) : null;
+        const aftAge = ageSeconds(aft?.updatedAt, now);
+        const reportAge = now - Number(provisioning_reported_at);
+        const aftFresh = connected && aft?.success === true && aftAge !== null && aftAge < 60 && Number.isFinite(reportAge) && reportAge >= 0 && reportAge <= 120000;
+        const doorAgeSeconds = ageSeconds(telemetry?.doorObservedAt, now);
+        const doorFresh = connected && typeof telemetry?.doorOpen === "boolean" && row.door_open === Number(telemetry.doorOpen) && doorAgeSeconds !== null && doorAgeSeconds < 60;
+        const operationalAlert = connected ? machineOperationalAlert({ ...row, door_open: doorFresh ? row.door_open : null }, aftFresh ? aft : null, provisioning_reported_at, now) : null;
+        const requiresAttention = Boolean(row.status === "error" || row.reviews || row.persistentAlerts || operationalAlert || row.pendingLoadCount || row.pendingCashouts);
+        let operationalState = "available";
+        if (["maintenance", "disabled", "not_configured"].includes(row.status)) operationalState = "out_of_service";
+        else if (!connected) operationalState = "offline";
+        else if (requiresAttention) operationalState = "attention";
+        else if (occupied) operationalState = "occupied";
+        return {
+            ...row,
+            telemetry,
+            operationalAlert,
+            connected,
+            occupied,
+            operationalState,
+            requiresAttention,
+            ageSeconds: lastContact,
+            telemetryAgeSeconds: ageSeconds(row.received_at, now),
+            doorFresh,
+            doorAgeSeconds,
+            creditAgeSeconds,
+            creditFresh,
+            aft,
+            aftFresh,
+            activeSessionSeconds: occupied ? ageSeconds(active_started_at, now) : null,
+            pendingLoadAmount: money(row.pendingLoadAmount),
+        };
+    });
+}
+
+export function roomHealth() {
+    const now = Date.now();
+    const rows = roomHealthRows(now);
     return {
-        rows: rows.map(({ payload_json, ...row }) => {
-            return {
-                ...row,
-                telemetry: readJson(payload_json),
-                ageSeconds: Number.isFinite(Date.parse(row.last_seen_at))
-                    ? Math.max(
-                          0,
-                          Math.floor(
-                              (Date.now() - Date.parse(row.last_seen_at)) /
-                                  1000,
-                          ),
-                      )
-                    : null,
-            };
-        }),
-        generatedAt: new Date().toISOString(),
+        rows,
+        summary: inventoryTotals(rows),
+        generatedAt: new Date(now).toISOString(),
+        note: "Estado actual de las máquinas. Estados operativos exclusivos en orden de prioridad: fuera de servicio, sin conexión, atención, ocupada y disponible. Una sesión activa puede permanecer en una máquina sin conexión o con atención; la ocupación cuenta las máquinas con sesión activa sobre el inventario total. Los créditos y los estados de transferencia indican lecturas observadas y su antigüedad.",
     };
 }

@@ -1,0 +1,49 @@
+﻿**********************
+Inicio de la transcripción de Windows PowerShell
+Hora de inicio: 20261202182430
+Nombre de usuario: MSI\javie
+Usuario RunAs: MSI\javie
+Nombre de la configuración: 
+Máquina: MSI (Microsoft Windows NT 10.0.26200.0)
+Aplicación host: C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -NoExit -ExecutionPolicy Bypass -File C:\Users\javie\Downloads\codigos\backend\casinoWalletV21\CasinoWallet2-v21\tmp\retorno-raspberry-base-actual.ps1
+Id. de proceso: 45096
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+SesiÃ³n histÃ³rica conciliada. Introduce la contraseÃ±a local de casino para volver al backend actual.
+Motor SAS compilado verificado: se conserva.
+ACS ACR122U PICC Interface 00 00
+Respaldo privado de version: /opt/casino-node-respaldo.qjbFIw
+Synchronizing state of ssh.service with SysV service script with /usr/lib/systemd/systemd-sysv-install.
+Executing: /usr/lib/systemd/systemd-sysv-install enable ssh
+{"launcherPath": "/home/casino/.local/bin/casino-diamante", "autostartPath": "/home/casino/.config/labwc/autostart", "me
+thod": "labwc", "inheritedSystemAutostart": null, "logPath": "/home/casino/.local/state/casinowallet-perifericos/pantall
+a.log", "files": [{"path": "/home/casino/.local/bin/casino-diamante", "changed": false, "backup": null}, {"path": "/home
+/casino/.config/labwc/autostart", "changed": false, "backup": null}], "user": "casino", "immediate": {"started": true, "
+requested": true, "unit": "casino-diamante-37e9afdaa965.service", "sessionId": "1", "reason": null}}
+Casino-node 2.0.0-rc.14 instalado. Identidad, calibracion y diario SAS conservados. SSH habilitado.
+Servicio local activo y habilitado para arrancar con la Raspberry. La conexion y autorizacion se verifican por separado
+en Gateways y en la pantalla de estado.
+Credencial de arranque instalada para este mismo dispositivo.
+Result=success
+NRestarts=0
+ActiveState=active
+SubState=running
+DEVICE_ID=raspberry-casino-003
+GATEWAY_ASSIGNED_IP=192.168.1.106
+GATEWAY_VERSION=2.0.0-rc.14
+API_URL=http://192.168.1.66:5000/gateway
+
+RETORNO_APLICADO
+Connection to 192.168.1.106 closed.
+CÃ³digo SSH: 0
+**********************
+Fin de la transcripción de Windows PowerShell
+Hora de finalización: 20261202182555
+**********************

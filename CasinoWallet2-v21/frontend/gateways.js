@@ -1,6 +1,7 @@
 import "./PageSession.js";
-import GatewayMachineForm from "./GatewayMachineForm.js";
-import { apiFetch as fetch } from "./ApiFetch.js";
+import GatewayMachineForm, { gatewayMachineDisplayName } from "./GatewayMachineForm.js";
+import GatewayInstallationPanel from "./GatewayInstallationPanel.js";
+import { apiFetch as fetch, hasPermission } from "./ApiFetch.js";
 import renderMenu from "./menuItems.js";
 import TextContent from "./Text.js";
 import Title from "./Title.js";
@@ -57,6 +58,23 @@ const gatewayModalMainContainer = document.querySelector(
 const gatewaysAlertModal = new Modal();
 let gatewaysList = [];
 let selectedGateway = null;
+let activeMachineForm = null;
+let activeInstallationPanel = null;
+let gatewaysRequestsPending = 0;
+let gatewaysRequestSequence = 0;
+
+const clearActiveInstallationPanel = () => {
+    if (activeInstallationPanel) {
+        activeInstallationPanel.destroy();
+        activeInstallationPanel = null;
+    }
+};
+
+const setActiveModalMenu = (menuItem) => {
+    for (const el of gatewayModalMenuContainer.querySelectorAll(".gateways__modal-menu")) {
+        el.classList.toggle("gateways__modal-menu--active", el === menuItem?.text);
+    }
+};
 
 /* =========================
    Menú general
@@ -83,68 +101,70 @@ gatewaysSubtitle.render(reportTextContainer);
 const createProvisioningButton = document.createElement("button");
 createProvisioningButton.type = "button";
 createProvisioningButton.textContent = "Crear credencial de Raspberry";
+createProvisioningButton.hidden = !hasPermission("gateways_admin");
 reportTextContainer.appendChild(createProvisioningButton);
 createProvisioningButton.addEventListener("click", () => {
+    clearActiveInstallationPanel();
     selectedGateway = null;
+    activeMachineForm = null;
+    gatewayModalTitleContainer.innerHTML = "";
+    const wizardTitle = new Title({ text: "Nueva Raspberry / Credencial" });
+    wizardTitle.render(gatewayModalTitleContainer);
+    const wizardClose = document.createElement("button");
+    wizardClose.type = "button";
+    wizardClose.className = "gateways__modal-close";
+    wizardClose.setAttribute("aria-label", "Cerrar modal");
+    wizardClose.textContent = "✕";
+    wizardClose.addEventListener("click", () => {
+        clearActiveInstallationPanel();
+        gatewayModalContainer.classList.remove("gateways__modal--active");
+        selectedGateway = null;
+        activeMachineForm = null;
+    });
+    gatewayModalTitleContainer.appendChild(wizardClose);
+    gatewayModalMenuContainer.hidden = true;
     gatewayModalContainer.classList.add("gateways__modal--active");
     gatewayModalMainContainer.innerHTML = `
         <form class="gateway__machine-form" id="gatewayProvisioningForm">
-            <label>Device ID <input name="deviceId" required pattern="[a-zA-Z0-9][a-zA-Z0-9_\\-]{2,79}" placeholder="raspberry-casino-003"></label>
-            <label>IP reservada <input name="ip" required placeholder="192.168.1.120"></label>
-            <label>Puerto <input name="port" type="number" min="1024" max="65535" value="3001" required></label>
-            <label>Red <select name="networkMode"><option value="dhcp">Reserva DHCP en router</option><option value="static">IPv4 fija por Ethernet</option></select></label>
-            <label>Prefijo IPv4 (para fija) <input name="prefix" type="number" min="8" max="30" value="24"></label>
-            <label>Puerta de enlace (para fija) <input name="gateway" placeholder="192.168.1.1"></label>
-            <label>DNS (para fija) <input name="dns" placeholder="192.168.1.1"></label>
-            <label>URL del backend para Raspberry <input name="apiUrl" type="url" placeholder="http://servidor:3000/gateway" required></label>
-            <button type="submit">Generar credencial</button>
+            <label>IP de la Raspberry <input name="ip" required placeholder="192.168.1.106" autocomplete="off"></label>
+            <p>El servidor asignará automáticamente un Device ID único, puerto 3001, la clave y su URL de conexión. Al generarla se abrirá la interfaz de instalación y reprovisionamiento.</p>
+            <details>
+                <summary>Opciones avanzadas (opcional)</summary>
+                <label>Device ID <input name="deviceId" pattern="[a-zA-Z0-9][a-zA-Z0-9_\\-]{2,79}" placeholder="Automático"></label>
+                <label>Puerto <input name="port" type="number" min="1024" max="65535" value="3001" required></label>
+                <label>Red <select name="networkMode"><option value="dhcp">DHCP (conservar la red)</option><option value="static">IPv4 fija por Ethernet</option></select></label>
+                <label>Prefijo IPv4 (para fija) <input name="prefix" type="number" min="8" max="30" value="24"></label>
+                <label>Puerta de enlace (para fija) <input name="gateway" placeholder="192.168.1.1"></label>
+                <label>DNS (para fija) <input name="dns" placeholder="192.168.1.1"></label>
+                <label>URL del backend para Raspberry <input name="apiUrl" type="url" placeholder="Detectar automáticamente"></label>
+            </details>
+            <button type="submit">Generar credencial y abrir instalador</button>
         </form>`;
     const form = gatewayModalMainContainer.querySelector("#gatewayProvisioningForm");
     form.addEventListener("submit", async event => {
         event.preventDefault();
         const values = new FormData(form);
-        let apiUrl;
-        try { apiUrl = new URL(values.get("apiUrl")); }
-        catch { return gatewaysAlertModal.open("Indica una URL válida del backend."); }
-        if (!["http:", "https:"].includes(apiUrl.protocol) || apiUrl.username || apiUrl.password || apiUrl.search || apiUrl.hash || !apiUrl.pathname.endsWith("/gateway")) {
-            gatewaysAlertModal.open("La URL debe terminar en /gateway y no contener credenciales.");
-            return;
-        }
-        const network = {NETWORK_MODE:values.get("networkMode")};
-        if (network.NETWORK_MODE === "static") {
-            const validIp = value => typeof value === "string" && /^(\d{1,3}\.){3}\d{1,3}$/.test(value) && value.split(".").every(part => Number(part)<=255);
-            if (!validIp(values.get("gateway")) || !validIp(values.get("dns"))) return gatewaysAlertModal.open("Indica puerta de enlace y DNS IPv4 válidos.");
-            Object.assign(network,{NETWORK_PREFIX:values.get("prefix"),NETWORK_GATEWAY:values.get("gateway"),NETWORK_DNS:values.get("dns")});
-        }
+        const apiUrl=String(values.get("apiUrl")||"").trim();
+        const network = {networkMode:values.get("networkMode"),prefix:values.get("prefix"),gateway:String(values.get("gateway")||"").trim(),dns:String(values.get("dns")||"").trim()};
         const button = form.querySelector("button");
         button.disabled = true;
         try {
             const response = await fetch(`${API_URL}/gateway/provisioning/credentials`, {
                 method:"POST", headers:{"Content-Type":"application/json"},
-                body:JSON.stringify({deviceId:values.get("deviceId"), ip:values.get("ip"), port:Number(values.get("port"))}),
+                body:JSON.stringify({deviceId:String(values.get("deviceId")||"").trim()||undefined, ip:String(values.get("ip")||"").trim(), port:Number(values.get("port")), apiUrl:apiUrl||undefined, autoBackend:true,...network}),
             });
             const result = await response.json();
             if (!response.ok) throw new Error(result.message);
-            const content = Object.entries({...result.data.variables,...network, API_URL:apiUrl.href.replace(/\/$/, "")}).map(([key,value]) => `${key}=${value}`).join("\n") + "\n";
-            gatewayModalMainContainer.replaceChildren();
-            const notice = document.createElement("p");
-            notice.textContent = "Guarda este archivo de configuración de forma privada. La credencial no volverá a mostrarse.";
-            const download = document.createElement("button");
-            download.textContent = "Descargar configuración .env";
-            download.addEventListener("click", () => {
-                const url = URL.createObjectURL(new Blob([content], {type:"text/plain"}));
-                const link = document.createElement("a");
-                link.href = url;
-                link.download = "casino-node.env";
-                link.click();
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
-            });
-            const variables = document.createElement("textarea");
-            variables.readOnly = true;
-            variables.rows = 9;
-            variables.value = content;
-            gatewayModalMainContainer.append(notice, variables, download);
             await getGatewaysData();
+            const id = Number(result.data.gatewayId);
+            const createdGateway = gatewaysList.find(row => Number(row.id) === id) ?? {
+                id,
+                device_id: result.data.deviceId,
+                ip: result.data.ip,
+                authorization_status: "pending",
+                provisioning: { assignedIp: result.data.ip, port: result.data.port, reportedAt: null, ready: false, missing: [] },
+            };
+            openGatewayModal(createdGateway, { initialTab: "installation", freshCredentials: result.data });
         } catch (error) {
             gatewaysAlertModal.open(error.message);
             button.disabled = false;
@@ -331,6 +351,10 @@ const resumeMenu = new TextContent({
     parraf: "Resumen",
     className: "gateways__modal-menu",
 });
+const installationMenu = new TextContent({
+    parraf: "Instalación",
+    className: "gateways__modal-menu",
+});
 const configurationMenu = new TextContent({
     parraf: "Configuración",
     className: "gateways__modal-menu",
@@ -348,6 +372,7 @@ const machineStatusMenu = new TextContent({
     className: "gateways__modal-menu",
 });
 resumeMenu.render(gatewayModalMenuContainer);
+installationMenu.render(gatewayModalMenuContainer);
 configurationMenu.render(gatewayModalMenuContainer);
 const machineDataMenu = new TextContent({
     parraf: "Datos de máquina",
@@ -357,34 +382,169 @@ machineDataMenu.render(gatewayModalMenuContainer);
 const diagnosticMenu = new TextContent({parraf:"Diagnóstico", className:"gateways__modal-menu"});
 diagnosticMenu.render(gatewayModalMenuContainer);
 const diagnosticLabels = {
-    engine:"Motor SAS", ftdi:"Adaptador FTDI", sas:"Comunicación SAS", rfid:"Lector RFID", display:"Monitor", touch:"Pantalla táctil", calibration:"Calibración", history:"Identidad e historial", diagnostic_freshness:"Diagnóstico reciente", assigned_ip:"IP asignada", serial_number:"Número de serie", machine_identity:"Asignación de máquina", transfer_confirmation:"Confirmación de traslado", serialNumber:"Número de serie", manufacturer:"Fabricante sugerido", model:"Modelo", gameName:"Nombre del juego", gameId:"Código SAS", additionalGameId:"Código adicional", platform:"Plataforma SAS", sasVersion:"Versión SAS", assetNumber:"Número de activo",
+    engine:"Motor SAS", ftdi:"Adaptador FTDI", sas:"Comunicación SAS", rfid:"Lector RFID", display:"Monitor", touch:"Pantalla táctil", calibration:"Calibración", history:"Identidad e historial", diagnostic_freshness:"Diagnóstico reciente", assigned_ip:"IP asignada", serial_number:"Número de serie", machine_identity:"Identidad de máquina", zone:"Zona de máquina", transfer_confirmation:"Confirmación de traslado", serialNumber:"Número de serie", manufacturer:"Fabricante", model:"Modelo", gameName:"Nombre del juego", gameId:"Código SAS", additionalGameId:"Código adicional", platform:"Plataforma SAS", sasVersion:"Versión SAS", assetNumber:"Número de activo",
 };
 const missingDiagnosticText = provisioning => provisioning.missing.map(field=>diagnosticLabels[field] ?? field).join(", ");
-const renderDiagnosticData = async () => {
-    if (!selectedGateway) return;
-    const response = await fetch(`${API_URL}/gateway/${selectedGateway.id}`);
-    const data = await response.json();
-    if (!response.ok) return gatewaysAlertModal.open(data.message);
-    selectedGateway = data.data.gateway;
-    const provisioning = selectedGateway.provisioning;
-    gatewayModalMainContainer.replaceChildren();
-    const result = document.createElement("div");
-    if (!provisioning) { result.textContent = "Gateway registrado mediante configuración anterior."; gatewayModalMainContainer.appendChild(result); return; }
+const freshAftReading = provisioning => {
+    const aft = provisioning?.report?.aft;
+    const age = Date.now() - Date.parse(aft?.updatedAt);
+    return provisioning?.reportedAt && !provisioning.missing.includes("diagnostic_freshness") &&
+        Number.isFinite(age) && age >= -5000 && age <= 60000 && aft.success === true ? aft : null;
+};
+const operatorAlertText = gateway => {
+    const messages = [];
+    const doorOpen = gateway.door_open === 1 || gateway.door_open === true;
+    const doorClosed = gateway.door_open === 0 || gateway.door_open === false;
+    if (doorOpen) messages.push("Puerta abierta: revisar gabinete.");
+    const aft = freshAftReading(gateway.provisioning);
+    if (aft && (aft.availableTransfers === 0 || aft.inHouseEnabled === false || aft.anyAftEnabled === false || aft.transferToMachine === false || aft.transferFromMachine === false)) {
+        const allUnavailable = aft.availableTransfers === 0 || aft.inHouseEnabled === false || aft.anyAftEnabled === false || (aft.transferToMachine === false && aft.transferFromMachine === false);
+        messages.push(allUnavailable ? "Transferencias AFT no disponibles en la última lectura." : aft.transferToMachine === false ? "Carga AFT no disponible en la última lectura." : "Retiro AFT no disponible en la última lectura.");
+        if (!doorOpen && !doorClosed) messages.push("Puerta sin confirmación; revisar gabinete.");
+    }
+    return messages.join(" ");
+};
+const operatorAlertMarkup = (gateway, detail = false) => {
+    const message = operatorAlertText(gateway);
+    return message ? `<span class="gateways__operator-alert${detail ? " gateways__operator-alert--detail" : ""}"${detail ? ' role="status"' : ""}>${escapeHtml(message)}</span>` : "";
+};
+const operatorAlertSlotMarkup = gateway => `<div class="gateways__operator-alert-slot">${operatorAlertMarkup(gateway, true)}</div>`;
+const renderAftDiagnostic = (container, provisioning) => {
+    const aft = provisioning.report?.aft;
+    const age = Date.now() - Date.parse(aft?.updatedAt);
+    const status = document.createElement("p");
+    if (!freshAftReading(provisioning)) {
+        status.textContent = "Carga AFT: Sin comprobación LP74 reciente y válida.";
+    } else if (aft.inHouseEnabled === true && aft.anyAftEnabled === true && aft.transferToMachine === true && aft.availableTransfers > 0) {
+        status.textContent = "Carga AFT: Habilitada en la última lectura LP74.";
+    } else {
+        status.textContent = "Carga AFT: No disponible en la última lectura LP74. Puede ser temporal.";
+    }
+    container.appendChild(status);
+    if (!aft) return;
+    const flag = value => value === true ? "Sí" : value === false ? "No" : "Sin datos";
+    const hex = value => Number.isInteger(value) ? `0x${value.toString(16).toUpperCase().padStart(2, "0")}` : "Sin datos";
+    const fields = [
+        `Transferencias disponibles (LP74): ${hex(aft.availableTransfers)}`,
+        `Carga a máquina: ${flag(aft.transferToMachine)}`,
+        `Retiro desde máquina: ${flag(aft.transferFromMachine)}`,
+        `In-House: ${flag(aft.inHouseEnabled)}`,
+        `AFT habilitado: ${flag(aft.anyAftEnabled)}`,
+        `Estado AFT: ${hex(aft.aftStatus)}`,
+        `Bloqueo de juego: ${hex(aft.gameLockStatus)}`,
+        `Estado de retiro host: ${hex(aft.hostCashoutStatus)}`,
+    ];
+    const details = document.createElement("p");
+    details.textContent = fields.join(" · ");
+    container.appendChild(details);
+    if (Number.isFinite(age)) {
+        const date = document.createElement("p");
+        date.textContent = `Última lectura AFT: ${new Date(aft.updatedAt).toLocaleString("es-MX")}`;
+        container.appendChild(date);
+    }
+};
+const renderDiagnosticSummary = (result, gateway) => {
+    const provisioning = gateway.provisioning;
+    result.innerHTML = operatorAlertSlotMarkup(gateway);
+    if (!provisioning) {
+        result.append("Gateway registrado mediante configuración anterior.");
+        return;
+    }
     const summary = document.createElement("p");
-    summary.textContent = `IP asignada: ${provisioning.assignedIp} · ${provisioning.ready ? "Diagnóstico correcto" : "Pendiente: " + missingDiagnosticText(provisioning)}`;
+    summary.textContent = `IP asignada: ${provisioning.assignedIp} · ${!provisioning.reportedAt ? "Credencial creada, esperando el primer diagnóstico de la Raspberry" : provisioning.ready ? "Diagnóstico correcto" : "Pendiente: " + missingDiagnosticText(provisioning)}`;
     result.appendChild(summary);
     const date = document.createElement("p");
     date.textContent = `Último diagnóstico: ${provisioning.reportedAt ? new Date(provisioning.reportedAt).toLocaleString("es-MX") : "Sin conexión"}`;
     result.appendChild(date);
+    if(provisioning.recalibrationRequestedAt && provisioning.recalibrationRequestedAt!==provisioning.report?.calibrationRequestId){
+        const calibration=document.createElement("p");
+        calibration.textContent="Recalibración solicitada: esperando que la Raspberry abra y complete el asistente de cinco puntos.";
+        result.appendChild(calibration);
+    }
+    if(!provisioning.reportedAt){
+        const waiting=document.createElement("p");
+        waiting.textContent="Consulta la pantalla de estado de la Raspberry. Si ya terminó la instalación, comprueba que el servicio casino-node esté activo y conectado al servidor. Esta pantalla se actualiza automáticamente cada 15 segundos.";
+        result.appendChild(waiting);
+        const reprovCallout = document.createElement("div");
+        reprovCallout.className = "gw-install__diag-callout";
+        const reprovTitle = document.createElement("strong");
+        reprovTitle.textContent = "¿Esta Raspberry ya tenía casino-node instalado?";
+        const reprovDesc = document.createElement("p");
+        reprovDesc.textContent = "Cambiar /boot/firmware/casino-node.env en la microSD no actualiza automáticamente /opt/casino-node/.env por seguridad: el servicio sigue usando la credencial anterior hasta reprovisionarlo.";
+        const reprovBtn = document.createElement("button");
+        reprovBtn.type = "button";
+        reprovBtn.className = "gw-install__btn gw-install__btn--primary";
+        reprovBtn.textContent = "Abrir asistente de instalación / reprovisionamiento";
+        reprovBtn.addEventListener("click", () => {
+            void renderInstallationData();
+        });
+        reprovCallout.append(reprovTitle, reprovDesc, reprovBtn);
+        result.appendChild(reprovCallout);
+    }
+    if (provisioning.requiresTransfer) {
+        const transferStatus = document.createElement("p");
+        transferStatus.setAttribute("role", "status");
+        transferStatus.textContent = provisioning.report?.transferSafe === true
+            ? "Traslado disponible: el diagnóstico local confirma que no hay crédito ni evidencia pendiente. Comprueba además la conciliación en la base anterior antes de preparar el traslado."
+            : "Traslado bloqueado: se necesita un diagnóstico reciente, crédito SAS verificado en cero y ninguna entrega u operación local pendiente. Revisa las comprobaciones y concilia la base anterior; el historial se conserva.";
+        result.appendChild(transferStatus);
+    }
+    if(gateway.machine_id) {
+        const identity=document.createElement("p");
+        identity.textContent=`Máquina #${gateway.machine_id}: ${gateway.machine_name ?? "Sin nombre"}`;
+        result.appendChild(identity);
+    } else if (provisioning.suggestedMachineName) {
+        const suggestion = document.createElement("p");
+        suggestion.textContent = `Nombre de máquina: ${gatewayMachineDisplayName(gateway)}`;
+        result.appendChild(suggestion);
+    }
     for (const [field,value] of Object.entries(provisioning.report?.identity ?? {})) {
-        const row = document.createElement("p"); row.textContent = `${diagnosticLabels[field] ?? field}: ${value ?? "No detectado"}`; result.appendChild(row);
+        const row = document.createElement("p");
+        row.textContent = `${diagnosticLabels[field] ?? field}: ${value ?? "No detectado"}`;
+        result.appendChild(row);
     }
     for (const [field,value] of Object.entries(provisioning.report?.checks ?? {})) {
-        const row = document.createElement("p"); row.textContent = `${diagnosticLabels[field] ?? field}: ${value ? "Correcto" : "Pendiente"}`; result.appendChild(row);
+        const row = document.createElement("p");
+        row.textContent = `${diagnosticLabels[field] ?? field}: ${value ? "Correcto" : "Pendiente"}`;
+        result.appendChild(row);
     }
-    for (const [peripheral,details] of Object.entries(provisioning.report?.hardware ?? {})) {
-        const row = document.createElement("p"); row.textContent = `${peripheral}: ${Object.entries(details).map(([key,value]) => `${key}=${value ?? "No detectado"}`).join(" · ")}`; result.appendChild(row);
+    const aftDiagnostics = document.createElement("div");
+    aftDiagnostics.className = "gateways__aft-diagnostics";
+    renderAftDiagnostic(aftDiagnostics, provisioning);
+    result.appendChild(aftDiagnostics);
+    for (const [peripheral, details] of Object.entries(provisioning.report?.hardware ?? {})) {
+        const row = document.createElement("p");
+        const diagnostics = Object.entries(details)
+            .map(([key, value]) => `${key}=${value ?? "No detectado"}`)
+            .join(" · ");
+        row.textContent = `${peripheral}: ${diagnostics}`;
+        result.appendChild(row);
     }
+};
+const renderDiagnosticData = async () => {
+    if (!selectedGateway) return;
+    clearActiveInstallationPanel();
+    setActiveModalMenu(diagnosticMenu);
+    const id = selectedGateway.id;
+    const previousContent = gatewayModalMainContainer.firstElementChild;
+    const response = await fetch(`${API_URL}/gateway/${id}`);
+    const data = await response.json();
+    if (selectedGateway?.id !== id || gatewayModalMainContainer.firstElementChild !== previousContent) return;
+    if (!response.ok) return gatewaysAlertModal.open(data.message);
+    selectedGateway = data.data.gateway;
+    const provisioning = selectedGateway.provisioning;
+    const currentSummary = gatewayModalMainContainer.querySelector("[data-gateway-diagnostic-summary]");
+    if (currentSummary) {
+        renderDiagnosticSummary(currentSummary, selectedGateway);
+        syncDiagnosticTransferForm(selectedGateway);
+        return;
+    }
+    gatewayModalMainContainer.replaceChildren();
+    const result = document.createElement("div");
+    result.dataset.gatewayDiagnosticSummary = "";
+    renderDiagnosticSummary(result, selectedGateway);
+    gatewayModalMainContainer.appendChild(result);
+    if (!provisioning) return;
     const button = document.createElement("button"); button.textContent = "Solicitar diagnóstico";
     button.addEventListener("click", async () => {
         const reply = await fetch(`${API_URL}/gateway/${selectedGateway.id}/diagnostic`, {method:"POST"});
@@ -398,9 +558,56 @@ const renderDiagnosticData = async () => {
         const data=await reply.json(); gatewaysAlertModal.open(data.message);
         if(reply.ok) await renderDiagnosticData();
     });
-    gatewayModalMainContainer.append(result,button,refresh,recalibrate);
-    if (provisioning.report?.binding && !provisioning.report?.checks?.history && provisioning.report?.transferSafe && !provisioning.transfer) {
+    const testRfid=document.createElement("button"); testRfid.type="button";testRfid.textContent="Probar lector RFID";
+    testRfid.addEventListener("click",async()=>{
+        const id=selectedGateway.id;
+        testRfid.disabled=true;
+        testRfid.textContent="Comprobando lector…";
+        try{
+            const reply=await fetch(`${API_URL}/gateway/${id}/diagnostic`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({rfid:true})});
+            const response=await reply.json();
+            if(!reply.ok) throw Error(response.message);
+            const requested=response.data.requestedAt;
+            for(let attempt=0;attempt<12;attempt++){
+                await new Promise(resolve=>setTimeout(resolve,4000));
+                const update=await fetch(`${API_URL}/gateway/${id}`);
+                const body=await update.json();
+                if(!update.ok) throw Error(body.message);
+                const diagnostic=body.data.gateway.provisioning;
+                if(diagnostic?.reportedAt>=requested){
+                    if (selectedGateway?.id === id && testRfid.isConnected) {
+                        await renderDiagnosticData();
+                        const info = diagnostic.report?.hardware?.rfid;
+                        const reasons = {
+                            PCSC_ENUMERATION_FAILED: "No respondió la enumeración PC/SC",
+                            PCSC_ACR122_NOT_FOUND: "No se encontró un ACR122U",
+                            PCSC_PERMISSION_DENIED: "El lector fue detectado, pero falta permiso PC/SC",
+                        };
+                        const message = diagnostic.report?.checks?.rfid
+                            ? "Lector RFID correcto: detectado y autorizado."
+                            : `Lector RFID pendiente: ${reasons[info?.reason] ?? "la Raspberry no ha confirmado acceso"}${info?.reader ? " (" + info.reader + ")" : ""}.`;
+                        gatewaysAlertModal.open(message);
+                    }
+                    return;
+                }
+            }
+            if(selectedGateway?.id===id)gatewaysAlertModal.open("La Raspberry no envió un diagnóstico nuevo. Comprueba su conexión.");
+        }catch(error){gatewaysAlertModal.open(error.message);}
+        finally{testRfid.disabled=false;testRfid.textContent="Probar lector RFID";}
+    });
+    gatewayModalMainContainer.append(button,refresh,recalibrate,testRfid);
+    syncDiagnosticTransferForm(selectedGateway);
+};
+const syncDiagnosticTransferForm = (gateway) => {
+    const provisioning = gateway.provisioning;
+    const existingForm = gatewayModalMainContainer.querySelector("[data-gateway-transfer-form]");
+    if (!(provisioning?.report?.binding && !provisioning.report?.checks?.history && provisioning.report?.transferSafe && !provisioning.transfer)) {
+        existingForm?.remove();
+        return;
+    }
+    if (!existingForm) {
         const form=document.createElement("form"); form.className="gateway__machine-form";
+        form.dataset.gatewayTransferForm = "";
         const label=document.createElement("label"); label.textContent="Describe cómo comprobaste que la máquina/base anterior quedó conciliada.";
         const reason=document.createElement("textarea"); reason.required=true; reason.minLength=10; reason.maxLength=250;
         const approve=document.createElement("button"); approve.type="submit"; approve.textContent="Preparar traslado (conservar historial)";
@@ -419,26 +626,90 @@ authorizationMenu.render(gatewayModalMenuContainer);
 commandsMenu.render(gatewayModalMenuContainer);
 machineStatusMenu.render(gatewayModalMenuContainer);
 
+const renderInstallationData = async ({ freshCredentials = null } = {}) => {
+    if (!selectedGateway) return;
+    clearActiveInstallationPanel();
+    setActiveModalMenu(installationMenu);
+    const panel = new GatewayInstallationPanel({
+        gateway: selectedGateway,
+        apiUrl: API_URL,
+        fetchImpl: fetch,
+        alertModal: gatewaysAlertModal,
+        canAdmin: hasPermission("gateways_admin"),
+        freshCredentials,
+        onGatewayUpdated: (updatedGateway) => {
+            selectedGateway = updatedGateway;
+            void getGatewaysData({ silent: true });
+        },
+        onOpenDiagnostic: () => {
+            void renderDiagnosticData();
+        },
+        onOpenAuthorization: () => {
+            authorizationMenu.text.click();
+        },
+    });
+    activeInstallationPanel = panel;
+    await panel.render(gatewayModalMainContainer);
+};
+installationMenu.text.addEventListener("click", () => {
+    void renderInstallationData();
+});
+
 /* =========================
    Obtener gateways
 ========================= */
 
-const getGatewaysData = async () => {
+const getGatewaysData = async ({silent = false} = {}) => {
+    if (silent && gatewaysRequestsPending) return;
+    const requestSequence = ++gatewaysRequestSequence;
+    gatewaysRequestsPending++;
     try {
         const response = await fetch(`${API_URL}/gateway`, {
             method: "GET",
             headers: {},
         });
         const data = await response.json();
+        if (requestSequence !== gatewaysRequestSequence || !gatewaysDataContainer.isConnected) return;
         if (!response.ok) {
-            gatewaysAlertModal.open(data.message);
+            if (!silent) gatewaysAlertModal.open(data.message);
             return;
         }
         gatewaysList = data.data?.gateways ?? [];
         renderGatewaysData(gatewaysList);
+        const liveGateway = selectedGateway && gatewaysList.find(gateway => Number(gateway.id) === Number(selectedGateway.id));
+        if (silent && liveGateway) {
+            const previousGateway = selectedGateway;
+            selectedGateway = liveGateway;
+            const diagnosticSummary = gatewayModalMainContainer.querySelector("[data-gateway-diagnostic-summary]");
+            if (diagnosticSummary) {
+                renderDiagnosticSummary(diagnosticSummary, liveGateway);
+                syncDiagnosticTransferForm(liveGateway);
+            }
+            if (gatewayModalMainContainer.querySelector("#authorizationStatus")) {
+                updateAuthorizationAvailability(liveGateway, previousGateway);
+            }
+            if (activeMachineForm?.gatewayId === liveGateway.id) {
+                activeMachineForm.form.updateGateway(liveGateway);
+            }
+            if (activeInstallationPanel && Number(activeInstallationPanel.gateway?.id) === Number(liveGateway.id)) {
+                activeInstallationPanel.updateGateway(liveGateway);
+            }
+            const machineName = gatewayModalMainContainer.querySelector("[data-gateway-live-machine-name]");
+            if (machineName) machineName.textContent = gatewayMachineDisplayName(liveGateway);
+            const slot = gatewayModalMainContainer.querySelector(".gateways__operator-alert-slot");
+            if (slot && slot.textContent !== operatorAlertText(liveGateway)) slot.innerHTML = operatorAlertMarkup(liveGateway, true);
+            const door = gatewayModalMainContainer.querySelector("[data-gateway-live-door]");
+            if (door) door.textContent = liveGateway.door_open === 1 ? "Abierta" : liveGateway.door_open === 0 ? "Cerrada" : "Desconocido";
+            const sas = gatewayModalMainContainer.querySelector("[data-gateway-live-sas]");
+            if (sas) sas.textContent = liveGateway.sas_online === 1 ? "Online" : liveGateway.sas_online === 0 ? "Offline" : "Desconocido";
+        }
     } catch (error) {
-        console.error(error);
-        gatewaysAlertModal.open(error.message);
+        if (!silent) {
+            console.error(error);
+            gatewaysAlertModal.open(error.message);
+        }
+    } finally {
+        gatewaysRequestsPending--;
     }
 };
 
@@ -455,7 +726,7 @@ const renderGatewaysData = (gateways) => {
         row.innerHTML = `
             <p class="gateways__data">${escapeHtml(gateway.id ?? "")}</p>
             <p class="gateways__data">${escapeHtml(gateway.device_id ?? "")}</p>
-            <p class="gateways__data">${escapeHtml(gateway.name ?? "")}</p>
+            <p class="gateways__data">${escapeHtml(gateway.name ?? "")}${operatorAlertMarkup(gateway)}</p>
             <p class="gateways__data">${escapeHtml(gateway.role ?? "")}</p>
             <p class="gateways__data">${escapeHtml(gateway.hostname ?? "")}</p>
             <p class="gateways__data">${escapeHtml(gateway.ip ?? "")}</p>
@@ -465,7 +736,7 @@ const renderGatewaysData = (gateways) => {
             <p class="gateways__data">${escapeHtml(gateway.version ?? "")}</p>
             <p class="gateways__data">${escapeHtml(gateway.firmware_version ?? "")}</p>
             <p class="gateways__data">${escapeHtml(gateway.serial_number ?? "")}</p>
-            <p class="gateways__data">${escapeHtml(gateway.machine_name ?? "")}</p>
+            <p class="gateways__data">${escapeHtml(gatewayMachineDisplayName(gateway))}</p>
 
 <p class="gateways__data">
     ${gateway.sas_online === 1 ? "Online" : gateway.sas_online === 0 ? "Offline" : ""}
@@ -523,15 +794,36 @@ const renderGatewaysData = (gateways) => {
    Abrir modal
 ========================= */
 
-const openGatewayModal = (gateway) => {
+const openGatewayModal = (gateway, { initialTab = "resume", freshCredentials = null } = {}) => {
+    clearActiveInstallationPanel();
     selectedGateway = gateway;
+    activeMachineForm = null;
+    gatewayModalMenuContainer.hidden = false;
     gatewayModalTitleContainer.innerHTML = "";
     const title = new Title({
         text: gateway.device_id ?? "Gateway",
     });
     title.render(gatewayModalTitleContainer);
-    renderResumeData();
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "gateways__modal-close";
+    closeBtn.setAttribute("aria-label", "Cerrar modal");
+    closeBtn.textContent = "✕";
+    closeBtn.addEventListener("click", () => {
+        clearActiveInstallationPanel();
+        gatewayModalContainer.classList.remove("gateways__modal--active");
+        selectedGateway = null;
+        activeMachineForm = null;
+    });
+    gatewayModalTitleContainer.appendChild(closeBtn);
     gatewayModalContainer.classList.add("gateways__modal--active");
+    if (initialTab === "installation") {
+        void renderInstallationData({ freshCredentials });
+    } else if (initialTab === "diagnostic") {
+        void renderDiagnosticData();
+    } else {
+        renderResumeData();
+    }
 };
 
 /* =========================
@@ -542,8 +834,11 @@ const renderResumeData = () => {
     if (!selectedGateway) {
         return;
     }
-    const gateway = selectedGateway;
+    clearActiveInstallationPanel();
+    setActiveModalMenu(resumeMenu);
+    const gateway = gatewaysList.find(gateway => Number(gateway.id) === Number(selectedGateway.id)) ?? selectedGateway;
     gatewayModalMainContainer.innerHTML = `
+        ${operatorAlertSlotMarkup(gateway)}
         <div class="gatewaysResume__data-row">
 
             <p class="gateways__resume-data">
@@ -608,12 +903,12 @@ const renderResumeData = () => {
 
             <p class="gateways__resume-data">
     <span class="gateways__label">Máquina:</span>
-    ${escapeHtml(gateway.machine_name ?? "")}
+    <span data-gateway-live-machine-name>${escapeHtml(gatewayMachineDisplayName(gateway))}</span>
 </p>
 
 <p class="gateways__resume-data">
     <span class="gateways__label">SAS:</span>
-    ${gateway.sas_online === 1 ? "Online" : gateway.sas_online === 0 ? "Offline" : "Desconocido"}
+    <span data-gateway-live-sas>${gateway.sas_online === 1 ? "Online" : gateway.sas_online === 0 ? "Offline" : "Desconocido"}</span>
 </p>
 
 <p class="gateways__resume-data">
@@ -623,7 +918,7 @@ const renderResumeData = () => {
 
 <p class="gateways__resume-data">
     <span class="gateways__label">Puerta:</span>
-    ${gateway.door_open === 1 ? "Abierta" : gateway.door_open === 0 ? "Cerrada" : "Desconocido"}
+    <span data-gateway-live-door>${gateway.door_open === 1 ? "Abierta" : gateway.door_open === 0 ? "Cerrada" : "Desconocido"}</span>
 </p>
 
 <p class="gateways__resume-data">
@@ -772,6 +1067,8 @@ const renderConfigurationData = () => {
     if (!selectedGateway) {
         return;
     }
+    clearActiveInstallationPanel();
+    setActiveModalMenu(configurationMenu);
     const config = getConnectionConfig();
     gatewayModalMainContainer.innerHTML = `
         <div class="gateway__configuration-data-content">
@@ -919,16 +1216,25 @@ const updateGatewayConfiguration = async () => {
 
 const renderMachineData = () => {
     if (!selectedGateway) return;
+    clearActiveInstallationPanel();
+    setActiveModalMenu(machineDataMenu);
     gatewayModalMainContainer.replaceChildren();
+    const gatewayId = selectedGateway.id;
+    if (activeMachineForm?.gatewayId === gatewayId) {
+        activeMachineForm.form.updateGateway(selectedGateway);
+        activeMachineForm.form.render(gatewayModalMainContainer);
+        return;
+    }
     const machineForm = new GatewayMachineForm(selectedGateway);
+    activeMachineForm = { gatewayId, form: machineForm };
     machineForm.render(gatewayModalMainContainer);
     machineForm.form.addEventListener("submit", async (event) => {
         event.preventDefault();
-        if (!machineForm.form.reportValidity()) return;
-        machineForm.saveButton.disabled = true;
+        if (machineForm.saveButton.disabled || !machineForm.form.reportValidity()) return;
+        machineForm.setSaving(true);
         try {
             const response = await fetch(
-                `${API_URL}/gateway/${selectedGateway.id}/machine-configuration`,
+                `${API_URL}/gateway/${gatewayId}/machine-configuration`,
                 {
                     method: "PUT",
                     headers: { "Content-Type": "application/json" },
@@ -938,15 +1244,20 @@ const renderMachineData = () => {
             const data = await response.json();
             if (!response.ok)
                 throw new Error(data.message || "No se guardaron los datos.");
-            selectedGateway = data.data.gateway;
+            if (selectedGateway?.id === gatewayId && activeMachineForm?.form === machineForm) {
+                selectedGateway = data.data.gateway;
+                machineForm.updateGateway(selectedGateway);
+            }
             await getGatewaysData();
             gatewaysAlertModal.open(
-                "Datos de máquina guardados. Ya puedes autorizar el gateway en Autorización.",
+                data.data.gateway.provisioning && !data.data.gateway.provisioning.ready
+                    ? "Datos de máquina guardados. Completa el diagnóstico antes de autorizar el gateway."
+                    : "Datos de máquina guardados. Ya puedes autorizar el gateway en Autorización.",
             );
         } catch (error) {
             gatewaysAlertModal.open(error.message);
         } finally {
-            machineForm.saveButton.disabled = false;
+            machineForm.setSaving(false);
         }
     });
 };
@@ -956,12 +1267,16 @@ const renderAuthorizationData = () => {
     if (!selectedGateway) {
         return;
     }
+    clearActiveInstallationPanel();
+    setActiveModalMenu(authorizationMenu);
     gatewayModalMainContainer.innerHTML = `
+        <p data-gateway-diagnostic-instruction hidden></p>
+        <p data-gateway-machine-instruction hidden>Antes de autorizar, guarda número de serie, zona, fabricante y nombre en Datos de máquina. El modelo es opcional.</p>
         <div class="gateway__authorization-container">
 
             <p>
                 Estado actual:
-                ${escapeHtml(selectedGateway.authorization_status ?? "")}
+                <span data-gateway-authorization-state></span>
             </p>
 
             <select id="authorizationStatus">
@@ -1000,23 +1315,25 @@ const renderAuthorizationData = () => {
     const statusSelect = gatewayModalMainContainer.querySelector(
         "#authorizationStatus",
     );
-    statusSelect.querySelector('[value="authorized"]').disabled =
-        !selectedGateway.configuration_complete || (selectedGateway.provisioning && !selectedGateway.provisioning.ready);
-    if (!selectedGateway.configuration_complete) {
-        const instruction = document.createElement("p");
-        instruction.textContent =
-            "Antes de autorizar, guarda número de serie, zona, fabricante y nombre en Datos de máquina. El modelo es opcional.";
-        gatewayModalMainContainer.prepend(instruction);
-    }
-    if (selectedGateway.provisioning && !selectedGateway.provisioning.ready) {
-        const instruction = document.createElement("p");
-        instruction.textContent = `Diagnóstico pendiente: ${missingDiagnosticText(selectedGateway.provisioning)}`;
-        gatewayModalMainContainer.prepend(instruction);
-    }
     statusSelect.value = selectedGateway.authorization_status ?? "pending";
+    updateAuthorizationAvailability(selectedGateway);
     const saveButton =
         gatewayModalMainContainer.querySelector("#saveAuthorization");
     saveButton.addEventListener("click", updateGatewayAuthorization);
+};
+const updateAuthorizationAvailability = (gateway, previousGateway) => {
+    const statusSelect = gatewayModalMainContainer.querySelector("#authorizationStatus");
+    const provisioning = gateway.provisioning;
+    const diagnosticPending = Boolean(provisioning && !provisioning.ready);
+    statusSelect.querySelector('[value="authorized"]').disabled = !gateway.configuration_complete || diagnosticPending;
+    gatewayModalMainContainer.querySelector("[data-gateway-machine-instruction]").hidden = Boolean(gateway.configuration_complete);
+    const diagnosticInstruction = gatewayModalMainContainer.querySelector("[data-gateway-diagnostic-instruction]");
+    diagnosticInstruction.hidden = !diagnosticPending;
+    diagnosticInstruction.textContent = diagnosticPending ? `Diagnóstico pendiente: ${missingDiagnosticText(provisioning)}` : "";
+    gatewayModalMainContainer.querySelector("[data-gateway-authorization-state]").textContent = gateway.authorization_status ?? "";
+    if (previousGateway && statusSelect.value === previousGateway.authorization_status) {
+        statusSelect.value = gateway.authorization_status ?? "pending";
+    }
 };
 const updateGatewayAuthorization = async () => {
     if (!selectedGateway) {
@@ -1083,6 +1400,8 @@ const renderCommandsData = () => {
     if (!selectedGateway) {
         return;
     }
+    clearActiveInstallationPanel();
+    setActiveModalMenu(commandsMenu);
     gatewayModalMainContainer.innerHTML = `
         <div class="gateway__commands-container">
 
@@ -1164,6 +1483,8 @@ const renderMachineStatusData = () => {
     if (!selectedGateway) {
         return;
     }
+    clearActiveInstallationPanel();
+    setActiveModalMenu(machineStatusMenu);
     gatewayModalMainContainer.innerHTML = `
         <div class="gateway__machine-status-container">
 
@@ -1298,8 +1619,10 @@ gatewayModalContainer.addEventListener("click", (event) => {
     if (event.target !== gatewayModalContainer) {
         return;
     }
+    clearActiveInstallationPanel();
     gatewayModalContainer.classList.remove("gateways__modal--active");
     selectedGateway = null;
+    activeMachineForm = null;
 });
 
 /* =========================
@@ -1307,3 +1630,11 @@ gatewayModalContainer.addEventListener("click", (event) => {
 ========================= */
 
 getGatewaysData();
+const gatewaysLiveRefresh = window.setInterval(() => {
+    if (!gatewaysDataContainer.isConnected) {
+        window.clearInterval(gatewaysLiveRefresh);
+        return;
+    }
+    if (document.visibilityState === "visible") void getGatewaysData({silent:true});
+}, 15000);
+window.addEventListener("pagehide", () => window.clearInterval(gatewaysLiveRefresh), {once:true});

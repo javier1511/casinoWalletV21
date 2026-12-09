@@ -1,8 +1,15 @@
 import {
     createBrowserSession,
+    currentSessionTokenHash,
     isSecureCookie,
 } from "../security/browserSession.js";
+import {
+    enforceSingleWebSessionOnSignIn,
+    verifyTerminalRequest,
+} from "../security/securityCoordination.service.js";
 import { jwtSecret } from "../security/sessionAuth.js";
+import { isUserDisabled } from "../security/userAccountStatus.js";
+import { getEffectivePermissionsForRole } from "../security/rolePermissions.service.js";
 import db from "../database/db.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -138,7 +145,27 @@ export const signIn = (req, res) => {
                 message: "Contraseña incorrecta",
             });
         }
-        const browserSession = createBrowserSession(req, res, user);
+        if (isUserDisabled(user.id)) {
+            return res.status(403).json({
+                ok: false,
+                code: "USER_DISABLED",
+                message: "Esta cuenta está desactivada. Contacta al administrador.",
+            });
+        }
+        const terminal = verifyTerminalRequest(req, user);
+        const sessionControl = enforceSingleWebSessionOnSignIn({
+            user,
+            req,
+            currentTokenHash: currentSessionTokenHash(req),
+            transferSession: Boolean(req.body?.transferSession),
+            supervisorUsername: req.body?.supervisorUsername,
+            supervisorPassword: req.body?.supervisorPassword,
+            terminal,
+        });
+        const browserSession = createBrowserSession(req, res, user, {
+            terminal,
+            revokeOtherUserSessions: true,
+        });
         const token =
             process.env.ALLOW_LEGACY_BEARER === "1" &&
             !AUDIT_ROLES.includes(user.role)
@@ -161,19 +188,29 @@ export const signIn = (req, res) => {
                   }
                 : {}),
             ...browserSession,
+            terminal: {
+                authorized: terminal.authorized,
+                id: terminal.terminalId,
+                label: terminal.terminalLabel,
+            },
+            sessionControl,
             user: {
                 id: user.id,
                 username: user.username,
                 role: user.role,
                 cashier_type: user.cashier_type ?? null,
             },
+            permissions: getEffectivePermissionsForRole(user.role),
         });
     } catch (error) {
-        return res
-            .status(error.message === "HTTPS_REQUIRED_FOR_LOGIN" ? 426 : 500)
-            .json({
-                message: error.message,
-            });
+        const status =
+            error.status ||
+            (error.message === "HTTPS_REQUIRED_FOR_LOGIN" ? 426 : 500);
+        return res.status(status).json({
+            ok: false,
+            code: error.message,
+            message: error.publicMessage || error.message,
+        });
     }
 };
 
@@ -219,6 +256,12 @@ export const changePassword = (req, res) => {
                 "Usa una contraseña de al menos 12 caracteres y hasta 72 bytes",
         });
     }
+    if (newPassword === currentPassword) {
+        return res.status(400).json({
+            ok: false,
+            message: "La nueva contraseña debe ser distinta a la contraseña actual",
+        });
+    }
     const password = bcrypt.hashSync(newPassword, 10);
     const { date, time } = getCurrentDateTime();
     db.transaction(() => {
@@ -255,6 +298,7 @@ export const changePassword = (req, res) => {
             id: user.id,
             username: user.username,
             role: user.role,
+            cashier_type: user.cashier_type ?? null,
         },
     });
 };

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Reporte fiscal | CasinoWallet2</title>
+    </head>
+    <body>
+        <div class="page-shell">
+            <div class="menu-container"></div>
+            <main class="page-content fiscal-page">
+                <header class="fiscal-header">
+                    <div>
+                        <h1>Reporte fiscal y conciliación de impuestos</h1>
+                        <p class="fiscal-subtitle" id="fiscal-report-source-subtitle">
+                            Conciliación de movimientos brutos, política comercial, retenciones al participante, impuestos asumidos, obligaciones del operador y anulaciones compensatorias.
+                        </p>
+                    </div>
+                </header>
+
+                <form id="fiscal-report-form" class="fiscal-card fiscal-report-toolbar">
+                    <label class="fiscal-field">
+                        <span>Fecha inicial</span>
+                        <input id="fiscal-start-date" name="startDate" type="date" required />
+                    </label>
+                    <label class="fiscal-field">
+                        <span>Fecha final</span>
+                        <input id="fiscal-end-date" name="endDate" type="date" required />
+                    </label>
+                    <div class="fiscal-actions-row">
+                        <button type="submit" id="fiscal-search-btn" class="fiscal-btn fiscal-btn--primary">Consultar reporte</button>
+                        <button type="button" id="fiscal-export-pdf" class="fiscal-btn fiscal-btn--secondary" disabled>Exportar PDF</button>
+                        <button type="button" id="fiscal-export-xlsx" class="fiscal-btn fiscal-btn--secondary" disabled>Exportar Excel</button>
+                    </div>
+                </form>
+
+                <p id="fiscal-report-status" class="loyalty-status fiscal-status" role="status" aria-live="polite"></p>
+
+                <div id="fiscal-report-output" class="fiscal-report-output"></div>
+            </main>
+        </div>
+        <script type="module" src="./reporteFiscal.js"></script>
+    </body>
+</html>

@@ -124,7 +124,9 @@ const findAll = (startDate, endDate, database = db) => {
             `
         SELECT
             promotions.*,
-            users.username AS creator_name
+            users.username AS creator_name,
+            (SELECT MIN(c.id) FROM marketing_campaign_promotions cp JOIN marketing_campaigns c ON c.id=cp.campaign_id
+              WHERE cp.promotion_id=promotions.id AND c.promotion_delivery_mode IS NOT NULL) AS managed_campaign_id
         FROM
             promotions
             LEFT JOIN users ON users.id = promotions.created_by

@@ -9,10 +9,26 @@ import {
     getCurrentBusinessDay,
 } from "../controllers/businessDays.controller.js";
 import { verifyToken } from "../middlewares/auth.middleware.js";
-router.get("/", verifyToken, getBusinessDays);
-router.get("/current", verifyToken, getCurrentBusinessDay);
-router.post("/open", verifyToken, createOpenBusinessDay);
-router.get("/operationDate", verifyToken, getOperationalDate);
-router.post("/reopen", verifyToken, reopenBusinessDay);
-router.post("/close", verifyToken, closeBusinessDay);
+import { reauthenticate, limitRequests } from "../security/sessionAuth.js";
+import { requirePermission } from "../security/rolePermissions.service.js";
+const manageDay = [verifyToken, requirePermission("cashier_days"), limitRequests("businessDayAuthorization", 20), reauthenticate];
+const readOperationalDate = [
+    verifyToken,
+    requirePermission(
+        "cashier_sessions",
+        "cashier_sales",
+        "cashier_days",
+        "marketing_campaigns",
+        "room_indicators",
+        "sas_recovery",
+        "crm_rules",
+        "financial_reports",
+    ),
+];
+router.get("/", verifyToken, requirePermission("cashier_days", "cashier_sessions"), getBusinessDays);
+router.get("/current", ...readOperationalDate, getCurrentBusinessDay);
+router.post("/open", ...manageDay, createOpenBusinessDay);
+router.get("/operationDate", ...readOperationalDate, getOperationalDate);
+router.post("/reopen", ...manageDay, reopenBusinessDay);
+router.post("/close", ...manageDay, closeBusinessDay);
 export default router;

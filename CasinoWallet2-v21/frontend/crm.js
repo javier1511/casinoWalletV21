@@ -10,6 +10,8 @@ import Modal from "./AlertModal.js";
 import Auth from "./Auth.js";
 import { API_URL } from "./config.js";
 import ChangesModal from "./ChangesModal.js";
+import { confirmOperation } from "./ConfirmationDialog.js";
+import CrmSegmentSelection from "./CrmSegmentSelection.js";
 let crmIds = [];
 const crmCategoryChangesModal = new ChangesModal({
     idInput: "categoryModalInput",
@@ -393,6 +395,51 @@ const coinOutAmountInputClass = new Inputs({
 coinOutAmountInputClass.render(crmInputsContainer);
 const coin_out_amount = document.querySelector("#coin_out_amount");
 
+/* Agrupa los controles existentes por finalidad sin cambiar sus IDs ni el
+   contrato de búsqueda. Los filtros avanzados se abren sólo cuando se usan. */
+const crmFilterGroups = [
+    { title: "Datos del cliente", open: true, fields: [nombre, primer_apellido, segundo_apellido, celular, nacimiento, registro, genero, category] },
+    { title: "Fechas operativas", open: true, fields: [startDate, endDate, lastSaleStartDate, lastSaleEndDate] },
+    { title: "Ventas y pagos", fields: [efectivo, tarjeta, dolares, cortesia, totalVentas, pago, pago_balance, pago_promotion_withdrawable, pago_courtesy, jackpot] },
+    { title: "Juego en máquinas", fields: [balance_coin_in_amount, balance_machine_win, promotion_coin_in_amount, promotion_machine_win, promotion_withdrawable_coin_in_amount, promotion_withdrawable_machine_win, courtesy_coin_in_amount, courtesy_machine_win, coin_in_amount, coin_out_amount] },
+];
+crmInputsContainer.classList.add("crm__filter-groups");
+for (const { title, open, fields } of crmFilterGroups) {
+    const details = document.createElement("details");
+    details.open = Boolean(open);
+    const summary = document.createElement("summary");
+    summary.textContent = title;
+    const controls = document.createElement("div");
+    controls.className = "crm__filter-grid";
+    for (const input of fields) {
+        const label = crmInputsContainer.querySelector(`label[for="${input.id}"]`);
+        const picker = input.nextElementSibling?.classList.contains("date-input-picker") ? input.nextElementSibling : null;
+        const field = document.createElement("div");
+        field.className = "crm__filter-field";
+        if (label) field.append(label);
+        field.append(input);
+        if (picker) field.append(picker);
+        controls.append(field);
+    }
+    details.append(summary, controls);
+    crmInputsContainer.append(details);
+}
+const filterActions = document.querySelector(".crm__main-search-button-container");
+const clearFilters = document.createElement("button");
+clearFilters.type = "button";
+clearFilters.textContent = "Limpiar filtros";
+clearFilters.addEventListener("click", () => {
+    for (const { fields } of crmFilterGroups) for (const input of fields) input.value = "";
+});
+filterActions.append(clearFilters);
+
+const selection = new CrmSegmentSelection();
+const segmentContainer = document.createElement("div");
+document.querySelector(".crm__main-search-container").after(segmentContainer);
+selection.render(segmentContainer);
+const editId = Number(new URLSearchParams(location.search).get("segmentId"));
+if (Number.isSafeInteger(editId) && editId > 0) selection.load(editId);
+
 /* =========================================================
    VALIDACION CRM
 ========================================================= */
@@ -579,7 +626,7 @@ const headers = [
         field: "ultima_compra",
     },
     {
-        text: "Resultado neto de caja",
+        text: "Resultado de depósitos y pagos (sin reposición)",
         field: "netwin",
     },
     {
@@ -649,6 +696,7 @@ headers.forEach((item) => {
 const crmDataContainer = document.querySelector(".crm__table-data-container");
 const renderCrmData = (data) => {
     crmDataContainer.innerHTML = "";
+    selection.beginResults(data);
     data.forEach((item) => {
         const crmRowContainer = document.createElement("div");
         crmRowContainer.classList.add("crm__row-container");
@@ -697,8 +745,15 @@ const renderCrmData = (data) => {
             cell.textContent = formatReportValue(field, item[field]);
             crmRowContainer.appendChild(cell);
         }
+        selection.renderClientControl(crmRowContainer.firstElementChild, item, crmRowContainer);
         crmDataContainer.appendChild(crmRowContainer);
     });
+    if (!data.length) {
+        const empty = document.createElement("p");
+        empty.className = "ops-empty";
+        empty.textContent = "No se encontraron clientes con los filtros seleccionados.";
+        crmDataContainer.append(empty);
+    }
 };
 
 /* =========================================================
@@ -708,6 +763,7 @@ const renderCrmData = (data) => {
 const searchCrmButton = document.querySelector("#searchClient");
 searchCrmButton.addEventListener("click", async (e) => {
     e.preventDefault();
+    if (searchCrmButton.disabled) return;
     const errors = crmSearchValidator();
     if (errors.length > 0) {
         crmAlertModal.open(errors[0]);
@@ -818,6 +874,7 @@ searchCrmButton.addEventListener("click", async (e) => {
     if (coin_out_amount.value) {
         params.append("coin_out_amount", coin_out_amount.value);
     }
+    searchCrmButton.disabled = true;
     try {
         const response = await fetch(`${API_URL}/crm?${params.toString()}`, {
             method: "GET",
@@ -835,6 +892,8 @@ searchCrmButton.addEventListener("click", async (e) => {
     } catch (error) {
         console.error(error);
         crmAlertModal.open(error.message);
+    } finally {
+        searchCrmButton.disabled = false;
     }
 });
 
@@ -943,15 +1002,74 @@ categoryModalButton.addEventListener("click", async (e) => {
     }
 });
 
-/* El proyecto no contiene una integración SMS configurada.
-   El botón informa esa condición sin simular envíos exitosos. */
+const crmSmsChangesModal = new ChangesModal({
+    idInput: "crmSmsModalInput",
+    IdButton: "crmSmsModalButton",
+    inputType: "text",
+    inputPlaceholder: "Mensaje SMS (3 a 160 caracteres; puedes usar {nombre})",
+});
 const smsButton = document.querySelector("#addSMS");
-if (smsButton) {
-    smsButton.textContent = "SMS · sin configurar";
+const crmSmsModalInput = document.querySelector("#crmSmsModalInput");
+const crmSmsModalButton = document.querySelector("#crmSmsModalButton");
+
+if (smsButton && crmSmsModalInput && crmSmsModalButton) {
+    crmSmsModalInput.maxLength = 160;
+    smsButton.textContent = "Enviar SMS";
     smsButton.addEventListener("click", () => {
-        return crmAlertModal.open(
-            "Este proyecto no tiene un proveedor SMS configurado. No se enviaron mensajes.",
+        if (crmIds.length === 0) {
+            crmAlertModal.open("Busca y filtra al menos 1 cliente antes de enviar SMS.");
+            return;
+        }
+        crmSmsModalInput.value = "";
+        crmSmsChangesModal.open(
+            `Escribe el mensaje SMS para ${crmIds.length} cliente(s) vía Contacta.mx (3 a 160 caracteres; variable opcional {nombre}).`,
         );
+    });
+
+    crmSmsModalButton.addEventListener("click", async (e) => {
+        e.preventDefault();
+        if (crmSmsModalButton.disabled) return;
+        const message = crmSmsModalInput.value.trim();
+        if (message.length < 3 || message.length > 160) {
+            crmAlertModal.open("El mensaje SMS debe tener entre 3 y 160 caracteres.");
+            return;
+        }
+        if (crmIds.length === 0) {
+            crmAlertModal.open("Debes tener al menos 1 cliente.");
+            return;
+        }
+        const confirmed = await confirmOperation(
+            `¿Confirmas enviar este SMS vía Contacta.mx a ${crmIds.length} cliente(s)?`,
+        );
+        if (!confirmed) return;
+
+        crmSmsModalButton.disabled = true;
+        try {
+            const response = await fetch(`${API_URL}/sms/send`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    client_ids: crmIds,
+                    message,
+                }),
+            });
+            const data = await response.json();
+            if (!response.ok) {
+                crmAlertModal.open(data.message || "No se pudo completar el envío SMS.");
+                return;
+            }
+            crmSmsChangesModal.close();
+            crmSmsModalInput.value = "";
+            crmAlertModal.open(
+                data.message ||
+                    `SMS enviados: ${data.sent ?? 0} · Fallidos: ${data.failed ?? 0} · Omitidos: ${data.skipped ?? 0}`,
+            );
+        } catch (error) {
+            console.error(error);
+            crmAlertModal.open(error.message || "Error al enviar SMS.");
+        } finally {
+            crmSmsModalButton.disabled = false;
+        }
     });
 }
 const crmExcel = new ExportExcel({

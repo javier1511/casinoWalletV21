@@ -12,6 +12,7 @@ import { allowedRuleParameters } from "../rules/ruleParameters.js";
 import { allowedRuleEvents, findRuleEvent } from "../rules/ruleEvents.js";
 import { allowedRuleOperators } from "../rules/ruleOperators.js";
 import { allowedRuleActions } from "../rules/ruleActions.js";
+import { sendOperationConfigurationError } from "../services/operationReadiness.service.js";
 export const getRuleCatalog = (req, res) => {
     return res.status(200).json({
         parameters: allowedRuleParameters,
@@ -61,7 +62,7 @@ export const getRuleCatalog = (req, res) => {
 ========================================================= */
 export const createRule = (req, res) => {
     try {
-        const input = validateRuleInput(req.body);
+        const input = validateRuleInput(req.body, { allowLegacyPromotion: false });
         const rule = rulesRepository.create({
             ...input,
             created_by: req.user.id,
@@ -118,14 +119,32 @@ export const updateRuleStatus = (req, res) => {
                 message: "El estado debe ser active o inactive",
             });
         }
-        // No reactivar reglas antiguas inválidas por saltarse el formulario.
-        if (status === "active") {
-            const existing = rulesRepository.findById(req.params.ruleId);
-            if (!existing || existing.deleted_at) {
-                return res.status(404).json({
-                    message: "Regla no encontrada o archivada",
+        const existing = rulesRepository.findById(req.params.ruleId);
+        if (!existing || existing.deleted_at) {
+            return res.status(404).json({
+                message: "Regla no encontrada o archivada",
+            });
+        }
+        if (status === "inactive") {
+            const linkedActiveCampaign = db
+                .prepare(
+                    `SELECT c.id FROM marketing_campaign_rules r
+                     JOIN marketing_campaigns c ON c.id = r.campaign_id
+                     WHERE r.rule_id = ? AND c.status = 'active' LIMIT 1`,
+                )
+                .get(existing.id);
+            const linkedRaffle = db
+                .prepare("SELECT campaign_id FROM campaign_raffles WHERE rule_id = ? LIMIT 1")
+                .get(existing.id);
+            if (linkedActiveCampaign || linkedRaffle) {
+                return res.status(409).json({
+                    message:
+                        "No se puede desactivar una regla vinculada a una campaña activa o a un sorteo. Desactiva primero la campaña.",
                 });
             }
+        }
+        // No reactivar reglas antiguas inválidas por saltarse el formulario.
+        if (status === "active") {
             validateRuleInput(existing);
         }
         const result = rulesRepository.updateStatus({
@@ -153,6 +172,22 @@ export const deleteRule = (req, res) => {
         if (!rule) {
             return res.status(404).json({
                 message: "Regla no encontrada",
+            });
+        }
+        const linkedCampaign = db
+            .prepare(
+                `SELECT c.id FROM marketing_campaign_rules r
+                 JOIN marketing_campaigns c ON c.id = r.campaign_id
+                 WHERE r.rule_id = ? AND c.status = 'active' LIMIT 1`,
+            )
+            .get(rule.id);
+        const linkedRaffle = db
+            .prepare("SELECT campaign_id FROM campaign_raffles WHERE rule_id = ? LIMIT 1")
+            .get(rule.id);
+        if (linkedCampaign || linkedRaffle) {
+            return res.status(409).json({
+                message:
+                    "No se puede archivar una regla vinculada a una campaña activa o a un sorteo.",
             });
         }
         rulesRepository.remove(req.params.ruleId);
@@ -249,7 +284,7 @@ export const testRuleEvent = (req, res) => {
             rulesOverride: req.body.rule
                 ? [
                       {
-                          ...validateRuleInput(req.body.rule),
+                          ...validateRuleInput(req.body.rule, { allowLegacyPromotion: false }),
                           id: 0,
                           created_at: new Date().toISOString(),
                           start_sales_id: db
@@ -353,6 +388,7 @@ export const confirmRuleGrant = (req, res) => {
             }),
         });
     } catch (error) {
+        if (sendOperationConfigurationError(error, res)) return;
         return res.status(error.status || 409).json({
             message: error.message,
             reason: error.reason,

@@ -1,0 +1,51 @@
+{
+  "name": "matriz-promociones-reglas",
+  "cases": 70294,
+  "passed": 70294,
+  "failed": 0,
+  "groups": {
+    "horarios-1440-minutos": {
+      "cases": 7200,
+      "passed": 7200,
+      "failed": 0
+    },
+    "cruce-elegibilidad": {
+      "cases": 58800,
+      "passed": 58800,
+      "failed": 0
+    },
+    "representacion-categorias": {
+      "cases": 1200,
+      "passed": 1200,
+      "failed": 0
+    },
+    "puertas-combinadas": {
+      "cases": 256,
+      "passed": 256,
+      "failed": 0
+    },
+    "limite-campana": {
+      "cases": 48,
+      "passed": 48,
+      "failed": 0
+    },
+    "entradas-invalidas": {
+      "cases": 26,
+      "passed": 26,
+      "failed": 0
+    },
+    "operadores-parametros": {
+      "cases": 2700,
+      "passed": 2700,
+      "failed": 0
+    },
+    "reglas-and": {
+      "cases": 64,
+      "passed": 64,
+      "failed": 0
+    }
+  },
+  "failures": [],
+  "startedAt": "2026-12-01T02:19:52.812Z",
+  "finishedAt": "2026-12-01T02:19:53.133Z"
+}

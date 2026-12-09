@@ -7,6 +7,7 @@ import {
     validCsrf,
     markReauthenticated,
 } from "./browserSession.js";
+import { isUserDisabled } from "./userAccountStatus.js";
 export function jwtSecret() {
     const value = process.env.JWT_SECRET;
     if (
@@ -59,7 +60,7 @@ export function verifyAccountToken(req, res, next) {
         `,
                 )
                 .get(payload.id);
-            if (!user || AUDIT_ROLES.includes(user.role)) {
+            if (!user || AUDIT_ROLES.includes(user.role) || isUserDisabled(user.id)) {
                 throw new Error("USER_NOT_FOUND");
             }
             req.user = user;

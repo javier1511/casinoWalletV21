@@ -1,3 +1,8 @@
+import { mergeReceiptWithdrawal } from "../utils/receiptPaper.js";
+import { normalizeReceiptPresentationSnapshot, receiptPresentationKind } from "../utils/receiptPresentation.js";
+import { listWithdrawals } from "../repositories/withdrawal.repository.js";
+import { listBalanceWageringDeposits, mergeReceiptWagering } from "../repositories/balanceWagering.repository.js";
+
 const sources = [
     ["machine_sessions", "id", `
         SELECT s.id, s.client_id, s.business_date, s.machine_id,
@@ -95,7 +100,7 @@ function customerName(row) {
     return [row.nombre, row.primer_apellido, row.segundo_apellido].filter(Boolean).join(" ");
 }
 
-function receiptPayload(row, sale) {
+function receiptPayload(row, sale, withdrawal, assignedWagering) {
     const saved = row.snapshot_json ? JSON.parse(row.snapshot_json) : null;
     if (saved && (saved.saleId !== sale.id || saved.folio !== row.folio)) {
         throw new Error("AUDIT_RECEIPT_LINK_MISMATCH");
@@ -134,6 +139,25 @@ function receiptPayload(row, sale) {
         const playOnly = saved?.deposit?.playOnly
             ?? (sale.deposit_play_only_cents == null ? null : sale.deposit_play_only_cents / 100);
         if (playOnly != null) receipt.deposit.playOnly = playOnly;
+        const fiscalWithheld = saved?.deposit?.fiscalWithheld
+            ?? (sale.deposit_fiscal_withheld_cents ? sale.deposit_fiscal_withheld_cents / 100 : null);
+        if (fiscalWithheld != null) receipt.deposit.fiscalWithheld = fiscalWithheld;
+        if (saved?.deposit?.structured != null) receipt.deposit.structured = saved.deposit.structured;
+        if (saved?.deposit?.commercialPolicy != null) receipt.deposit.commercialPolicy = saved.deposit.commercialPolicy;
+        if (saved?.deposit?.fiscalProfile != null) receipt.deposit.fiscalProfile = saved.deposit.fiscalProfile;
+    }
+    if (saved?.fiscal) receipt.fiscal = saved.fiscal;
+    const payment = mergeReceiptWithdrawal(saved?.withdrawal, withdrawal);
+    if (payment) receipt.withdrawal = payment;
+    const wagering = mergeReceiptWagering(saved?.wagering, assignedWagering);
+    if (wagering) receipt.wagering = wagering;
+    // La presentación B se congeló en la venta original. No se consulta la
+    // plantilla vigente al publicar y no se expone la presentación privada A.
+    const kind = receiptPresentationKind(receipt);
+    const presentation = kind && normalizeReceiptPresentationSnapshot(saved?.presentations?.B, { target: "B", kind });
+    if (presentation) {
+        receipt.receiptSource = "B";
+        receipt.presentation = presentation;
     }
     return receipt;
 }
@@ -158,6 +182,8 @@ export function extractAuditProjection(db) {
     const records = [];
     const receipts = db.prepare(`SELECT sale_id, folio, snapshot_json FROM digital_receipts`).all();
     const receiptBySale = new Map(receipts.map((row) => [row.sale_id, row]));
+    const withdrawals = new Map(listWithdrawals(db).map(({ saleId, ...amounts }) => [saleId, amounts]));
+    const wagering = new Map(listBalanceWageringDeposits(db).map(({ saleId, ...assignment }) => [saleId, assignment]));
     const sales = db.prepare(`
         SELECT v.id, v.client_id, v.business_date, v.status, v.usuario, v.user_id,
             v.cashier_session_id, cs.opening_time AS cashier_opening_time,
@@ -168,6 +194,10 @@ export function extractAuditProjection(db) {
             d.gross_cents AS deposit_gross_cents, d.base_cents AS deposit_base_cents,
             d.reserve_cents AS deposit_reserve_cents, d.custody_cents AS deposit_custody_cents,
             d.credited_cents AS deposit_credited_cents, d.play_only_cents AS deposit_play_only_cents,
+            d.fiscal_withheld_cents AS deposit_fiscal_withheld_cents,
+            d.fiscal_profile_id AS deposit_fiscal_profile_id,
+            d.commercial_policy_id AS deposit_commercial_policy_id,
+            d.commercial_policy_version AS deposit_commercial_policy_version,
             d.gross_cents / 100.0 AS deposit_gross, d.base_cents / 100.0 AS deposit_base,
             d.reserve_cents / 100.0 AS deposit_reserve, d.custody_cents / 100.0 AS deposit_custody,
             'sale:' || v.id AS dependency_key
@@ -177,7 +207,7 @@ export function extractAuditProjection(db) {
     `).iterate();
     for (const sale of sales) {
         addRecord(records, "sales", sale.id, sale);
-        addRecord(records, "digital_receipts", sale.id, sale, receiptPayload(receiptBySale.get(sale.id) || {}, sale));
+        addRecord(records, "digital_receipts", sale.id, sale, receiptPayload(receiptBySale.get(sale.id) || {}, sale, withdrawals.get(sale.id), wagering.get(sale.id)));
     }
 
     for (const [type, key, query] of sources) {
@@ -203,12 +233,13 @@ export function extractAuditProjection(db) {
             w.courtesy_balance_before, w.courtesy_balance_after,
             w.promotion_withdrawable_balance_before, w.promotion_withdrawable_balance_after,
             w.created_date, w.created_at, w.updated_at,
-            COALESCE(a.business_date, s.business_date, v.business_date, p.business_date) AS business_date,
+            COALESCE(a.business_date, s.business_date, v.business_date, p.business_date, r.business_date) AS business_date,
             v.id AS sale_id,
             CASE WHEN s.id IS NOT NULL THEN 'session:' || s.id
                  WHEN v.id IS NOT NULL THEN 'sale:' || v.id
                  WHEN p.business_date IS NOT NULL THEN 'promotion-event:' || w.client_promotion_id
                     || ':' || p.activity_type || ':' || p.business_date
+                 WHEN r.id IS NOT NULL THEN 'loyalty-redemption:' || r.id
             END AS dependency_key
         FROM wallet_transactions w
         LEFT JOIN machine_sessions s ON s.id = w.machine_session_id AND s.client_id = w.client_id
@@ -223,6 +254,9 @@ export function extractAuditProjection(db) {
                 WHEN 'PROMOTION-EXPIRATION:' || w.client_promotion_id THEN 'capital_expired'
                 WHEN 'PROMOTION-WINNINGS-EXPIRATION:' || w.client_promotion_id THEN 'withdrawable_expired'
             END
+        LEFT JOIN loyalty_redemptions r ON w.reference='LOYALTY_REDEMPTION:' || r.id AND r.client_id=w.client_id
+            AND r.kind='courtesy' AND w.transaction_type='adjustment_credit' AND w.wallet_type='courtesy'
+            AND r.status='delivered' AND r.courtesy_cents=ROUND(w.amount*100)
     `).iterate();
     for (const row of wallet) {
         addRecord(records, "wallet_transactions", row.id, row);

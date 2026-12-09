@@ -1,45 +1,92 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="es">
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Estado de la sala | CasinoWallet2</title>
+        <title>Mapa 3D de riesgos | CasinoWallet2</title>
     </head>
     <body>
         <a class="skip-link" href="#main">Ir al contenido</a>
         <div class="ops-layout">
             <aside class="menu-container"></aside>
-            <main id="main" class="ops-page">
-                <header class="ops-header">
+            <main id="main" class="ops-page room-dashboard">
+                <header class="ops-header room-header">
                     <div>
                         <p class="ops-eyebrow">CASINOWALLET · OPERACIÓN</p>
-                        <h1>Estado de la sala</h1>
-                        <p>
-                            Conectividad, frescura de lecturas, unidad contable
-                            y sesiones pendientes.
-                        </p>
+                        <h1>Mapa 3D de riesgos</h1>
+                        <p id="room-subtitle">Estado de sala y alertas operativas</p>
+                    </div>
+                    <div class="room-refresh">
+                        <button id="refresh" type="button">Actualizar</button>
+                        <label class="ops-check"><input id="live" type="checkbox" checked /> En vivo (30 s)</label>
                     </div>
                 </header>
-                <p
-                    id="page-status"
-                    class="ops-status"
-                    role="status"
-                    aria-live="polite"
-                ></p>
-                <div class="ops-toolbar">
-                    <button id="refresh" type="button">Actualizar</button
-                    ><label class="ops-check"
-                        ><input id="live" type="checkbox" checked /> Actualizar
-                        cada 30 segundos</label
-                    >
+                <p id="page-status" class="ops-status" role="status" aria-live="polite"></p>
+                <section id="summary" class="room-kpis" aria-label="Indicadores de sala"></section>
+                <p class="room-kpi-note">Conexión, ocupación e incidencias pueden coincidir en una misma máquina. El color del mapa prioriza los riesgos vigentes.</p>
+                <div class="room-board">
+                    <section class="room-map-panel" aria-label="Mapa circular de máquinas">
+                        <div class="room-map-filters">
+                            <label>Zona <select id="room-zone"><option value="">Todas</option></select></label>
+                            <label class="ops-check"><input id="room-only-alerts" type="checkbox" /> Solo alertas</label>
+                        </div>
+                        <div id="room-map"></div>
+                        <div class="room-legend" aria-label="Leyenda de estado">
+                            <span><i class="room-state-dot available"></i> Disponible</span>
+                            <span><i class="room-state-dot occupied"></i> Ocupada</span>
+                            <span><i class="room-state-dot offline"></i> Sin conexión</span>
+                            <span><i class="room-state-dot maintenance"></i> Fuera de servicio</span>
+                            <span><i class="room-state-dot attention"></i> Advertencia</span>
+                            <span><i class="room-state-dot critical"></i> Crítica</span>
+                        </div>
+                    </section>
+                    <aside class="room-alert-panel" aria-label="Notificaciones y atención">
+                        <section class="room-card">
+                            <h2 id="room-alert-heading">Alertas activas</h2>
+                            <div class="room-alert-filters">
+                                <label>Prioridad <select id="room-severity"><option value="">Todas</option><option value="critical">Crítica</option><option value="high">Alta</option><option value="medium">Media</option><option value="info">Informativa</option></select></label>
+                                <label>Estado <select id="room-alert-status"><option value="">Todos</option><option value="open">Pendiente</option><option value="attended">Atendida</option></select></label>
+                            </div>
+                            <p id="room-alert-notice" class="room-muted" role="status"></p>
+                            <div id="room-alerts" class="room-alert-list"></div>
+                        </section>
+                        <section class="room-card">
+                            <h2>Detalle</h2>
+                            <div id="room-detail"><p class="room-muted">Selecciona una máquina o alerta.</p></div>
+                            <div id="room-attend" hidden>
+                                <button type="button" id="room-attend-button" class="room-primary">✓ Marcar como atendida</button>
+                            </div>
+                        </section>
+                        <section class="room-card">
+                            <h2>Historial de atención</h2>
+                            <p class="room-muted">Episodios recientes; la bitácora conserva todos los registros.</p>
+                            <div id="room-history" class="room-history"></div>
+                        </section>
+                    </aside>
                 </div>
-                <p class="ops-note">
-                    Un heartbeat reciente no convierte una lectura antigua de
-                    crédito en una lectura actual.
-                </p>
-                <section id="summary" class="ops-kpis"></section>
-                <section id="analytics" class="analytics-chart-grid"></section>
-                <div id="rows" class="ops-table-wrap"></div>
+                <section class="room-card room-zone-card" aria-label="Resumen por zona">
+                    <h2>Máquinas por zona</h2>
+                    <div id="room-zone-summary" class="room-zone-grid"></div>
+                </section>
+                <details class="room-card room-machine-details">
+                    <summary>Inventario y lecturas de máquinas</summary>
+                    <p class="ops-note">Un heartbeat reciente no convierte una lectura antigua de crédito en una lectura actual. El mapa es una distribución lógica por zona.</p>
+                    <div id="rows" class="ops-table-wrap"></div>
+                </details>
+                <dialog id="room-attend-dialog" class="room-attend-dialog" aria-labelledby="room-attend-title">
+                    <form id="room-attend-form">
+                        <h2 id="room-attend-title">Registrar atención de alerta</h2>
+                        <p id="room-attend-description"></p>
+                        <label for="room-note">Observación de atención</label>
+                        <textarea id="room-note" maxlength="500" required rows="3" placeholder="Acción realizada o revisión iniciada"></textarea>
+                        <p class="room-muted">Se registrarán tu usuario, fecha y hora. La incidencia seguirá visible mientras exista evidencia de que continúa.</p>
+                        <p id="room-attend-error" class="ops-status" role="alert"></p>
+                        <div class="room-dialog-actions">
+                            <button type="button" id="room-attend-cancel">Cancelar</button>
+                            <button type="submit" id="room-attend-confirm" class="room-primary">Confirmar atención</button>
+                        </div>
+                    </form>
+                </dialog>
             </main>
         </div>
         <script type="module" src="./saludSala.js"></script>

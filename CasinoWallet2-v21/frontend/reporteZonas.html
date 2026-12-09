@@ -40,12 +40,51 @@
                     ><label
                         >Zona<input
                             name="zone"
+                            list="zone-options"
                             placeholder="Todas las zonas" /></label
                     ><button>Consultar</button
                     ><button id="export" type="button" class="button-secondary">
                         Exportar CSV
                     </button>
                 </form>
+                <datalist id="zone-options"></datalist>
+                <h2>Inventario actual por zona</h2>
+                <label><input id="live" type="checkbox" checked /> Actualizar automáticamente</label>
+                <p id="inventory-status" class="ops-note" role="status"></p>
+                <section id="inventory-summary" class="ops-kpis"></section>
+                <section id="inventory-rows" class="ops-table-wrap"></section>
+                <h2>Clientes y sesiones por máquina</h2>
+                <p class="ops-note">
+                    Identifica las sesiones abiertas de las máquinas registradas.
+                    Una sesión abierta no prueba que haya una persona jugando en
+                    ese instante. Los medidores recientes de la sesión son
+                    provisionales; el crédito físico pertenece a la máquina, no
+                    a la cartera personal del cliente.
+                </p>
+                <div class="ops-filters">
+                    <label>Estado o sesión
+                        <select id="machine-filter">
+                            <option value="all">Todas las máquinas</option>
+                            <option value="active">Con sesión abierta</option>
+                            <option value="available">Disponibles</option>
+                            <option value="attention">En atención</option>
+                            <option value="offline">Sin conexión</option>
+                            <option value="out_of_service">Fuera de servicio</option>
+                        </select>
+                    </label>
+                    <label>Buscar máquina o cliente
+                        <input id="machine-search" type="search" placeholder="Nombre, código o ID" />
+                    </label>
+                    <button id="machine-refresh" type="button" class="button-secondary">Actualizar estado</button>
+                </div>
+                <p id="machine-view-count" class="ops-note" role="status"></p>
+                <section id="machine-rows" class="ops-table-wrap" aria-label="Detalle de máquinas y sesiones"></section>
+                <nav id="machine-pager" class="ops-pager" aria-label="Páginas de máquinas">
+                    <button id="machine-previous" class="button-secondary" type="button" disabled>Anterior</button>
+                    <span id="machine-page">Página 1 de 1</span>
+                    <button id="machine-next" class="button-secondary" type="button" disabled>Siguiente</button>
+                </nav>
+                <h2>Rendimiento del periodo operativo</h2>
                 <p id="report-note" class="ops-note"></p>
                 <section id="summary" class="ops-kpis"></section>
                 <section id="analytics" class="analytics-chart-grid"></section>

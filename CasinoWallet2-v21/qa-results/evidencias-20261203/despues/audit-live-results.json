@@ -1,0 +1,667 @@
+{
+  "findings": [],
+  "checks": [
+    {
+      "id": "P0-ventas-unconfigured",
+      "ventasInitialModalText": "No hay un día operativo abierto",
+      "adminBannerText": "Operación pendiente de configuraciónCompleta ambas configuraciones antes de abrir jornada/caja, registrar depósitos, retiros/premios, fondos, sesiones de máquina u otorgamientos monetarios. Las consultas, cierres, conciliación y recuperaciones siguen disponibles.Configuración fiscal: Pendiente (sin perfil activo para 2026-12-03) · ConfigurarWagering de Balance: Pendiente (guarda explícitamente la política (activa o desactivada)) · Requiere SuperadministraciónSolicita a Superadministración que complete la configuración pendiente.",
+      "adminBannerLinks": [
+        {
+          "text": "Configurar",
+          "href": "./configuracionFiscal.html"
+        }
+      ],
+      "ventasFallbackPreview": "Vista previa del depósito y reposiciónNo se pueden iniciar nuevas operaciones. Completa: Configuración fiscal (perfil validado y vigente) y Wagering de Balance (guardar la política).Depósito recibido$100.00Base del depósito—Componente del 25%—Reserva comercial (0%)—Impuestos retenidos en recarga—Custodia (comprobante)—Abono a Balance—Abono retirable—Crédito para juego (no retirable)—Reposición de tarjeta$0.00"
+    },
+    {
+      "id": "P0-dias-unconfigured",
+      "diasInitModal": null,
+      "diasRoleRaw": "admin"
+    },
+    {
+      "id": "P0-superadmin-banner",
+      "superBannerText": "Operación pendiente de configuraciónCompleta ambas configuraciones antes de abrir jornada/caja, registrar depósitos, retiros/premios, fondos, sesiones de máquina u otorgamientos monetarios. Las consultas, cierres, conciliación y recuperaciones siguen disponibles.Configuración fiscal: Pendiente (sin perfil activo para 2026-12-03) · ConfigurarWagering de Balance: Pendiente (guarda explícitamente la política (activa o desactivada)) · Configurar",
+      "superBannerLinks": [
+        {
+          "text": "Configurar",
+          "href": "./configuracionFiscal.html"
+        },
+        {
+          "text": "Configurar",
+          "href": "./configuracionBalance.html"
+        }
+      ]
+    },
+    {
+      "id": "P0-user-banner",
+      "userBannerText": "Operación pendiente de configuraciónCompleta ambas configuraciones antes de abrir jornada/caja, registrar depósitos, retiros/premios, fondos, sesiones de máquina u otorgamientos monetarios. Las consultas, cierres, conciliación y recuperaciones siguen disponibles.Configuración fiscal: Pendiente (sin perfil activo para 2026-12-03) · Requiere Administración o SuperadministraciónWagering de Balance: Pendiente (guarda explícitamente la política (activa o desactivada)) · Requiere SuperadministraciónSolicita a Administración y Superadministración que complete la configuración pendiente.",
+      "userBannerLinks": [],
+      "userInitModal": "No hay un día operativo abierto"
+    },
+    {
+      "id": "P0-fiscal-and-wagering-activation",
+      "zeroState": "Revisa el importe de prueba.",
+      "roundingImpact": "Depósito bruto$33.33Reserva comercial$0.00Participación estatal en apuestas · retenido$3.33Total retenciones$3.33Saldo acreditado$30.00",
+      "centImpact": "Depósito bruto$0.01Reserva comercial$0.00Participación estatal en apuestas · retenido$0.00Total retenciones$0.00Saldo acreditado$0.01",
+      "commercialVisibleOnDeposits": true,
+      "commercialVisibleOnPrizes": false,
+      "afterDraftBanner": "Operación pendiente de configuraciónCompleta ambas configuraciones antes de abrir jornada/caja, registrar depósitos, retiros/premios, fondos, sesiones de máquina u otorgamientos monetarios. Las consultas, cierres, conciliación y recuperaciones siguen disponibles.Configuración fiscal: Pendiente (borrador guardado sin validar) · Estás en esta pantallaWagering de Balance: Pendiente (guarda explícitamente la política (activa o desactivada)) · Requiere SuperadministraciónSolicita a Superadministración que complete la configuración pendiente.",
+      "afterDraftStatus": "Borrador · Validación pendiente",
+      "afterActivateBanner": "Operación pendiente de configuraciónCompleta ambas configuraciones antes de abrir jornada/caja, registrar depósitos, retiros/premios, fondos, sesiones de máquina u otorgamientos monetarios. Las consultas, cierres, conciliación y recuperaciones siguen disponibles.Configuración fiscal: ConfiguradoWagering de Balance: Pendiente (guarda explícitamente la política (activa o desactivada)) · Requiere SuperadministraciónSolicita a Superadministración que complete la configuración pendiente.",
+      "afterActivateStatus": "Activo",
+      "wageringBannerReady": "ready",
+      "wageringBannerText": "Configuración operativa completaPerfil fiscal vigente para 2026-12-03 y wagering de Balance configurado.Configuración fiscal: ConfiguradoWagering de Balance: Configurado"
+    },
+    {
+      "id": "P1-dias-open-refresh-bug",
+      "diasModalStillOpenAfterOpenDay": 0,
+      "diasCardDateAfterOpenDay": "Fecha operativa\n        2026-12-03"
+    },
+    {
+      "id": "P1-cashier-open-modal-bug",
+      "cashierModalInputVisible": false,
+      "cashierModalInputValue": "open",
+      "cashierModalStillOpenAfterOpen": 0
+    },
+    {
+      "id": "P1-transacciones-cancel-ux",
+      "hasLiteralNullInCancelModal": false,
+      "cancelModalTextSample": "¿Estás seguro que deseas cancelar esta transacción? Id: 1 Cliente: CARLOS Fecha: 2026-12-03 Hora: 10:00:00 Fondo: 0 Efectivo: 200 Tarjeta: 0 Dólares: 0 Reposición de tarjeta: $0.00",
+      "cancelAlertText": "Transacción cancelada y carteras revertidas correctamente",
+      "rowsStillShownAfterCancel": 0
+    },
+    {
+      "id": "P1-campanas-delivery-summary-sync",
+      "summaryBeforeDeliveryChange": "Público: Todos los clientesPromociones a entregar al cumplirse una reglaBono QA 50 · Entrega automática · 2026-12-03 a 2026-12-03",
+      "summaryAfterDeliveryChange": "Público: Todos los clientesPromociones a entregar al cumplirse una reglaBono QA 50 · Requiere confirmación · 2026-12-03 a 2026-12-03",
+      "synced": true
+    },
+    {
+      "id": "P1-createPromotion-typo",
+      "createPromoPreviewBefore": "Nombre pendiente · Sin verificar por entrega. Configura su vigencia y entrega desde Campañas."
+    },
+    {
+      "id": "P0-expired-profile-readiness",
+      "expiredReadiness": {
+        "ready": false,
+        "businessDate": "2026-12-04",
+        "missing": [
+          "fiscal"
+        ],
+        "fiscalConfigured": false,
+        "fiscalReason": "expired",
+        "wageringConfigured": true,
+        "message": "No se pueden iniciar nuevas operaciones. Completa: Configuración fiscal (perfil validado y vigente)."
+      },
+      "expiredBannerText": "Operación pendiente de configuraciónCompleta ambas configuraciones antes de abrir jornada/caja, registrar depósitos, retiros/premios, fondos, sesiones de máquina u otorgamientos monetarios. Las consultas, cierres, conciliación y recuperaciones siguen disponibles.Configuración fiscal: Pendiente (perfil vencido para 2026-12-04) · ConfigurarWagering de Balance: Configurado"
+    }
+  ],
+  "roleNav": {
+    "admin": {
+      "totalLinks": 56,
+      "hasEnDesarrollo": false,
+      "hasLoginLinkWhileSignedIn": false,
+      "duplicateLinks": [
+        "./seguridadTarjetas.html"
+      ],
+      "broken": [],
+      "redirected": []
+    },
+    "superadmin": {
+      "totalLinks": 36,
+      "hasEnDesarrollo": false,
+      "hasLoginLinkWhileSignedIn": false,
+      "duplicateLinks": [],
+      "broken": [],
+      "redirected": []
+    },
+    "user": {
+      "totalLinks": 32,
+      "hasEnDesarrollo": false,
+      "hasLoginLinkWhileSignedIn": false,
+      "duplicateLinks": [
+        "./seguridadTarjetas.html"
+      ],
+      "broken": [],
+      "redirected": []
+    },
+    "moderator": {
+      "totalLinks": 9,
+      "hasEnDesarrollo": false,
+      "hasLoginLinkWhileSignedIn": false,
+      "duplicateLinks": [
+        "./seguridadTarjetas.html"
+      ],
+      "broken": [],
+      "redirected": []
+    },
+    "marketing": {
+      "totalLinks": 7,
+      "hasEnDesarrollo": false,
+      "hasLoginLinkWhileSignedIn": false,
+      "duplicateLinks": [],
+      "broken": [],
+      "redirected": []
+    },
+    "auditor": {
+      "totalLinks": 23,
+      "hasEnDesarrollo": false,
+      "hasLoginLinkWhileSignedIn": false,
+      "duplicateLinks": [],
+      "broken": [],
+      "redirected": []
+    }
+  },
+  "responsive": [
+    {
+      "page": "configuracionFiscal.html",
+      "width": 1440,
+      "viewport": 1440,
+      "docWidth": 1440,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "configuracionFiscal.html",
+      "width": 960,
+      "viewport": 960,
+      "docWidth": 960,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "configuracionFiscal.html",
+      "width": 390,
+      "viewport": 390,
+      "docWidth": 390,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "reporteFiscal.html",
+      "width": 1440,
+      "viewport": 1440,
+      "docWidth": 1440,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "reporteFiscal.html",
+      "width": 960,
+      "viewport": 960,
+      "docWidth": 960,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "reporteFiscal.html",
+      "width": 390,
+      "viewport": 390,
+      "docWidth": 390,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "ventas.html",
+      "width": 1440,
+      "viewport": 1440,
+      "docWidth": 1440,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "ventas.html",
+      "width": 960,
+      "viewport": 960,
+      "docWidth": 960,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "ventas.html",
+      "width": 390,
+      "viewport": 390,
+      "docWidth": 390,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "dias.html",
+      "width": 1440,
+      "viewport": 1440,
+      "docWidth": 1440,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "dias.html",
+      "width": 960,
+      "viewport": 960,
+      "docWidth": 960,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "dias.html",
+      "width": 390,
+      "viewport": 390,
+      "docWidth": 390,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "cashiersSessions.html",
+      "width": 1440,
+      "viewport": 1440,
+      "docWidth": 1440,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "cashiersSessions.html",
+      "width": 960,
+      "viewport": 960,
+      "docWidth": 960,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "cashiersSessions.html",
+      "width": 390,
+      "viewport": 390,
+      "docWidth": 390,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "transacciones.html",
+      "width": 1440,
+      "viewport": 1440,
+      "docWidth": 1440,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "transacciones.html",
+      "width": 960,
+      "viewport": 960,
+      "docWidth": 960,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "transacciones.html",
+      "width": 390,
+      "viewport": 390,
+      "docWidth": 390,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "campanas.html",
+      "width": 1440,
+      "viewport": 1440,
+      "docWidth": 1440,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "campanas.html",
+      "width": 960,
+      "viewport": 960,
+      "docWidth": 960,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "campanas.html",
+      "width": 390,
+      "viewport": 390,
+      "docWidth": 390,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "rules.html",
+      "width": 1440,
+      "viewport": 1440,
+      "docWidth": 1440,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "rules.html",
+      "width": 960,
+      "viewport": 960,
+      "docWidth": 960,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "rules.html",
+      "width": 390,
+      "viewport": 390,
+      "docWidth": 390,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "createPromotion.html",
+      "width": 1440,
+      "viewport": 1440,
+      "docWidth": 1440,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "createPromotion.html",
+      "width": 960,
+      "viewport": 960,
+      "docWidth": 960,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "createPromotion.html",
+      "width": 390,
+      "viewport": 390,
+      "docWidth": 390,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "seguridad.html?view=centro",
+      "width": 1440,
+      "viewport": 1440,
+      "docWidth": 1440,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "seguridad.html?view=centro",
+      "width": 960,
+      "viewport": 960,
+      "docWidth": 960,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "seguridad.html?view=centro",
+      "width": 390,
+      "viewport": 390,
+      "docWidth": 390,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "seguridad.html?view=terminales",
+      "width": 1440,
+      "viewport": 1440,
+      "docWidth": 1440,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "seguridad.html?view=terminales",
+      "width": 960,
+      "viewport": 960,
+      "docWidth": 960,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "seguridad.html?view=terminales",
+      "width": 390,
+      "viewport": 390,
+      "docWidth": 390,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "seguridad.html?view=incidentes",
+      "width": 1440,
+      "viewport": 1440,
+      "docWidth": 1440,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "seguridad.html?view=incidentes",
+      "width": 960,
+      "viewport": 960,
+      "docWidth": 960,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "seguridad.html?view=incidentes",
+      "width": 390,
+      "viewport": 390,
+      "docWidth": 390,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "seguridadTarjetas.html",
+      "width": 1440,
+      "viewport": 1440,
+      "docWidth": 1440,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "seguridadTarjetas.html",
+      "width": 960,
+      "viewport": 960,
+      "docWidth": 960,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "seguridadTarjetas.html",
+      "width": 390,
+      "viewport": 390,
+      "docWidth": 390,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "operacionesSas.html",
+      "width": 1440,
+      "viewport": 1440,
+      "docWidth": 1440,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "operacionesSas.html",
+      "width": 960,
+      "viewport": 960,
+      "docWidth": 960,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "operacionesSas.html",
+      "width": 390,
+      "viewport": 390,
+      "docWidth": 390,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "cuenta.html",
+      "width": 1440,
+      "viewport": 1440,
+      "docWidth": 1440,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "cuenta.html",
+      "width": 960,
+      "viewport": 960,
+      "docWidth": 960,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "cuenta.html",
+      "width": 390,
+      "viewport": 390,
+      "docWidth": 390,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "clients.html",
+      "width": 1440,
+      "viewport": 1440,
+      "docWidth": 1440,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "clients.html",
+      "width": 960,
+      "viewport": 960,
+      "docWidth": 960,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "clients.html",
+      "width": 390,
+      "viewport": 390,
+      "docWidth": 390,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "registro.html",
+      "width": 1440,
+      "viewport": 1440,
+      "docWidth": 1440,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "registro.html",
+      "width": 960,
+      "viewport": 960,
+      "docWidth": 960,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    },
+    {
+      "page": "registro.html",
+      "width": 390,
+      "viewport": 390,
+      "docWidth": 390,
+      "overflow": false,
+      "bodyFontSize": 15,
+      "pageErrors": [],
+      "resizeErrors": []
+    }
+  ]
+}

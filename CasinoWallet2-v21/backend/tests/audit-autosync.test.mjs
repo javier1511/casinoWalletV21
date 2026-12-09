@@ -14,6 +14,7 @@ process.env.NODE_ENV = "test";
 const { default: db } = await import("../src/database/db.js");
 const { startAutomaticAuditSync } = await import("../src/audit/auditSyncRunner.js");
 const { getAuditStatus, withAuditSnapshot } = await import("../src/audit/auditSnapshot.js");
+const { schemaStatement } = await import("../src/database/schemaDefinition.js");
 
 after(() => {
     db.close();
@@ -41,10 +42,15 @@ test("la sincronización automática actualiza la misma sesión y omite escritur
         sas_address: 2, ...stamp });
     const sessionId = insert(db, "machine_sessions", { machine_id: machineId, client_id: clientId, business_date: day,
         status: "active", denomination: 0.25, started_date: day, started_time: time, ...stamp });
-    const legacyArchive = fs.readFileSync(new URL("../src/audit/auditArchive.sql", import.meta.url), "utf8")
-        .replace("actor_id INTEGER REFERENCES users (id)", "actor_id INTEGER NOT NULL REFERENCES users (id)")
-        .replace("    CHECK (actor_id IS NOT NULL OR operation = 'sync'),\n", "");
-    db.exec(legacyArchive);
+    // Sólo esta base temporal recrea la cola anterior para probar su migración.
+    const legacyQueue = schemaStatement("audit_publication_queue")
+        .replace(/(actor_id\s+INTEGER)(\s+REFERENCES)/i, "$1 NOT NULL$2");
+    db.transaction(() => {
+        db.exec("DROP INDEX audit_only_one_pending_publication; DROP TABLE audit_publication_queue");
+        db.exec(legacyQueue);
+        db.exec(schemaStatement("audit_only_one_pending_publication", "index"));
+    }).immediate();
+    assert.equal(db.pragma("table_info(audit_publication_queue)").find(column => column.name === "actor_id").notnull, 1);
     db.prepare(`INSERT INTO audit_publication_queue
         (id, operation, actor_id, request_key, request_hash, source_instance_id, created_at, published_at)
         VALUES ('legacy', 'sync', ?, 'key', 'hash', (SELECT value FROM security_metadata WHERE key = 'instance_id'), ?, ?)`)

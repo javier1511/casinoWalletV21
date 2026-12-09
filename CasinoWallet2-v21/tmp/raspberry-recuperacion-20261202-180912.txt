@@ -1,0 +1,49 @@
+﻿**********************
+Inicio de la transcripción de Windows PowerShell
+Hora de inicio: 20261202181417
+Nombre de usuario: MSI\javie
+Usuario RunAs: MSI\javie
+Nombre de la configuración: 
+Máquina: MSI (Microsoft Windows NT 10.0.26200.0)
+Aplicación host: C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -NoExit -ExecutionPolicy Bypass -File C:\Users\javie\Downloads\codigos\backend\casinoWalletV21\CasinoWallet2-v21\tmp\recuperacion-raspberry-interactiva.ps1
+Id. de proceso: 39896
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+MANTENIMIENTO: copia segura de RC14 y credencial historica.
+Introduce la contrasena LOCAL de casino y pulsa Enter. No se muestran caracteres.
+casino@192.168.1.106's password:
+DIRECTORIO_PRIVADO_LISTO
+Connection to 192.168.1.106 closed.
+Copia de archivos: introduce otra vez la contrasena de casino y pulsa Enter.
+casino@192.168.1.106's password:
+release.zip                                                                           100%  411KB   9.8MB/s   00:00
+gateway-recuperacion.env                                                              100%  275     0.3KB/s   00:00
+Ahora introduce de nuevo la contrasena de SSH (y la de sudo si aparece).
+
+=== SERVICIO ===
+Result=success
+NRestarts=0
+ActiveState=active
+SubState=running
+DEVICE_ID=raspberry-casino-003
+GATEWAY_ASSIGNED_IP=192.168.1.106
+GATEWAY_VERSION=2.0.0-rc.14
+API_URL=http://192.168.1.66:5001/gateway
+
+=== ESTADO LOCAL ===
+{"version":1,"authorized":false,"canOperate":false,"fresh":false,"launchAllowed":false,"reason":"DIAGNOSTIC_UNAVAILABLE"
+}
+RESULTADO=APLICADO; esperando diagnostico autentico.
+Connection to 192.168.1.106 closed.
+Codigo SSH: 0
+**********************
+Fin de la transcripción de Windows PowerShell
+Hora de finalización: 20261202181612
+**********************

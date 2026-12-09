@@ -65,7 +65,7 @@ test('final de campaña: cruces de año, febrero bisiesto y aperturas de madruga
         audit.check('limite-campana',{date,opened,window},()=>{
             const actual=calculateCampaignDeadline({campaign:{valid_from_time:window.from,valid_until_time:window.to},businessDay:{created_date:date,created_time:opened}});
             if(!window.to)return assert.equal(actual,null);
-            const next=opened>window.to;
+            const next=Boolean((!window.from||window.from>window.to)&&opened>window.to);
             assert.deepEqual(actual,{date:dateShift(date,next?1:0),time:window.to});
         });
     }

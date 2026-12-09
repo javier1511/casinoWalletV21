@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import bcrypt from "bcryptjs";
-import { insert, frameFor, accountingFrame } from "./helpers.mjs";
+import { insert, frameFor, accountingFrame, configureSyntheticOperationsFixture } from "./helpers.mjs";
 import { parseAftEvidence, sasCrc } from "../src/security/aftEvidence.js";
 import { parseMachineInformation, parseAftStatusCredit } from "../src/security/sasTelemetry.js";
 import { validatePromotion } from "../src/promotions/promotionInput.js";
@@ -39,6 +39,7 @@ const admin = insert(db, "users", {
   role: "admin",
   ...stamp
 });
+configureSyntheticOperationsFixture(db, admin);
 insert(db, "business_days", {
   business_date: "2026-10-22",
   opening_time: "18:00:00",
@@ -238,6 +239,55 @@ test("snapshots verificables permiten métricas provisionales sin contabilizarla
   assert.equal(result.session.metricsStatus, "provisional");
   assert.equal(result.session.physicalCredit.amount, 3.25);
   assert.equal(result.wallets[0].wagered, null);
+  const live = reports.zoneReport({ inventoryOnly: "1" }).machineRows.find(row => row.machineId === machine);
+  assert.equal(live.activeSessions, 1);
+  assert.equal(live.activeSession.id, session);
+  assert.equal(live.activeSession.clientId, client);
+  assert.equal(live.activeSession.clientName, "CLIENTE");
+  assert.equal(live.activeSession.loaded, 300);
+  assert.equal(live.activeSession.wagered, 1);
+  assert.equal(live.activeSession.won, .5);
+  assert.equal(live.activeSession.games, 2);
+  assert.equal(live.activeSession.metricsStatus, "provisional");
+  assert.equal(live.creditObservedAmount, 3.25);
+  assert.equal(Object.hasOwn(live.activeSession, "card_uid"), false);
+  assert.equal(Object.hasOwn(live, "telemetry"), false);
+});
+test("el detalle por máquina conserva identidad de la sesión pero no atribuye lecturas antiguas, sin conexión o sin baseline", () => {
+  const original = db.prepare("SELECT payload_json FROM machine_telemetry WHERE machine_id=?").get(machine).payload_json;
+  const originalUnit = db.prepare("SELECT accounting_json FROM session_operating_context WHERE session_id=?").get(session).accounting_json;
+  const originalGateway = db.prepare("SELECT connection_status FROM gateways WHERE id=?").get(gateway).connection_status;
+  const select = () => reports.zoneReport({ inventoryOnly: "1" }).machineRows.find(row => row.machineId === machine);
+  try {
+    const older = JSON.parse(original);
+    // Aunque la lectura siga siendo reciente, es anterior a la apertura.
+    older.meters.updatedAt = new Date(Date.parse(now) - 1000).toISOString();
+    db.prepare("UPDATE machine_telemetry SET payload_json=? WHERE machine_id=?").run(JSON.stringify(older), machine);
+    let row = select();
+    assert.equal(row.activeSession.metricsStatus, "unverified");
+    assert.equal(row.activeSession.wagered, null);
+    assert.equal(row.activeSession.games, null);
+    assert.equal(row.activeSession.loaded, 300);
+    db.prepare("UPDATE machine_telemetry SET payload_json=? WHERE machine_id=?").run(original, machine);
+    db.prepare("UPDATE gateways SET connection_status='offline' WHERE id=?").run(gateway);
+    row = select();
+    assert.equal(row.activeSession.metricsStatus, "offline");
+    assert.equal(row.activeSession.clientId, client);
+    assert.equal(row.activeSession.wagered, null);
+    assert.equal(row.activeSession.games, null);
+    assert.equal(row.creditObservedAmount, null);
+    db.prepare("UPDATE gateways SET connection_status=? WHERE id=?").run(originalGateway, gateway);
+    db.prepare("UPDATE session_operating_context SET accounting_json=NULL WHERE session_id=?").run(session);
+    row = select();
+    assert.equal(row.activeSession.metricsStatus, "observed_unattributed");
+    assert.equal(row.activeSession.wagered, null);
+    assert.equal(row.activeSession.won, null);
+    assert.equal(row.activeSession.games, 2);
+  } finally {
+    db.prepare("UPDATE machine_telemetry SET payload_json=? WHERE machine_id=?").run(original, machine);
+    db.prepare("UPDATE session_operating_context SET accounting_json=? WHERE session_id=?").run(originalUnit, session);
+    db.prepare("UPDATE gateways SET connection_status=? WHERE id=?").run(originalGateway, gateway);
+  }
 });
 test("zona vacía capturada no cambia retroactivamente al mover la máquina", () => {
   db.prepare("UPDATE machines SET zone='VIP' WHERE id=?").run(machine);
@@ -390,6 +440,103 @@ test("API funciona con cookie y rechaza paginación inválida sin SQL", async ()
       cookie
     }
   })).status, 400);
+});
+test("zonas separa inventario actual y actividad histórica, y los totales por cliente abarcan todo el filtro", () => {
+  const fresh = new Date().toISOString();
+  db.prepare("UPDATE gateways SET connection_status='online',last_seen_at=? WHERE id=?").run(fresh, gateway);
+  db.prepare("UPDATE machines SET zone='Zona actual A',status='connected',sas_online=1,door_open=0 WHERE id=?").run(machine);
+  const addMachine = (code, zone, status, online, door = null) => {
+    const gatewayId = insert(db, "gateways", {
+      device_id: `report-${code}`, name: code, connection_status: online ? "online" : "offline", last_seen_at: fresh, ...stamp,
+    });
+    const machineId = insert(db, "machines", {
+      machine_code: code, name: code, zone, gateway_id: gatewayId, status, sas_online: Number(online), door_open: door, ...stamp,
+    });
+    return { machineId, gatewayId };
+  };
+  const available = addMachine("REPORT-B", "Zona actual B", "connected", true);
+  const offline = addMachine("REPORT-C", "Zona actual B", "disconnected", false);
+  const maintenance = addMachine("REPORT-D", "Zona actual B", "maintenance", false);
+  const attention = addMachine("REPORT-E", "Zona actual B", "connected", true, 1);
+  const closed = insert(db, "machine_sessions", {
+    machine_id: available.machineId, client_id: client, business_date: "2026-10-20", status: "completed",
+    denomination: 0.05, balance_used: 100, coin_in_amount: 70, coin_out_amount: 50, machine_win: 20,
+    games_played_delta: 9, started_date: "2026-10-20", started_time: "18:00:00", ended_date: "2026-10-20", ended_time: "18:30:00", ...stamp, created_at: fresh,
+  });
+  insert(db, "session_operating_context", { session_id: closed, session_created_at: fresh, zone: "Zona histórica B", captured_at: fresh });
+  insert(db, "machine_telemetry", {
+    machine_id: available.machineId, payload_json: JSON.stringify({ credit: { verified: true, totalCents: 1234, updatedAt: fresh } }), received_at: fresh,
+  });
+  insert(db, "machine_telemetry", {
+    machine_id: attention.machineId, payload_json: JSON.stringify({ doorOpen: true, doorObservedAt: fresh }), received_at: fresh,
+  });
+  const query = { startDate: "2026-10-15", endDate: "2026-10-22" };
+  const zones = reports.zoneReport(query);
+  assert.equal(zones.summary.history.clients, 1);
+  assert.equal(zones.historyRows.reduce((total, row) => total + row.clients, 0), 2);
+  assert.equal(zones.summary.history.games, 9);
+  assert.equal(zones.summary.history.games_measured_sessions, 1);
+  assert.equal(zones.summary.history.play_time_seconds, 1800);
+  assert.ok(zones.historyRows.some(row => row.zone === "Zona histórica B"));
+  assert.ok(zones.inventoryRows.some(row => row.zone === "Zona actual B"));
+  assert.equal(zones.inventoryRows.some(row => row.zone === "Zona histórica B"), false);
+  assert.equal(zones.summary.previous.sessions, 0);
+  assert.equal(zones.summary.current.machines, 5);
+  assert.equal(zones.summary.current.occupancyPercent, 20);
+  assert.equal(zones.summary.current.operationalOccupied, 1);
+  assert.equal(zones.summary.current.available, 1);
+  assert.equal(zones.summary.current.offline, 1);
+  assert.equal(zones.summary.current.outOfService, 1);
+  assert.equal(zones.summary.current.attention, 1);
+  const historicalZone = reports.zoneReport({ ...query, zone: "Zona histórica B" });
+  assert.equal(historicalZone.summary.history.sessions, 1);
+  assert.equal(historicalZone.summary.current.machines, 0);
+  assert.equal(historicalZone.machineRows.length, 0);
+  assert.equal(historicalZone.summary.current.occupancyPercent, null);
+  const onlyInventory = reports.zoneReport({ inventoryOnly: "1" });
+  assert.equal(onlyInventory.summary.history, null);
+  assert.equal(onlyInventory.historyRows.length, 0);
+  assert.equal(onlyInventory.summary.current.machines, 5);
+  assert.equal(onlyInventory.machineRows.length, 5);
+  const availableDetail = onlyInventory.machineRows.find(row => row.machineId === available.machineId);
+  assert.equal(availableDetail.activeSession, null);
+  assert.equal(availableDetail.activeSessions, 0);
+  assert.equal(availableDetail.creditObservedAmount, 12.34);
+  assert.equal(onlyInventory.machineRows.find(row => row.machineId === offline.machineId).connected, false);
+  assert.equal(reports.zoneReport({ inventoryOnly: "1", zone: "Zona actual B" }).machineRows.length, 4);
+  const first = reports.clientMachineReport({ ...query, pageSize: 1, sort: "games" });
+  const second = reports.clientMachineReport({ ...query, pageSize: 1, page: 2, sort: "games" });
+  assert.equal(first.rows.length, 1);
+  assert.equal(second.rows.length, 1);
+  assert.equal(first.total, 2);
+  assert.deepEqual(first.summary, second.summary);
+  assert.equal(second.summary.clients, 1);
+  assert.equal(second.summary.games, 9);
+  assert.deepEqual(first.ranking, second.ranking);
+  assert.equal(first.rows[0].games, 9);
+  assert.equal(second.rows[0].games, null);
+  assert.equal(second.rows[0].play_time_seconds, null);
+  assert.deepEqual(first.rows[0].zones, ["Zona histórica B"]);
+  assert.equal(reports.clientMachineReport({ ...query, zone: "Zona histórica B", status: "completed" }).total, 1);
+  let health = reports.roomHealth();
+  const byMachine = id => health.rows.find(row => row.id === id);
+  assert.equal(byMachine(available.machineId).operationalState, "available");
+  assert.equal(byMachine(available.machineId).creditFresh, true);
+  assert.equal(byMachine(offline.machineId).operationalState, "offline");
+  assert.equal(byMachine(maintenance.machineId).operationalState, "out_of_service");
+  assert.equal(byMachine(attention.machineId).operationalState, "attention");
+  assert.ok(byMachine(machine).activeSessionSeconds >= 0);
+  insert(db, "machine_fund_loads", {
+    machine_session_id: session, machine_id: machine, gateway_id: gateway, client_id: client,
+    requested_amount: 25, balance_amount: 25, status: "pending", requested_date: stamp.created_date, requested_time: stamp.created_time, ...stamp,
+  });
+  health = reports.roomHealth();
+  assert.equal(byMachine(machine).pendingLoadAmount, 25);
+  assert.equal(byMachine(machine).pendingLoadCount, 1);
+  assert.equal(byMachine(machine).occupied, true);
+  assert.equal(byMachine(machine).operationalState, "attention");
+  assert.equal(health.summary.occupancyPercent, 20);
+  assert.equal(health.summary.pendingLoadAmount, 25);
 });
 after(async () => {
   await new Promise(resolve => server.close(resolve));

@@ -1,0 +1,36 @@
+{
+  "name": "ciclos-reglas-sqlite",
+  "cases": 1586,
+  "passed": 1586,
+  "failed": 0,
+  "groups": {
+    "eventos-reglas-promociones": {
+      "cases": 1536,
+      "passed": 1536,
+      "failed": 0
+    },
+    "duplicados-estados": {
+      "cases": 20,
+      "passed": 20,
+      "failed": 0
+    },
+    "expiracion-combinada": {
+      "cases": 24,
+      "passed": 24,
+      "failed": 0
+    },
+    "planificador": {
+      "cases": 1,
+      "passed": 1,
+      "failed": 0
+    },
+    "validacion-categoria-regla": {
+      "cases": 5,
+      "passed": 5,
+      "failed": 0
+    }
+  },
+  "failures": [],
+  "startedAt": "2026-12-03T22:11:37.685Z",
+  "finishedAt": "2026-12-03T22:11:59.250Z"
+}

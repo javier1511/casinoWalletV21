@@ -51,15 +51,59 @@ export const isWithinPromotionTime = (time, from, until) => {
 };
 
 /* =========================================================
-   LÍMITE FINAL DE CAMPAÑA ANCLADO A LA JORNADA REAL
+   EXTREMOS DE VIGENCIA ANCLADOS A LA JORNADA REAL
 
-   Parámetros: campaña y fila de su ÚLTIMO día operativo.
-   Devuelve fecha civil y hora local final, o null si falta la jornada
-   o la campaña vence al cierre por no haber configurado hora final.
-   Una ventana 22:00–03:00 abierta por la tarde termina al día siguiente;
-   abierta ya en esa madrugada termina esa misma madrugada.
-   Es una función pura para probar meses, años y cruces de medianoche.
+   Política única compartida entre campañas (campaignEventClock) y
+   promociones (campaignHasStarted / getCampaignState / campaignAllowsNewFunds):
+   - Las fechas son días operativos (starts_on/ends_on, valid_from_date/valid_until_date).
+   - La hora inicial aplica únicamente al primer día operativo; la hora final
+     aplica únicamente al último día operativo (extremos continuos en campañas multidía).
+   - Ventana diurna (from <= until, o sin until): anclada a created_date de la jornada;
+     no se extiende +24 h si la jornada abre tarde, y si la jornada se abre civilmente
+     pasada la medianoche (p. ej. 01/12 01:00 para día operativo 30/11), la ventana
+     17:00–18:00 corresponde a 01/12 17:00–18:00 (a la 01:30 aún no inicia).
+   - Ventana nocturna (from > until, p. ej. 22:00–03:00):
+     · Abierta en la tarde o antes de la hora final en el mismo business_date
+       (created_date === business_date): inicia en created_date + from y termina
+       en (created_date + 1) + until.
+     · Abierta ya en la madrugada civil siguiente (created_date > business_date y
+       openedTime <= until): el inicio real corresponde al día civil anterior
+       (created_date - 1) + from y termina esa misma madrugada (created_date + until).
+   Funciones puras para probar meses, años, bisiestos y cruces de medianoche.
 ========================================================= */
+export const calculateCampaignStart = ({ campaign, businessDay }) => {
+    if (!businessDay || !campaign.valid_from_time) {
+        return null;
+    }
+    const from = normalizePromotionTime(campaign.valid_from_time);
+    const until = normalizePromotionTime(campaign.valid_until_time);
+    const openedTime = normalizePromotionTime(
+        businessDay.created_time || businessDay.opening_time,
+    );
+    const originalDate = businessDay.created_date;
+    const date = new Date(`${originalDate}T12:00:00Z`);
+    if (
+        !Number.isFinite(date.getTime()) ||
+        date.toISOString().slice(0, 10) !== originalDate ||
+        !openedTime
+    ) {
+        throw new Error("INVALID_CAMPAIGN_BUSINESS_DATE");
+    }
+    const crossesMidnight = Boolean(from && until && from > until);
+    if (
+        crossesMidnight &&
+        Boolean(businessDay.business_date) &&
+        originalDate > businessDay.business_date &&
+        openedTime <= until
+    ) {
+        date.setUTCDate(date.getUTCDate() - 1);
+    }
+    return {
+        date: date.toISOString().slice(0, 10),
+        time: from,
+    };
+};
+
 export const calculateCampaignDeadline = ({ campaign, businessDay }) => {
     if (!businessDay || !campaign.valid_until_time) {
         return null;
@@ -78,7 +122,16 @@ export const calculateCampaignDeadline = ({ campaign, businessDay }) => {
     ) {
         throw new Error("INVALID_CAMPAIGN_BUSINESS_DATE");
     }
-    if (openedTime > time) {
+    const crossesMidnight = Boolean(from && from > time);
+    if (crossesMidnight) {
+        const openedBeforeStartOnSameBusinessDate =
+            Boolean(businessDay.business_date) &&
+            originalDate === businessDay.business_date &&
+            openedTime <= time;
+        if (openedTime > time || openedBeforeStartOnSameBusinessDate) {
+            date.setUTCDate(date.getUTCDate() + 1);
+        }
+    } else if (!from && openedTime > time) {
         date.setUTCDate(date.getUTCDate() + 1);
     }
     return {

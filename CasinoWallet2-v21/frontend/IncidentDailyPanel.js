@@ -1,4 +1,4 @@
-import { apiFetch } from "./ApiFetch.js";
+import { apiFetch, hasPermission } from "./ApiFetch.js";
 import { API_URL } from "./config.js";
 import { usingAuditReportSource } from "./ReportSource.js";
 const mxn = (value) => {
@@ -225,6 +225,11 @@ export function createIncidentDailyPanel(anchor, scope = "sala") {
     container.className = "daily-incidents-host";
     anchor.append(container);
     return async (query) => {
+        const role = localStorage.getItem("role") ?? "";
+        if (!usingAuditReportSource() && !hasPermission("sas_recovery", "financial_reports") && !["superadmin", "auditor"].includes(role)) {
+            container.replaceChildren();
+            return;
+        }
         try {
             const result = await readIncidents({
                 ...query,

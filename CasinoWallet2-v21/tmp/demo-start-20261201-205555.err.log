@@ -1,0 +1,6 @@
+<i> [webpack-dev-server] [HPM] Proxy created: /api  -> http://127.0.0.1:5000
+<i> [webpack-dev-server] Project is running at:
+<i> [webpack-dev-server] Loopback: http://localhost:8081/, http://[::1]:8081/
+<i> [webpack-dev-server] On Your Network (IPv4): http://172.19.112.1:8081/
+<i> [webpack-dev-server] Content not from webpack is served from 'C:\Users\javie\Downloads\codigos\backend\casinoWalletV21\CasinoWallet2-v21\frontend\public' directory
+frontend se detuvo. Código: 1073807364

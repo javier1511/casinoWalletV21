@@ -1,0 +1,169 @@
+{
+  "name": "concurrencia-y-limites",
+  "cases": 14,
+  "passed": 14,
+  "failed": 0,
+  "groups": {
+    "concurrencia-wagering": {
+      "cases": 3,
+      "passed": 3,
+      "failed": 0
+    },
+    "concurrencia-reservas": {
+      "cases": 3,
+      "passed": 3,
+      "failed": 0
+    },
+    "wagering-rechazos": {
+      "cases": 8,
+      "passed": 8,
+      "failed": 0
+    }
+  },
+  "failures": [],
+  "startedAt": "2026-12-01T02:19:43.059Z",
+  "concurrentRequests": [
+    {
+      "round": 0,
+      "outputs": [
+        {
+          "ok": true,
+          "result": {
+            "sessionId": 9,
+            "promotionId": 1,
+            "attributedCents": 2000,
+            "appliedCents": 2000,
+            "totalAppliedCents": 2000
+          }
+        },
+        {
+          "ok": true,
+          "result": {
+            "sessionId": 9,
+            "promotionId": 1,
+            "attributedCents": 2000,
+            "appliedCents": 0,
+            "totalAppliedCents": 2000
+          }
+        },
+        {
+          "ok": true,
+          "result": {
+            "sessionId": 9,
+            "promotionId": 1,
+            "attributedCents": 2000,
+            "appliedCents": 0,
+            "totalAppliedCents": 2000
+          }
+        },
+        {
+          "ok": true,
+          "result": {
+            "sessionId": 9,
+            "promotionId": 1,
+            "attributedCents": 2000,
+            "appliedCents": 0,
+            "totalAppliedCents": 2000
+          }
+        }
+      ],
+      "wagered": 70,
+      "remaining": 30
+    },
+    {
+      "round": 1,
+      "outputs": [
+        {
+          "ok": true,
+          "result": {
+            "sessionId": 9,
+            "promotionId": 1,
+            "attributedCents": 2000,
+            "appliedCents": 2000,
+            "totalAppliedCents": 2000
+          }
+        },
+        {
+          "ok": true,
+          "result": {
+            "sessionId": 9,
+            "promotionId": 1,
+            "attributedCents": 2000,
+            "appliedCents": 0,
+            "totalAppliedCents": 2000
+          }
+        },
+        {
+          "ok": true,
+          "result": {
+            "sessionId": 9,
+            "promotionId": 1,
+            "attributedCents": 2000,
+            "appliedCents": 0,
+            "totalAppliedCents": 2000
+          }
+        },
+        {
+          "ok": true,
+          "result": {
+            "sessionId": 9,
+            "promotionId": 1,
+            "attributedCents": 2000,
+            "appliedCents": 0,
+            "totalAppliedCents": 2000
+          }
+        }
+      ],
+      "wagered": 70,
+      "remaining": 30
+    },
+    {
+      "round": 2,
+      "outputs": [
+        {
+          "ok": true,
+          "result": {
+            "sessionId": 9,
+            "promotionId": 1,
+            "attributedCents": 2000,
+            "appliedCents": 0,
+            "totalAppliedCents": 2000
+          }
+        },
+        {
+          "ok": true,
+          "result": {
+            "sessionId": 9,
+            "promotionId": 1,
+            "attributedCents": 2000,
+            "appliedCents": 2000,
+            "totalAppliedCents": 2000
+          }
+        },
+        {
+          "ok": true,
+          "result": {
+            "sessionId": 9,
+            "promotionId": 1,
+            "attributedCents": 2000,
+            "appliedCents": 0,
+            "totalAppliedCents": 2000
+          }
+        },
+        {
+          "ok": true,
+          "result": {
+            "sessionId": 9,
+            "promotionId": 1,
+            "attributedCents": 2000,
+            "appliedCents": 0,
+            "totalAppliedCents": 2000
+          }
+        }
+      ],
+      "wagered": 70,
+      "remaining": 30
+    }
+  ],
+  "finishedAt": "2026-12-01T02:19:43.997Z"
+}

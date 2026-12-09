@@ -924,7 +924,7 @@ export function sessionTimeline(id, query = {}) {
             relation: "session",
         },
     };
-    if (query.source && query.source !== "all" && !sources[query.source]) {
+    if (query.source && query.source !== "all" && !Object.hasOwn(sources, query.source)) {
         throw Object.assign(new Error("Fuente inválida"), {
             status: 400,
         });

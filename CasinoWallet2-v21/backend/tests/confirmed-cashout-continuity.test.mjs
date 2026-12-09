@@ -869,7 +869,7 @@ test("automático: evidencia insuficiente no acredita; llegada tardía liquida u
                 .category,
         ),
         20,
-        JSON.stringify(db.prepare("SELECT * FROM rule_event_outbox").all()),
+        JSON.stringify({ events: db.prepare("SELECT * FROM rule_event_outbox").all(), session: db.prepare("SELECT id,business_date,status,coin_in_amount,updated_at,created_at FROM machine_sessions WHERE id=2").get() }),
     );
     assert.equal(
         db

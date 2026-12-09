@@ -4,16 +4,15 @@ export const allowedRuleActions = [
         label: "Asignar categoría",
     },
     {
-        key: "assign_promotion",
-        label: "Asignar promoción",
-    },
-    {
         key: "send_sms",
         label: "Enviar SMS",
     },
+    { key: "award_points", label: "Asignar puntos de lealtad" },
 ];
+// Las reglas persistidas anteriormente conservan su identificador histórico.
+const legacyPromotionAction = { key: "assign_promotion", label: "Asignar promoción (histórica)" };
 export const findRuleAction = (key) => {
-    return allowedRuleActions.find((action) => {
+    return key === legacyPromotionAction.key ? legacyPromotionAction : allowedRuleActions.find((action) => {
         return action.key === key;
     });
 };

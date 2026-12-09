@@ -1,4 +1,5 @@
 import db from "../database/db.js";
+import { hasActiveCashierOperation } from "./securityCoordination.service.js";
 
 // El UID identifica una cuenta; no prueba que el chip sea original.
 // La operación normal no requiere PIN ni autorización previa del cajero.
@@ -243,6 +244,12 @@ export function validateCardForMachine(
         throw new Error("CARD_UID_DUPLICATED_REQUIRES_REVIEW");
     }
     const client = assertClientCardEnabled(matches[0].id, cardUid);
+    if (hasActiveCashierOperation(client.id)) {
+        const error = new Error("CLIENT_CASHIER_OPERATION_IN_PROGRESS");
+        error.clientId = client.id;
+        error.cardEnding = cardUid.slice(-4);
+        throw error;
+    }
     const machine = db
         .prepare(
             `
@@ -257,7 +264,9 @@ export function validateCardForMachine(
         )
         .get(machineId);
     if (!machine || machine.gateway_id !== gatewayId) {
-        throw new Error("GATEWAY_MACHINE_CONFLICT");
+        const error = new Error("GATEWAY_MACHINE_CONFLICT");
+        error.clientId = client.id;
+        throw error;
     }
     const session = db
         .prepare(
@@ -274,7 +283,14 @@ export function validateCardForMachine(
         )
         .get(client.id);
     if (session && session.machine_id !== machineId) {
-        throw new Error("CARD_ALREADY_IN_ANOTHER_MACHINE");
+        const error = new Error("CARD_ALREADY_IN_ANOTHER_MACHINE");
+        error.clientId = client.id;
+        error.cardEnding = cardUid.slice(-4);
+        error.details = {
+            activeSessionId: session.id,
+            activeMachineId: session.machine_id,
+        };
+        throw error;
     }
     const recovery = db
         .prepare(
@@ -296,6 +312,8 @@ export function validateCardForMachine(
         .get(client.id);
     if (recovery) {
         const error = new Error("CLIENT_RECOVERY_IN_PROGRESS");
+        error.clientId = client.id;
+        error.cardEnding = cardUid.slice(-4);
         error.details = {
             recoveryId: recovery.id,
             sessionId: recovery.session_id,
@@ -323,6 +341,10 @@ const cardMessages = {
         "El cliente ya tiene una sesión activa en otra máquina",
     CLIENT_RECOVERY_IN_PROGRESS:
         "El cliente tiene una recuperación de fondos pendiente",
+    CLIENT_CASHIER_OPERATION_IN_PROGRESS:
+        "El cliente tiene una operación monetaria en caja en curso; intenta nuevamente al terminar",
+    RFID_SIMULTANEOUS_PRESENTATION:
+        "Se detectó presentación simultánea de la misma tarjeta en otro punto; acceso bloqueado y registrado",
 };
 export function requireRegisteredCard(req, res, next) {
     try {
@@ -337,11 +359,13 @@ export function requireRegisteredCard(req, res, next) {
         securityEvent(
             "rfid_card_rejected",
             null,
-            null,
+            error.clientId ?? null,
             Number(req.params.machineId) || null,
             {
                 code: error.message,
                 gatewayId: req.gateway?.id ?? null,
+                cardEnding: error.cardEnding ?? null,
+                ...(error.details ? { details: error.details } : {}),
             },
         );
         return res.status(409).json({

@@ -2,6 +2,13 @@ import { runWriteTransaction } from "../database/writeTransaction.js";
 import { sweepPromotionExpirations } from "../promotions/promotionExpiration.service.js";
 import db from "../database/db.js";
 import { getCurrentDateTime } from "../utils/dateTime.js";
+import { assertOperationReady, sendOperationConfigurationError } from "../services/operationReadiness.service.js";
+
+const validDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+const validTime = value => typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(value);
+const dayError = (message, status = 409) => Object.assign(new Error(message), { status });
+const latestDay = () => db.prepare("SELECT id,business_date,status FROM business_days ORDER BY business_date DESC LIMIT 1").get();
 
 /* =========================================================
    GET BUSINESS DAYS
@@ -78,102 +85,26 @@ export const getBusinessDays = (req, res) => {
 
 export const createOpenBusinessDay = (req, res) => {
     try {
-        const { business_date, opening_time } = req.body;
-        const openedByUserId = req.user.id;
-        if (!business_date || !opening_time) {
-            return res.status(400).json({
-                message: "La fecha y la hora son requeridas para abrir el día",
-            });
+        const { business_date, opening_time } = req.body || {};
+        const stamp = getCurrentDateTime();
+        if (!validDate(business_date) || !validTime(opening_time) || business_date > stamp.date) {
+            throw dayError("Captura una fecha operativa válida y una hora de apertura válida.", 400);
         }
-        const alreadyOpen = db
-            .prepare(
-                `
-        SELECT
-            id,
-            business_date
-        FROM
-            business_days
-        WHERE
-            status = ?
-        `,
-            )
-            .get("open");
-        if (alreadyOpen) {
-            return res.status(409).json({
-                message: `Ya existe el día operativo ${alreadyOpen.business_date} abierto`,
-            });
-        }
-        const existing = db
-            .prepare(
-                `
-        SELECT
-            id,
-            business_date,
-            status
-        FROM
-            business_days
-        WHERE
-            business_date = ?
-        `,
-            )
-            .get(business_date);
-        if (existing) {
-            return res.status(409).json({
-                message: `El día ${business_date} ya existe con estado ${existing.status}`,
-            });
-        }
-        const { date, time } = getCurrentDateTime();
-        const result = db
-            .prepare(
-                `
-        INSERT INTO
-            business_days (
-                business_date,
-                opening_time,
-                closing_time,
-                status,
-                closed_by_user_id,
-                opened_by_user_id,
-                created_date,
-                created_time,
-                updated_date,
-                updated_time
-            )
-        VALUES
-            (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `,
-            )
-            .run(
-                business_date,
-                opening_time,
-                null,
-                "open",
-                null,
-                openedByUserId,
-                date,
-                time,
-                date,
-                time,
-            );
-        return res.status(201).json({
-            message: "Día operativo abierto exitosamente",
-            day: {
-                id: result.lastInsertRowid,
-                business_date,
-                opening_time,
-                closing_time: null,
-                status: "open",
-                opened_by_user_id: openedByUserId,
-                created_date: date,
-                created_time: time,
-                updated_date: date,
-                updated_time: time,
-            },
+        const day = runWriteTransaction(() => {
+            const open = db.prepare("SELECT business_date FROM business_days WHERE status='open'").get();
+            if (open) throw dayError("Ya existe un día operativo abierto.");
+            const latest = latestDay();
+            if (latest && business_date <= latest.business_date) throw dayError("La nueva jornada debe ser posterior a la última jornada registrada.");
+            assertOperationReady(business_date);
+            const id = Number(db.prepare(`INSERT INTO business_days
+                (business_date,opening_time,status,opened_by_user_id,created_date,created_time,updated_date,updated_time)
+                VALUES(?,?,'open',?,?,?,?,?)`).run(business_date, opening_time, req.user.id, stamp.date, stamp.time, stamp.date, stamp.time).lastInsertRowid);
+            return db.prepare("SELECT * FROM business_days WHERE id=?").get(id);
         });
+        return res.status(201).json({ message: "Día operativo abierto exitosamente", day });
     } catch (error) {
-        return res.status(500).json({
-            message: error.message,
-        });
+        if (sendOperationConfigurationError(error, res)) return;
+        return res.status(error.status || 500).json({ message: error.message });
     }
 };
 
@@ -262,101 +193,23 @@ export const getCurrentBusinessDay = (req, res) => {
 
 export const reopenBusinessDay = (req, res) => {
     try {
-        const { business_date, opening_time } = req.body;
-        if (!business_date || !opening_time) {
-            return res.status(400).json({
-                message: "La fecha y la nueva hora de apertura son requeridas",
-            });
-        }
-        const alreadyOpen = db
-            .prepare(
-                `
-        SELECT
-            id,
-            business_date
-        FROM
-            business_days
-        WHERE
-            status = ?
-        `,
-            )
-            .get("open");
-        if (alreadyOpen) {
-            return res.status(409).json({
-                message: `Ya existe el día operativo ${alreadyOpen.business_date} abierto`,
-            });
-        }
-        const day = db
-            .prepare(
-                `
-        SELECT
-            id,
-            business_date,
-            status
-        FROM
-            business_days
-        WHERE
-            business_date = ?
-        `,
-            )
-            .get(business_date);
-        if (!day) {
-            return res.status(404).json({
-                message: `No existe el día ${business_date}`,
-            });
-        }
-        if (day.status !== "closed") {
-            return res.status(409).json({
-                message: `El día ${business_date} no está cerrado. Estado actual: ${day.status}`,
-            });
-        }
-        const { date, time } = getCurrentDateTime();
-        const result = db
-            .prepare(
-                `
-        UPDATE business_days
-        SET
-            status = ?,
-            opening_time = ?,
-            closing_time = NULL,
-            closed_by_user_id = NULL,
-            opened_by_user_id = ?,
-            updated_date = ?,
-            updated_time = ?,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE
-            id = ?
-            AND status = ?
-        `,
-            )
-            .run(
-                "open",
-                opening_time,
-                req.user.id,
-                date,
-                time,
-                day.id,
-                "closed",
-            );
-        if (result.changes === 0) {
-            return res.status(409).json({
-                message: "El día no pudo ser reabierto",
-            });
-        }
-        return res.status(200).json({
-            message: "Día operativo reabierto exitosamente",
-            id: day.id,
-            business_date,
-            opening_time,
-            status: "open",
-            opened_by_user_id: req.user.id,
-            updated_date: date,
-            updated_time: time,
+        const { business_date, opening_time } = req.body || {};
+        if (!validDate(business_date) || !validTime(opening_time)) throw dayError("Captura una fecha y una hora válidas.", 400);
+        const stamp = getCurrentDateTime();
+        const day = runWriteTransaction(() => {
+            if (db.prepare("SELECT 1 FROM business_days WHERE status='open'").get()) throw dayError("Ya existe un día operativo abierto.");
+            const stored = db.prepare("SELECT * FROM business_days WHERE business_date=?").get(business_date);
+            if (!stored) throw dayError("No existe el día operativo solicitado.", 404);
+            if (stored.status !== "closed" || latestDay()?.id !== stored.id) throw dayError("Sólo se puede reabrir la jornada cerrada más reciente.");
+            const result = db.prepare(`UPDATE business_days SET status='open', closing_time=NULL, closed_by_user_id=NULL,
+                opened_by_user_id=?, updated_date=?, updated_time=?, updated_at=?
+                WHERE id=? AND status='closed'`).run(req.user.id, stamp.date, stamp.time, stamp.timestamp, stored.id);
+            if (result.changes !== 1) throw dayError("El día no pudo ser reabierto.");
+            return db.prepare("SELECT * FROM business_days WHERE id=?").get(stored.id);
         });
+        return res.status(200).json({ message: "Día operativo reabierto exitosamente", ...day });
     } catch (error) {
-        return res.status(500).json({
-            message: error.message,
-        });
+        return res.status(error.status || 500).json({ message: error.message });
     }
 };
 
@@ -374,9 +227,9 @@ export const closeBusinessDay = (req, res) => {
     try {
         const { business_date, closing_time } = req.body || {};
         const closedByUserId = req.user.id;
-        if (!business_date || !closing_time) {
+        if (!validDate(business_date) || !validTime(closing_time)) {
             return res.status(400).json({
-                message: "La fecha y la hora de cierre son requeridas",
+                message: "La fecha y la hora de cierre deben ser válidas",
             });
         }
         const result = runWriteTransaction(() => {

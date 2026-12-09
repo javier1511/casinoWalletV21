@@ -13,7 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { insert } from "./helpers.mjs";
+import { insert, configureSyntheticOperationsFixture } from "./helpers.mjs";
 
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "cw-rule-fixes-"));
 process.env.CASINO_DB_PATH = path.join(directory, "test.sqlite");
@@ -51,7 +51,7 @@ beforeEach(() => {
     db.transaction(() => {
         db.pragma("defer_foreign_keys = ON");
         for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all()) {
-            if (name !== "security_metadata") db.exec(`DELETE FROM "${name}"`);
+            if (!["security_metadata", "fiscal_profiles", "fiscal_tax_concepts", "commercial_deposit_policies", "balance_wagering_rules"].includes(name)) db.exec(`DELETE FROM "${name}"`);
         }
         for (const table of ["users","business_days","clients","promotions","client_promotions","gateways","machines"]) {
             for (const row of fixture[table]) insert(db, table, row);
@@ -60,6 +60,7 @@ beforeEach(() => {
         db.prepare("UPDATE promotions SET auto_activate=0").run();
         db.prepare("UPDATE client_promotions SET reuse_locked_winnings=1,replay_policy_version=1,locked_winnings_amount=50,gross_winnings_amount=50,wagered_amount=20,remaining_amount=80").run();
     }).immediate();
+    if (!db.prepare("SELECT 1 FROM fiscal_profiles WHERE status='active'").get()) configureSyntheticOperationsFixture(db, 3);
 });
 function session() { insert(db,"machine_sessions",{...fixture.machine_sessions[0],id:9,status:"active"}); }
 function cancel() { return cancelPromotionAssignment({clientId:1,clientPromotionId:1,actorId:3,reason:"Prueba autorizada"}); }

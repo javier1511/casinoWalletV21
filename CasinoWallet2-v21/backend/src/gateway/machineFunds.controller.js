@@ -1,4 +1,5 @@
 import machineFundsService from "./machineFunds.service.js";
+import { sendOperationConfigurationError } from "../services/operationReadiness.service.js";
 
 /* =========================================================
    REQUEST LOAD FUNDS
@@ -17,6 +18,7 @@ export const loadMachineFunds = async (req, res) => {
             data: result,
         });
     } catch (error) {
+        if (sendOperationConfigurationError(error, res)) return;
         console.warn("Solicitud de carga rechazada:", error.message);
         const errorMap = {
             SESSION_UNVERIFIED_FUND_LOAD: [409, "Hay una carga cuyo despacho necesita conciliación."],

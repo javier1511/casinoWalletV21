@@ -7,7 +7,8 @@ import {
     getPendingRuleGrants,
     confirmRuleGrant,
 } from "../controllers/rules.controller.js";
-import { verifyToken, allowRoles } from "../security/sessionAuth.js";
+import { verifyToken } from "../security/sessionAuth.js";
+import { requirePermission } from "../security/rolePermissions.service.js";
 import { Router } from "express";
 import {
     getRuleCatalog,
@@ -19,7 +20,7 @@ import {
     testRuleEvent,
 } from "../controllers/rules.controller.js";
 const router = Router();
-router.use(verifyToken, allowRoles("admin", "moderator"));
+router.use(verifyToken, requirePermission("crm_rules"));
 router.get("/catalog", getRuleCatalog);
 router.get("/", getRules);
 router.get("/pending-grants", getPendingRuleGrants);

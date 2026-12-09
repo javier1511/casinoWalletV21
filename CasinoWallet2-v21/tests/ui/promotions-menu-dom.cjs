@@ -17,9 +17,18 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
     let calls = 0;
     let finish;
     window.testFetch = (url, options) => {
+        if (url.endsWith('/days/operationDate')) {
+            return Promise.resolve({ok:true,json:async()=>({business_date:'2026-11-05'})});
+        }
         calls++;
         assert.equal(options.method, 'POST');
-        assert.equal(JSON.parse(options.body).amount, 100.25);
+        const promotion = JSON.parse(options.body);
+        assert.equal(promotion.amount, 100.25);
+        assert.equal(promotion.template_only, true);
+        assert.equal(promotion.status, 'draft');
+        assert.equal(promotion.valid_from_date, '9999-12-31');
+        assert.equal(promotion.valid_until_date, '9999-12-31');
+        assert.equal(promotion.delivery_mode, 'rule_manual');
         return new Promise(resolve => { finish = resolve; });
     };
     const stubs = {
@@ -46,6 +55,8 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
     const module = load(path.resolve(root,entry.getAttribute('src')));
     await module.link((specifier, reference) => load(path.resolve(path.dirname(reference.identifier),specifier)));
     await module.evaluate();
+    await flush();
+    assert.match(document.querySelector('#promotion-operational-day').textContent,/2026-11-05/);
     const menu = document.querySelector('nav.menu');
     assert.ok(menu);
     assert.ok(menu.querySelector('[aria-current="page"]'));
@@ -72,8 +83,10 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
     assert.equal(toggle.getAttribute('aria-expanded'),'false');
     const form=document.querySelector('#promotion-form');
     const submit = () => form.dispatchEvent(new window.Event('submit',{cancelable:true}));
-    assert.equal(form.elements.valid_from_date.value,'');
-    assert.equal(form.elements.valid_until_date.value,'');
+    assert.equal(form.elements.valid_from_date,undefined);
+    assert.equal(form.elements.valid_until_date,undefined);
+    assert.equal(form.elements.name.value,'');
+    assert.equal(form.elements.amount.value,'');
     submit(); await flush();
     assert.equal(calls,0);
     assert.ok(document.querySelector('.modal--active'));
@@ -81,8 +94,7 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
     function fill() {
         form.elements.name.value='Promoción de prueba';
         form.elements.amount.value='100.25';
-        form.elements.valid_from_date.value='2026-11-06';
-        form.elements.valid_until_date.value='2026-11-07';
+        form.elements.description.value='Plantilla de beneficio';
     }
     fill(); submit(); submit();
     assert.equal(calls,1,'No duplica el envío');
@@ -91,7 +103,8 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
     assert.match(document.querySelector('.modal--active').textContent,/creada correctamente/);
     assert.match(document.querySelector('#page-status').textContent,/creada correctamente/);
     assert.equal(form.elements.name.value,'');
-    assert.equal(form.elements.valid_from_date.value,'');
+    assert.equal(form.elements.amount.value,'');
+    assert.equal(form.elements.description.value,'');
     assert.equal(document.querySelector('#submit').disabled,false);
     assert.equal(document.querySelector('nav.menu'),menu);
     document.querySelector('.modal__button').click();
@@ -102,5 +115,5 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
     assert.equal(document.querySelector('#submit').disabled,false);
     assert.equal(document.querySelector('nav.menu'),menu);
     dom.window.close();
-    console.log('OK: entrada HTML, menú, fechas vacías, validación, envío único, confirmación, error y conservación de datos.');
+    console.log('OK: entrada HTML, menú, plantilla en borrador con vigencia en Campañas, validación, envío único, confirmación, error y conservación de datos.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

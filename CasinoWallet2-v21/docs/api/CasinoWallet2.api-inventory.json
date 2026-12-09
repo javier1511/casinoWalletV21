@@ -1,0 +1,1581 @@
+[
+    {
+        "method": "POST",
+        "path": "/auth/signin",
+        "auth": "public",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/auth/signup",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/auth/session",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/auth/reauthenticate",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/auth/signout",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/auth/password",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/loyalty/reports",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/dailyReport",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/dailyReport/pdf",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/reporteMensual",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/cashier/reportByDate",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/kpis",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/kpis/daily",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/machine-sessions/dailyReport",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/machine-sessions/monthlyReport",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/promotions/clients/reportByDate",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/promotions/allPromotions",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/rules/catalog",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/rules/created-report",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/rules/created-report/:ruleId",
+        "auth": "session cookie",
+        "variables": [
+            "ruleId"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/rules/created-report/:ruleId/executions",
+        "auth": "session cookie",
+        "variables": [
+            "ruleId"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/transacciones",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/sales/audit",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/sales/receipts",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/sales/:id/receipt",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/sales/:id/receipt/pdf",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/analytics/sessions",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/analytics/registrations",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/analytics/zones",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/analytics/client-machines",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/analytics/health",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/production/analytics/incidents",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/status",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/clients",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/tickets",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/tickets/:ticketId",
+        "auth": "session cookie",
+        "variables": [
+            "ticketId"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/audit/tickets/:ticketId/pdf",
+        "auth": "session cookie",
+        "variables": [
+            "ticketId"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/audit/tickets/pdf",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/reports",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/reports/facts",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/reports/export/:format",
+        "auth": "session cookie",
+        "variables": [
+            "format"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/audit/exclusions/preview",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/audit/exclusions/preview/details",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/audit/exclusions",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/audit/sync",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/permissions",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "PUT",
+        "path": "/audit/permissions/:id",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/audit/exclusions",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/exclusions/:lotId",
+        "auth": "session cookie",
+        "variables": [
+            "lotId"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/audit/exclusions/:lotId/recovery/preview",
+        "auth": "session cookie",
+        "variables": [
+            "lotId"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/audit/exclusions/:lotId/recovery",
+        "auth": "session cookie",
+        "variables": [
+            "lotId"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/audit/excluded",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/audit/excluded/export/:format",
+        "auth": "session cookie",
+        "variables": [
+            "format"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/countRegisterClientes",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/register",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "PUT",
+        "path": "/register/update/:id",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/searchClient",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/kpis",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/kpis/daily",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/reporteMensual",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/ocr",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/rfid/:card_uid",
+        "auth": "session cookie",
+        "variables": [
+            "card_uid"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/rfid/replace",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/sales/requests/:key",
+        "auth": "session cookie",
+        "variables": [
+            "key"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/sales/:id/receipt",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/sales/:id/receipt/pdf",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/sales",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/sales/withdrawal-preview/:clientId",
+        "auth": "session cookie",
+        "variables": [
+            "clientId"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/sales/card-replacement",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/sales/audit",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "PUT",
+        "path": "/sales/:id",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/settings/balance-wagering",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "PUT",
+        "path": "/settings/balance-wagering",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/loyalty/settings",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "PUT",
+        "path": "/loyalty/settings",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/loyalty/segments",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/loyalty/segments",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/loyalty/segments/:id",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/loyalty/segments/:id",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/loyalty/campaigns/options",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/loyalty/campaigns",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/loyalty/campaigns",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "PUT",
+        "path": "/loyalty/campaigns/:id",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/loyalty/activities",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/loyalty/activities",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/loyalty/activities/:id/participants",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/loyalty/messages",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/loyalty/messages",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "PUT",
+        "path": "/loyalty/messages/:id",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/loyalty/rewards",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/loyalty/rewards",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "PUT",
+        "path": "/loyalty/rewards/:id",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/loyalty/clients/:id",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/loyalty/assign",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/loyalty/redemptions",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/loyalty/redemptions/:id/deliver",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/loyalty/redeem",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/loyalty/reports",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/days",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/days/current",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/days/open",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/days/operationDate",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/days/reopen",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/days/close",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/cashier/funds",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/cashier/funds",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/cashier/reportByDate",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/cashier/open",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/cashier/close",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/cashier/currentSession",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/cashier/allSessionsPerDay",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/cashier/cashBalance",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/cashier/countOpenSessions",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/cashier/countClosedSessions",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/transacciones",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/dailyReport",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/dailyReport/pdf",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/sas/status",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/gateway/ping",
+        "auth": "public",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/gateway/player-display",
+        "auth": "gateway HMAC",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/gateway/loyalty/access",
+        "auth": "gateway HMAC",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/gateway/loyalty/state",
+        "auth": "gateway HMAC",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/gateway/loyalty/redeem",
+        "auth": "gateway HMAC",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/gateway/register",
+        "auth": "gateway HMAC",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/gateway/heartbeat",
+        "auth": "gateway HMAC",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/gateway/provisioning/status",
+        "auth": "gateway HMAC",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/gateway/:gatewayId/commands/pending",
+        "auth": "gateway HMAC",
+        "variables": [
+            "gatewayId"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/gateway/commands/:commandId/processing",
+        "auth": "gateway HMAC",
+        "variables": [
+            "commandId"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/gateway/commands/:commandId/completed",
+        "auth": "gateway HMAC",
+        "variables": [
+            "commandId"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/gateway/commands/:commandId/failed",
+        "auth": "gateway HMAC",
+        "variables": [
+            "commandId"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/gateway/commands/:commandId/dispatch-report",
+        "auth": "gateway HMAC",
+        "variables": [
+            "commandId"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/gateway/meter-snapshots",
+        "auth": "gateway HMAC",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/gateway/sas-events",
+        "auth": "gateway HMAC",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/gateway/sas-events",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/gateway",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/gateway/provisioning/credentials",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/gateway/:gatewayId/commands",
+        "auth": "session cookie",
+        "variables": [
+            "gatewayId"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/gateway/:gatewayId/commands/history",
+        "auth": "session cookie",
+        "variables": [
+            "gatewayId"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/gateway/:id/sas-events",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/gateway/:id",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/gateway/:id",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/gateway/:id/machine-configuration",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/gateway/:id/diagnostic",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/gateway/:id/transfer",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/gateway/:id/authorization",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/gateway/:id/machine-status",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/gateway/:id/events",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/machines",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/machines/:machineId/sas-events",
+        "auth": "session cookie",
+        "variables": [
+            "machineId"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/machines/:machineId/rfid",
+        "auth": "gateway HMAC",
+        "variables": [
+            "machineId"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/machines/:id/status",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/machines/:id",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/machines/:id",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/machine-sessions/machine/:machineId",
+        "auth": "session cookie",
+        "variables": [
+            "machineId"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/machine-sessions/:sessionId/load-funds",
+        "auth": "session cookie",
+        "variables": [
+            "sessionId"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/machine-sessions/:id/close",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/machine-sessions/:id/cancel",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/machine-sessions",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/machine-sessions/dailyReport",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/machine-sessions/monthlyReport",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/machine-sessions/machine/:machineId",
+        "auth": "session cookie",
+        "variables": [
+            "machineId"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/machine-sessions/client/:clientId",
+        "auth": "session cookie",
+        "variables": [
+            "clientId"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/machine-sessions/:id",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/analytics/sessions",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/analytics/sessions/:id",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/analytics/sessions/:id/timeline",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/analytics/registrations",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/analytics/zones",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/analytics/client-machines",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/analytics/health",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/analytics/promotions",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/analytics/incidents",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/promotions",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/promotions",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/promotions/allPromotions",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "PATCH",
+        "path": "/promotions/:promotionId/catalog-status",
+        "auth": "session cookie",
+        "variables": [
+            "promotionId"
+        ]
+    },
+    {
+        "method": "DELETE",
+        "path": "/promotions/:promotionId",
+        "auth": "session cookie",
+        "variables": [
+            "promotionId"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/promotions/clients/reportByDate",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/promotions/:promotionId/clients/:clientId/assign",
+        "auth": "session cookie",
+        "variables": [
+            "promotionId",
+            "clientId"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/promotions/clients/:clientId",
+        "auth": "session cookie",
+        "variables": [
+            "clientId"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/promotions/clients/:clientId/sync",
+        "auth": "session cookie",
+        "variables": [
+            "clientId"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/promotions/clients/:clientId/active",
+        "auth": "session cookie",
+        "variables": [
+            "clientId"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/promotions/clients/:clientId/:clientPromotionId/activate",
+        "auth": "session cookie",
+        "variables": [
+            "clientId",
+            "clientPromotionId"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/promotions/clients/:clientId/:clientPromotionId/cancel",
+        "auth": "session cookie",
+        "variables": [
+            "clientId",
+            "clientPromotionId"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/promotions/clients/:clientId/:clientPromotionId/replay",
+        "auth": "session cookie",
+        "variables": [
+            "clientId",
+            "clientPromotionId"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/promotions/clients/:clientId/:clientPromotionId/replay-policy",
+        "auth": "session cookie",
+        "variables": [
+            "clientId",
+            "clientPromotionId"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/rules/catalog",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/rules",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/rules/pending-grants",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "POST",
+        "path": "/rules/pending-grants/:claimId/confirm",
+        "auth": "session cookie",
+        "variables": [
+            "claimId"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/rules/created-report",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/rules/created-report/:ruleId",
+        "auth": "session cookie",
+        "variables": [
+            "ruleId"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/rules/created-report/:ruleId/executions",
+        "auth": "session cookie",
+        "variables": [
+            "ruleId"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/rules/:ruleId",
+        "auth": "session cookie",
+        "variables": [
+            "ruleId"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/rules",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "PATCH",
+        "path": "/rules/:ruleId/status",
+        "auth": "session cookie",
+        "variables": [
+            "ruleId"
+        ]
+    },
+    {
+        "method": "DELETE",
+        "path": "/rules/:ruleId",
+        "auth": "session cookie",
+        "variables": [
+            "ruleId"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/rules/test/event",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/crm",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "PUT",
+        "path": "/crm/updateCategory",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/recovery/alerts",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/recovery/sessions",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/recovery/sessions/:id",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/recovery/sessions/:id/exceptional-reviews",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/recovery/sessions/:id/exceptional-reviews",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/recovery/exceptional-reviews/:id/acknowledge",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/recovery/sessions/:id/diagnose",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/recovery/sessions/:id",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/recovery/jobs/:id/reconcile-loads",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/recovery/jobs/:id/run",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/recovery/batches",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/recovery/batches/:id",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/recovery/batches/:id/run",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/recovery/compensations",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/recovery/compensations.csv",
+        "auth": "session cookie",
+        "variables": []
+    },
+    {
+        "method": "GET",
+        "path": "/recovery/sessions/:id/resolution-options",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/recovery/sessions/:id/resolutions",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/recovery/resolutions/:id/approve",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/recovery/sessions/:id/settlement",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/recovery/sessions/:id/settlement-preview",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/recovery/settlements/:id/approve",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/recovery/settlements/:id/resume",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/recovery/settlements/:id/release",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/recovery/settlements/:id/collect-residual",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/card-security/:id",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/card-security/:id/enable",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/card-security/:id/revoke",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "PUT",
+        "path": "/card-security/:id/pin",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "POST",
+        "path": "/card-security/:id/authorize",
+        "auth": "session cookie",
+        "variables": [
+            "id"
+        ]
+    },
+    {
+        "method": "GET",
+        "path": "/health",
+        "auth": "public",
+        "variables": []
+    }
+]

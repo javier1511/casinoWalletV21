@@ -186,7 +186,7 @@ for (const replay of [false, true]) {
     test(`lecturas de otra máquina en el historial no justifican la carga (${replay})`, () => {
         reset({ replay, sources: [['courtesy', 100], ['balance', 200]] });
         const machine = db.prepare('SELECT * FROM machines WHERE id=1').get();
-        insert(db, 'machines', { ...machine, id: 2, gateway_id: null, machine_code: 'OTHER-TEST' });
+        insert(db, 'machines', { ...machine, id: 2, gateway_id: null, machine_code: 'OTHER-TEST', name: 'OTHER-TEST', serial_number: 'OTHER-TEST-SERIAL' });
         meters(8, 0, 0, 0, true);
         db.prepare('UPDATE machine_session_meter_observations SET machine_id=2 WHERE session_id=9').run();
         meters(20, 5000, 325, 1);
@@ -313,7 +313,7 @@ test('LP19 corrupto y conflicto de identidad revierten todo el lote', () => {
 });
 test('lecturas viejas y de otra máquina no contaminan una sesión', () => {
     const machine = db.prepare('SELECT * FROM machines WHERE id=1').get();
-    insert(db, 'machines', { ...machine, id: 2, gateway_id: null, machine_code: 'OTHER-FRAME' });
+    insert(db, 'machines', { ...machine, id: 2, gateway_id: null, machine_code: 'OTHER-FRAME', name: 'OTHER-FRAME', serial_number: 'OTHER-FRAME-SERIAL' });
     saveMeterFrames({ id: 2, sas_address: 1 }, [frame19(1500, 1500, 1, 1, 10)]);
     saveMeterFrames(machine19, [frame19(1500, 1500, 1, 2, -10)]);
     assert.deepEqual(sessionMeterFrames(session()), []);

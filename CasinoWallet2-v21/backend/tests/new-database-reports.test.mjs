@@ -106,9 +106,7 @@ test("setup selecciona la base nueva, conserva .env y repetirlo no borra datos",
     const backend = path.join(directory, "installation", "backend");
     fs.mkdirSync(path.join(backend, "src/database"), { recursive: true });
     fs.mkdirSync(path.join(backend, "scripts"));
-    for (const name of ["initializeDatabase.js", "schema.sql", "promotionActivity.sql", "saleDepositBreakdown.sql", "gatewayProvisioning.sql"]) {
-        fs.copyFileSync(new URL(`../src/database/${name}`, import.meta.url), path.join(backend, "src/database", name));
-    }
+    fs.cpSync(fileURLToPath(new URL("../src/database/", import.meta.url)), path.join(backend, "src/database"), { recursive: true });
     fs.copyFileSync(new URL("../scripts/crear_base_nueva.cjs", import.meta.url), path.join(backend, "scripts/crear_base_nueva.cjs"));
     fs.writeFileSync(path.join(backend, "package.json"), '{"type":"module"}');
     const env = "CASINO_DB_PATH=../data/old.sqlite\nJWT_SECRET=fixture-only\n";
@@ -128,6 +126,10 @@ test("setup selecciona la base nueva, conserva .env y repetirlo no borra datos",
     const selected = JSON.parse(fs.readFileSync(path.join(backend, "database.config.json")));
     assert.equal(selected.path, "../data/casino_v20.sqlite");
     const filename = path.resolve(backend, selected.path);
+    const audit = new Database(`${filename}.audit.sqlite`, { readonly: true, fileMustExist: true });
+    assert.ok(audit.prepare("SELECT 1 FROM sqlite_master WHERE name='audit_metadata'").get());
+    assert.equal(audit.prepare("SELECT COUNT(*) FROM audit_records").pluck().get(), 0);
+    audit.close();
     const newDb = new Database(filename);
     newDb.prepare("INSERT INTO security_metadata(key,value) VALUES('test','keep')").run();
     newDb.close();
@@ -145,6 +147,83 @@ test("setup selecciona la base nueva, conserva .env y repetirlo no borra datos",
     assert.equal(spawnSync(process.execPath, [script], options).status, 0);
     assert.deepEqual(fs.readFileSync(filename), before);
     assert.equal(fs.readFileSync(path.join(backend, ".env"), "utf8"), env);
+});
+
+test("setup demo prepara y selecciona pares A/B nuevos explícitamente, sin heredar credenciales ni sobrescribir archivos", () => {
+    const backend = path.join(directory, "demo-installation", "backend");
+    fs.mkdirSync(path.join(backend, "src/database"), { recursive: true });
+    fs.mkdirSync(path.join(backend, "scripts"));
+    fs.cpSync(fileURLToPath(new URL("../src/database/", import.meta.url)), path.join(backend, "src/database"), { recursive: true });
+    fs.copyFileSync(new URL("../scripts/crear_base_nueva.cjs", import.meta.url), path.join(backend, "scripts/crear_base_nueva.cjs"));
+    fs.writeFileSync(path.join(backend, "package.json"), '{"type":"module"}');
+    const env = "CASINO_DB_PATH=../data/old.sqlite\nJWT_SECRET=fixture-only\n";
+    const envFile = path.join(backend, ".env");
+    fs.writeFileSync(envFile, env);
+    const priorA = path.join(directory, "demo-prev.sqlite");
+    const priorB = `${priorA}.audit.sqlite`;
+    const previous = new Database(priorA);
+    initializeDatabase(previous);
+    previous.prepare("INSERT INTO gateway_credentials(device_id,secret_encrypted,assigned_ip,assigned_port) VALUES(?,?,?,?)").run("fixture-device", "encrypted-fixture-only", "192.0.2.44", 3001);
+    previous.prepare("INSERT INTO security_metadata(key,value) VALUES('fixture','keep')").run();
+    previous.close();
+    const auditSchema = fs.readFileSync(new URL("../src/database/schemaAudit.sql", import.meta.url), "utf8");
+    const oldSnapshot = new Database(priorB);
+    oldSnapshot.exec(auditSchema);
+    oldSnapshot.prepare("INSERT INTO audit_clients(id,name) VALUES(1,'CLIENTE ANTERIOR DE PRUEBA')").run();
+    oldSnapshot.close();
+    const priorBytes = [fs.readFileSync(priorA), fs.readFileSync(priorB)];
+    const configFile = path.join(backend, "database.config.json");
+    const originalConfig = JSON.stringify({ schemaVersion: 20, path: priorA });
+    fs.writeFileSync(configFile, originalConfig);
+
+    const script = path.join(backend, "scripts/crear_base_nueva.cjs");
+    const options = { env: { ...process.env, NODE_PATH: fileURLToPath(new URL("../node_modules", import.meta.url)) }, encoding: "utf8" };
+    const run = (...args) => spawnSync(process.execPath, [script, ...args], options);
+    const checkCleanPair = target => {
+        const a = new Database(target, { readonly: true, fileMustExist: true });
+        const b = new Database(`${target}.audit.sqlite`, { readonly: true, fileMustExist: true });
+        try {
+            assert.equal(a.pragma("integrity_check", { simple: true }), "ok");
+            assert.equal(b.pragma("integrity_check", { simple: true }), "ok");
+            assert.equal(a.prepare("SELECT COUNT(*) FROM gateway_credentials").pluck().get(), 0);
+            assert.equal(a.prepare("SELECT COUNT(*) FROM users").pluck().get(), 0);
+            assert.equal(a.prepare("SELECT COUNT(*) FROM sales").pluck().get(), 0);
+            assert.ok(a.prepare("SELECT value FROM security_metadata WHERE key='gateway_registry_imported'").get(), "La demo omite importar el registro técnico anterior");
+            assert.equal(b.prepare("SELECT COUNT(*) FROM audit_clients").pluck().get(), 0);
+            assert.equal(b.prepare("SELECT COUNT(*) FROM audit_records").pluck().get(), 0);
+        } finally { a.close(); b.close(); }
+    };
+
+    const prepared = path.join(directory, "demo-prepared.sqlite");
+    const prepareResult = run("--demo", "--prepare", prepared);
+    assert.equal(prepareResult.status, 0, prepareResult.stderr);
+    checkCleanPair(prepared);
+    assert.equal(fs.readFileSync(configFile, "utf8"), originalConfig, "Preparar no selecciona una base");
+    assert.equal(fs.readdirSync(backend).filter(name => name.startsWith("database.config.json.") && name.endsWith(".bak")).length, 0);
+
+    const selected = path.join(directory, "demo-selected.sqlite");
+    const selectResult = run("--demo", selected);
+    assert.equal(selectResult.status, 0, selectResult.stderr);
+    checkCleanPair(selected);
+    const selectedConfig = fs.readFileSync(configFile, "utf8");
+    assert.equal(path.resolve(backend, JSON.parse(selectedConfig).path), selected);
+    const backups = fs.readdirSync(backend).filter(name => name.startsWith("database.config.json.") && name.endsWith(".bak"));
+    assert.equal(backups.length, 1);
+    assert.equal(fs.readFileSync(path.join(backend, backups[0]), "utf8"), originalConfig);
+    assert.equal(fs.readFileSync(envFile, "utf8"), env);
+    assert.deepEqual([fs.readFileSync(priorA), fs.readFileSync(priorB)], priorBytes);
+
+    const existingBytes = [fs.readFileSync(selected), fs.readFileSync(`${selected}.audit.sqlite`)];
+    assert.notEqual(run("--demo", selected).status, 0, "La demo exige un destino completamente nuevo");
+    assert.equal(fs.readFileSync(configFile, "utf8"), selectedConfig);
+    assert.deepEqual([fs.readFileSync(selected), fs.readFileSync(`${selected}.audit.sqlite`)], existingBytes);
+    const orphan = path.join(directory, "demo-existing-b.sqlite");
+    const onlyB = new Database(`${orphan}.audit.sqlite`);
+    onlyB.exec(auditSchema);
+    onlyB.close();
+    assert.notEqual(run("--demo", orphan).status, 0, "La existencia de B también bloquea el destino");
+    assert.equal(fs.existsSync(orphan), false);
+    assert.equal(fs.readFileSync(configFile, "utf8"), selectedConfig);
 });
 
 test("campañas del mismo nombre se reportan por ID y conservan centavos", () => {

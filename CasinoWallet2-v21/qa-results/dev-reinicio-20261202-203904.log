@@ -1,0 +1,442 @@
+
+> casinowallet2@4.0.0 dev
+> node scripts/dev.cjs
+
+Esperando al backend en http://127.0.0.1:5000...
+
+> backend@4.0.0 dev
+> nodemon --watch src --watch .env --ext js,json,env --exec babel-node src/index.js
+
+[33m[nodemon] 3.1.14[39m
+[33m[nodemon] to restart at any time, enter `rs`[39m
+[33m[nodemon] watching path(s): src\**\* .env[39m
+[33m[nodemon] watching extensions: js,json,env[39m
+[32m[nodemon] starting `babel-node src/index.js`[39m
+Server listening on http://0.0.0.0:5000
+Monitor de gateways iniciado
+[GatewayMonitor] 1 gateway(s) marcado(s) como OFFLINE
+GET /api/health 200 3.290 ms - 29
+Backend listo. Iniciando frontend...
+
+> casinowallet2-frontend@4.0.0 dev
+> webpack serve --mode development
+
+assets by info 6.45 MiB [immutable]
+  assets by path assets/*.js 6.14 MiB
+    assets by chunk 4.08 MiB (id hint: vendors) 4 assets
+    + 69 assets
+  asset assets/styles_css.27e1b9f8badc.css 240 KiB [emitted] [immutable] 1 related asset
+  asset 82491c23fb176c31faad.png 79.4 KiB [emitted] [immutable] [from: ../backend/src/assets/diamante.png] (auxiliary name: index)
+assets by path *.html 192 KiB
+  asset demo-animaciones.html 13.1 KiB [emitted]
+  asset ventas.html 10.6 KiB [emitted]
+  asset configuracionFiscal.html 10.2 KiB [emitted]
+  asset auditoria.html 8.71 KiB [emitted]
+  asset machineSessionById.html 7.2 KiB [emitted]
+  asset auditoriaAdmin.html 7.03 KiB [emitted]
+  + 53 assets
+asset styles.css 249 KiB [emitted]
+runtime modules 54.1 KiB 26 modules
+orphan modules 634 KiB [orphan] 12 modules
+modules by path ./ 4.45 MiB (javascript) 240 KiB (css/mini-extract)
+  modules by path ./node_modules/ 3.4 MiB 377 modules
+  modules by path ./*.js 1.05 MiB 124 modules
+  modules by path ./*.css 703 bytes (javascript) 240 KiB (css/mini-extract)
+    ./styles.css 703 bytes [built] [code generated]
+    css ./node_modules/css-loader/dist/cjs.js!./styles.css 240 KiB [built] [code generated]
+modules by path ../backend/ 61.3 KiB (javascript) 79.4 KiB (asset)
+  modules by path ../backend/node_modules/core-js/internals/*.js 41 KiB 70 modules
+  modules by path ../backend/src/ 19.3 KiB (javascript) 79.4 KiB (asset)
+    modules by path ../backend/src/utils/*.js 18.3 KiB 3 modules
+    + 2 modules
+  ../backend/node_modules/core-js/modules/es.array.includes.js 1.02 KiB [built] [code generated]
+webpack 5.112.0 compiled successfully in 3186 ms
+POST /gateway/provisioning/status 200 3.396 ms - 1677
+GET /gateway/player-display 200 1.182 ms - 112
+[SAS DENOMINATION DB] { machine: 'GW-1-1', sasCode: 2, denomination: 0.05 }
+[SAS METERS RAW] {
+  coinIn: 298704,
+  coinOut: 141347,
+  gamesPlayed: 901,
+  meter16: 141,
+  meter17: 760,
+  extended19: [ 298704, 141347, 481345, 0, 901 ]
+}
+POST /gateway/heartbeat 200 4.274 ms - 827
+GET /gateway/player-display 200 0.986 ms - 113
+GET /api/auth/session 200 1.300 ms - 221
+GET /gateway/player-display 200 0.728 ms - 113
+GET /api/auth/session 200 0.571 ms - 221
+GET /api/analytics/health 200 2.417 ms - 2815
+GET /api/analytics/room-alerts 200 1.319 ms - 1471
+GET /gateway/player-display 200 0.934 ms - 113
+POST /gateway/provisioning/status 200 1.240 ms - 1677
+GET /gateway/player-display 200 0.949 ms - 113
+GET /gateway/player-display 200 2.412 ms - 113
+GET /gateway/player-display 200 3.426 ms - 113
+[SAS DENOMINATION DB] { machine: 'GW-1-1', sasCode: 2, denomination: 0.05 }
+[SAS METERS RAW] {
+  coinIn: 298704,
+  coinOut: 141347,
+  gamesPlayed: 901,
+  meter16: 141,
+  meter17: 760,
+  extended19: [ 298704, 141347, 481345, 0, 901 ]
+}
+POST /gateway/heartbeat 200 5.378 ms - 827
+POST /gateway/provisioning/status 200 2.203 ms - 1677
+GET /gateway/player-display 200 3.192 ms - 113
+GET /gateway/player-display 200 3.084 ms - 113
+POST /gateway/provisioning/status 200 4.599 ms - 1677
+GET /gateway/player-display 200 3.275 ms - 113
+GET /gateway/player-display 200 3.130 ms - 113
+GET /gateway/player-display 200 3.605 ms - 113
+POST /gateway/provisioning/status 200 3.647 ms - 1677
+GET /gateway/player-display 200 2.066 ms - 113
+[SAS DENOMINATION DB] { machine: 'GW-1-1', sasCode: 2, denomination: 0.05 }
+[SAS METERS RAW] {
+  coinIn: 298704,
+  coinOut: 141347,
+  gamesPlayed: 901,
+  meter16: 141,
+  meter17: 760,
+  extended19: [ 298704, 141347, 481345, 0, 901 ]
+}
+POST /gateway/heartbeat 200 4.740 ms - 827
+GET /gateway/player-display 200 11.794 ms - 113
+GET /gateway/player-display 200 1.540 ms - 113
+GET /gateway/player-display 200 1.589 ms - 113
+POST /gateway/provisioning/status 200 1.493 ms - 1677
+GET /gateway/player-display 200 1.892 ms - 113
+GET /gateway/player-display 200 2.512 ms - 113
+GET /gateway/player-display 200 0.574 ms - 113
+[SAS DENOMINATION DB] { machine: 'GW-1-1', sasCode: 2, denomination: 0.05 }
+[SAS METERS RAW] {
+  coinIn: 298704,
+  coinOut: 141347,
+  gamesPlayed: 901,
+  meter16: 141,
+  meter17: 760,
+  extended19: [ 298704, 141347, 481345, 0, 901 ]
+}
+POST /gateway/heartbeat 200 2.346 ms - 827
+POST /gateway/provisioning/status 200 1.095 ms - 1677
+GET /gateway/player-display 200 1.387 ms - 113
+GET /gateway/player-display 200 2.844 ms - 113
+GET /gateway/player-display 200 1.986 ms - 113
+POST /gateway/provisioning/status 200 2.824 ms - 1677
+GET /gateway/player-display 200 0.686 ms - 113
+GET /gateway/player-display 200 1.939 ms - 113
+GET /gateway/player-display 200 0.855 ms - 113
+[SAS DENOMINATION DB] { machine: 'GW-1-1', sasCode: 2, denomination: 0.05 }
+[SAS METERS RAW] {
+  coinIn: 298704,
+  coinOut: 141347,
+  gamesPlayed: 901,
+  meter16: 141,
+  meter17: 760,
+  extended19: [ 298704, 141347, 481345, 0, 901 ]
+}
+POST /gateway/heartbeat 200 2.460 ms - 827
+POST /gateway/provisioning/status 200 1.255 ms - 1677
+POST /api/auth/signin 200 190.478 ms - 363
+GET /api/auth/session 200 0.440 ms - 221
+GET /api/recovery/alerts 200 1.815 ms - 62
+GET /api/days/operationDate 200 0.496 ms - 79
+GET /api/cashier/countOpenSessions?date=2026-12-02 200 0.529 ms - 47
+GET /api/cashier/countClosedSessions?date=2026-12-02 200 0.426 ms - 41
+GET /api/cashier/cashBalance?date=2026-12-02 200 0.426 ms - 238
+GET /gateway/player-display 200 0.667 ms - 113
+GET /api/auth/session 200 0.344 ms - 221
+GET /api/analytics/zones?inventoryOnly=1 200 1.346 ms - 2292
+GET /api/recovery/alerts 200 1.297 ms - 62
+GET /gateway/player-display 200 3.045 ms - 113
+GET /gateway/player-display 200 0.594 ms - 113
+POST /gateway/provisioning/status 200 1.129 ms - 1677
+GET /gateway/player-display 200 0.601 ms - 113
+GET /api/recovery/alerts 200 0.748 ms - 62
+GET /api/auth/session 200 0.326 ms - 221
+GET /api/recovery/alerts 200 0.822 ms - 62
+GET /api/auth/session 200 0.326 ms - 221
+GET /api/recovery/alerts 200 0.882 ms - 62
+GET /api/analytics/health 200 0.901 ms - 2814
+GET /api/analytics/room-alerts 200 0.467 ms - 1471
+GET /gateway/player-display 200 0.738 ms - 113
+GET /api/auth/session 200 0.402 ms - 221
+GET /api/recovery/alerts 200 0.833 ms - 62
+GET /gateway/player-display 200 3.124 ms - 113
+[SAS DENOMINATION DB] { machine: 'GW-1-1', sasCode: 2, denomination: 0.05 }
+[SAS METERS RAW] {
+  coinIn: 298704,
+  coinOut: 141347,
+  gamesPlayed: 901,
+  meter16: 141,
+  meter17: 760,
+  extended19: [ 298704, 141347, 481345, 0, 901 ]
+}
+POST /gateway/heartbeat 200 5.467 ms - 827
+POST /gateway/provisioning/status 200 1.172 ms - 1677
+GET /api/analytics/client-machines?status=all&sort=visits&page=1&pageSize=25 200 2.328 ms - 3448
+GET /gateway/player-display 200 0.637 ms - 113
+GET /gateway/player-display 200 0.829 ms - 113
+GET /api/recovery/alerts 200 1.358 ms - 62
+GET /gateway/player-display 200 0.791 ms - 113
+POST /gateway/provisioning/status 200 1.013 ms - 1677
+GET /gateway/player-display 200 1.523 ms - 113
+GET /gateway/player-display 200 0.637 ms - 113
+GET /api/recovery/alerts 200 0.907 ms - 62
+GET /gateway/player-display 200 0.610 ms - 113
+[SAS DENOMINATION DB] { machine: 'GW-1-1', sasCode: 2, denomination: 0.05 }
+[SAS METERS RAW] {
+  coinIn: 298704,
+  coinOut: 141347,
+  gamesPlayed: 901,
+  meter16: 141,
+  meter17: 760,
+  extended19: [ 298704, 141347, 481345, 0, 901 ]
+}
+POST /gateway/heartbeat 200 2.377 ms - 827
+POST /gateway/provisioning/status 200 1.086 ms - 1677
+GET /gateway/player-display 200 0.566 ms - 113
+GET /gateway/player-display 200 0.645 ms - 113
+GET /api/recovery/alerts 200 0.898 ms - 62
+GET /gateway/player-display 200 2.600 ms - 113
+POST /gateway/provisioning/status 200 1.055 ms - 1677
+GET /gateway/player-display 200 0.907 ms - 113
+GET /gateway/player-display 200 1.145 ms - 113
+GET /api/recovery/alerts 200 0.811 ms - 62
+GET /gateway/player-display 200 0.996 ms - 113
+[SAS DENOMINATION DB] { machine: 'GW-1-1', sasCode: 2, denomination: 0.05 }
+[SAS METERS RAW] {
+  coinIn: 298704,
+  coinOut: 141347,
+  gamesPlayed: 901,
+  meter16: 141,
+  meter17: 760,
+  extended19: [ 298704, 141347, 481345, 0, 901 ]
+}
+POST /gateway/heartbeat 200 2.614 ms - 827
+POST /gateway/provisioning/status 200 1.540 ms - 1677
+GET /gateway/player-display 200 2.378 ms - 113
+GET /api/auth/session 200 0.348 ms - 231
+GET /gateway/player-display 200 1.078 ms - 113
+GET /api/recovery/alerts 200 0.861 ms - 62
+GET /gateway/player-display 200 0.627 ms - 113
+POST /gateway/provisioning/status 200 1.003 ms - 1677
+GET /gateway/player-display 200 1.552 ms - 113
+GET /gateway/player-display 200 0.919 ms - 113
+GET /api/recovery/alerts 200 0.748 ms - 62
+GET /gateway/player-display 200 0.612 ms - 113
+[SAS DENOMINATION DB] { machine: 'GW-1-1', sasCode: 2, denomination: 0.05 }
+[SAS METERS RAW] {
+  coinIn: 298704,
+  coinOut: 141347,
+  gamesPlayed: 901,
+  meter16: 141,
+  meter17: 760,
+  extended19: [ 298704, 141347, 481345, 0, 901 ]
+}
+POST /gateway/heartbeat 200 2.757 ms - 827
+POST /gateway/provisioning/status 200 0.931 ms - 1677
+GET /gateway/player-display 200 0.651 ms - 113
+GET /gateway/player-display 200 0.626 ms - 113
+GET /api/recovery/alerts 200 0.846 ms - 62
+GET /gateway/player-display 200 2.055 ms - 113
+POST /gateway/provisioning/status 200 2.279 ms - 1677
+GET /gateway/player-display 200 0.590 ms - 113
+GET /gateway/player-display 200 1.611 ms - 113
+POST /api/fiscal/simulate 200 2.266 ms - 11722
+GET /api/recovery/alerts 200 2.260 ms - 62
+GET /gateway/player-display 200 1.755 ms - 113
+[SAS DENOMINATION DB] { machine: 'GW-1-1', sasCode: 2, denomination: 0.05 }
+[SAS METERS RAW] {
+  coinIn: 298704,
+  coinOut: 141347,
+  gamesPlayed: 901,
+  meter16: 141,
+  meter17: 760,
+  extended19: [ 298704, 141347, 481345, 0, 901 ]
+}
+POST /gateway/heartbeat 200 5.402 ms - 827
+POST /api/fiscal/simulate 200 0.765 ms - 11722
+POST /gateway/provisioning/status 200 4.659 ms - 1677
+GET /gateway/player-display 200 3.826 ms - 113
+GET /gateway/player-display 200 1.606 ms - 113
+GET /api/recovery/alerts 200 0.750 ms - 62
+GET /gateway/player-display 200 1.196 ms - 113
+GET /api/auth/session 200 0.327 ms - 231
+GET /gateway/player-display 200 0.588 ms - 113
+POST /gateway/provisioning/status 200 1.581 ms - 1677
+GET /api/fiscal/history 200 1.374 ms - 27627
+GET /gateway/player-display 200 0.553 ms - 113
+GET /api/recovery/alerts 200 1.728 ms - 62
+GET /gateway/player-display 200 0.630 ms - 113
+[SAS DENOMINATION DB] { machine: 'GW-1-1', sasCode: 2, denomination: 0.05 }
+[SAS METERS RAW] {
+  coinIn: 298704,
+  coinOut: 141347,
+  gamesPlayed: 901,
+  meter16: 141,
+  meter17: 760,
+  extended19: [ 298704, 141347, 481345, 0, 901 ]
+}
+POST /gateway/heartbeat 200 8.161 ms - 827
+POST /gateway/provisioning/status 200 3.992 ms - 1677
+GET /gateway/player-display 200 2.537 ms - 113
+GET /gateway/player-display 200 0.829 ms - 113
+DELETE /api/fiscal/profiles/2 200 1.523 ms - 34
+GET /api/fiscal/profiles 200 0.446 ms - 21
+GET /api/fiscal/active 200 0.446 ms - 93
+GET /api/fiscal/history 200 0.592 ms - 35840
+POST /api/fiscal/simulate 200 0.529 ms - 11910
+GET /api/recovery/alerts 200 0.818 ms - 62
+DELETE /api/fiscal/commercial-policies/1 200 1.718 ms - 34
+GET /api/fiscal/commercial-policies 200 0.503 ms - 21
+GET /api/fiscal/active 200 0.377 ms - 93
+GET /api/fiscal/history 200 0.568 ms - 38137
+POST /api/fiscal/simulate 200 0.535 ms - 11910
+GET /gateway/player-display 200 0.634 ms - 113
+POST /gateway/provisioning/status 200 1.082 ms - 1677
+GET /api/auth/session 200 0.598 ms - 231
+GET /api/fiscal/catalog 200 0.406 ms - 7190
+GET /api/fiscal/active 200 0.342 ms - 93
+GET /api/fiscal/profiles 200 0.390 ms - 21
+GET /api/fiscal/commercial-policies 200 0.315 ms - 21
+POST /api/fiscal/simulate 200 0.616 ms - 11910
+GET /gateway/player-display 200 0.929 ms - 113
+GET /gateway/player-display 200 1.410 ms - 113
+POST /api/fiscal/simulate 200 0.562 ms - 11793
+GET /api/recovery/alerts 200 0.745 ms - 62
+GET /gateway/player-display 200 0.689 ms - 113
+[SAS DENOMINATION DB] { machine: 'GW-1-1', sasCode: 2, denomination: 0.05 }
+[SAS METERS RAW] {
+  coinIn: 298704,
+  coinOut: 141347,
+  gamesPlayed: 901,
+  meter16: 141,
+  meter17: 760,
+  extended19: [ 298704, 141347, 481345, 0, 901 ]
+}
+POST /gateway/heartbeat 200 2.311 ms - 827
+GET /api/fiscal/history 200 0.622 ms - 38137
+POST /gateway/provisioning/status 200 1.086 ms - 1677
+GET /gateway/player-display 200 0.623 ms - 113
+GET /gateway/player-display 200 3.120 ms - 113
+GET /api/recovery/alerts 200 0.757 ms - 62
+GET /gateway/player-display 200 0.582 ms - 113
+GET /gateway/player-display 200 0.763 ms - 113
+POST /gateway/provisioning/status 200 0.965 ms - 1677
+GET /gateway/player-display 200 0.808 ms - 113
+GET /api/recovery/alerts 200 1.073 ms - 62
+GET /gateway/player-display 200 0.613 ms - 113
+[SAS DENOMINATION DB] { machine: 'GW-1-1', sasCode: 2, denomination: 0.05 }
+[SAS METERS RAW] {
+  coinIn: 298704,
+  coinOut: 141347,
+  gamesPlayed: 901,
+  meter16: 141,
+  meter17: 760,
+  extended19: [ 298704, 141347, 481345, 0, 901 ]
+}
+POST /gateway/heartbeat 200 2.607 ms - 827
+GET /gateway/player-display 200 0.570 ms - 113
+POST /gateway/provisioning/status 200 1.240 ms - 1677
+GET /gateway/player-display 200 2.188 ms - 113
+GET /api/recovery/alerts 200 0.873 ms - 62
+GET /gateway/player-display 200 0.617 ms - 113
+GET /gateway/player-display 200 3.730 ms - 113
+GET /gateway/player-display 200 2.577 ms - 113
+POST /gateway/provisioning/status 200 4.095 ms - 1677
+GET /api/recovery/alerts 200 1.755 ms - 62
+GET /gateway/player-display 200 0.635 ms - 113
+[SAS DENOMINATION DB] { machine: 'GW-1-1', sasCode: 2, denomination: 0.05 }
+[SAS METERS RAW] {
+  coinIn: 298704,
+  coinOut: 141347,
+  gamesPlayed: 901,
+  meter16: 141,
+  meter17: 760,
+  extended19: [ 298704, 141347, 481345, 0, 901 ]
+}
+POST /gateway/heartbeat 200 2.943 ms - 827
+GET /gateway/player-display 200 1.153 ms - 113
+GET /api/auth/session 200 0.496 ms - 231
+GET /gateway/player-display 200 0.617 ms - 113
+GET /api/recovery/alerts 200 1.920 ms - 62
+POST /gateway/provisioning/status 200 1.665 ms - 1677
+GET /gateway/player-display 200 0.561 ms - 113
+GET /gateway/player-display 200 0.689 ms - 113
+GET /gateway/player-display 200 0.637 ms - 113
+GET /api/recovery/alerts 200 0.729 ms - 62
+POST /gateway/provisioning/status 200 0.980 ms - 1677
+GET /gateway/player-display 200 0.649 ms - 113
+[SAS DENOMINATION DB] { machine: 'GW-1-1', sasCode: 2, denomination: 0.05 }
+[SAS METERS RAW] {
+  coinIn: 298704,
+  coinOut: 141347,
+  gamesPlayed: 901,
+  meter16: 141,
+  meter17: 760,
+  extended19: [ 298704, 141347, 481345, 0, 901 ]
+}
+POST /gateway/heartbeat 200 32.031 ms - 827
+GET /gateway/player-display 200 1.522 ms - 113
+GET /gateway/player-display 200 0.800 ms - 113
+GET /api/recovery/alerts 200 0.949 ms - 62
+POST /gateway/provisioning/status 200 1.706 ms - 1677
+GET /gateway/player-display 200 2.660 ms - 113
+GET /gateway/player-display 200 0.609 ms - 113
+GET /gateway/player-display 200 2.324 ms - 113
+POST /gateway/provisioning/status 200 3.339 ms - 1677
+GET /api/recovery/alerts 200 0.865 ms - 62
+GET /gateway/player-display 200 2.302 ms - 113
+[SAS DENOMINATION DB] { machine: 'GW-1-1', sasCode: 2, denomination: 0.05 }
+[SAS METERS RAW] {
+  coinIn: 298704,
+  coinOut: 141347,
+  gamesPlayed: 901,
+  meter16: 141,
+  meter17: 760,
+  extended19: [ 298704, 141347, 481345, 0, 901 ]
+}
+POST /gateway/heartbeat 200 8.178 ms - 827
+GET /gateway/player-display 200 0.705 ms - 113
+GET /gateway/player-display 200 0.589 ms - 113
+GET /api/recovery/alerts 200 0.753 ms - 62
+POST /gateway/provisioning/status 200 1.543 ms - 1677
+GET /gateway/player-display 200 0.591 ms - 113
+GET /gateway/player-display 200 0.635 ms - 113
+GET /gateway/player-display 200 0.538 ms - 113
+GET /api/recovery/alerts 200 0.761 ms - 62
+GET /gateway/player-display 200 1.358 ms - 113
+POST /gateway/provisioning/status 200 1.000 ms - 1677
+[SAS DENOMINATION DB] { machine: 'GW-1-1', sasCode: 2, denomination: 0.05 }
+[SAS METERS RAW] {
+  coinIn: 298704,
+  coinOut: 141347,
+  gamesPlayed: 901,
+  meter16: 141,
+  meter17: 760,
+  extended19: [ 298704, 141347, 481345, 0, 901 ]
+}
+POST /gateway/heartbeat 200 3.122 ms - 827
+GET /gateway/player-display 200 0.617 ms - 113
+GET /gateway/player-display 200 1.384 ms - 113
+GET /api/recovery/alerts 200 0.776 ms - 62
+POST /gateway/provisioning/status 200 1.471 ms - 1677
+GET /gateway/player-display 200 0.545 ms - 113
+GET /gateway/player-display 200 0.606 ms - 113
+GET /gateway/player-display 200 0.667 ms - 113
+GET /api/recovery/alerts 200 0.842 ms - 62
+GET /gateway/player-display 200 0.653 ms - 113
+[SAS DENOMINATION DB] { machine: 'GW-1-1', sasCode: 2, denomination: 0.05 }
+[SAS METERS RAW] {
+  coinIn: 298704,
+  coinOut: 141347,
+  gamesPlayed: 901,
+  meter16: 141,
+  meter17: 760,
+  extended19: [ 298704, 141347, 481345, 0, 901 ]
+}
+POST /gateway/heartbeat 200 2.029 ms - 827
+POST /gateway/provisioning/status 200 1.035 ms - 1677

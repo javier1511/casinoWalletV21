@@ -5,10 +5,9 @@ import path from "node:path";
 import { once } from "node:events";
 import { pipeline } from "node:stream/promises";
 import { setImmediate } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
 import PDFDocument from "pdfkit";
 import ExcelJS from "exceljs";
-import { receiptPaper } from "../utils/receiptPaper.js";
+import { writeReceiptPage } from "../services/receiptPdf.service.js";
 
 const currency = new Intl.NumberFormat("es-MX", {
     style: "currency", currency: "MXN",
@@ -148,57 +147,9 @@ function sectionTitle(doc, title) {
 }
 
 function writeReceiptPdf(filename, receipts) {
-    const paperWidth = (80 / 25.4) * 72;
-    const margin = 12;
-    const width = paperWidth - 2 * margin;
-    const textOptions = { width, align: "center" };
-    const normal = "Helvetica";
-    const bold = "Helvetica-Bold";
-    const rule = { gap: 12 };
-    const logoPath = fileURLToPath(new URL("../assets/diamante.png", import.meta.url));
-    const logo = { image: logoPath, side: 34, height: 38 };
-
     return createPdf(filename, async (doc, pause) => {
-        for (const paper of receipts) {
-            const line = (text, font = normal, size = 9) => ({ text, font, size });
-            const blocks = [
-                logo,
-                line(paper.brand, "Helvetica-BoldOblique", 12), rule,
-                line(paper.title.toUpperCase(), bold, 12),
-                ...paper.identity.map(([label, value]) => line(`${label}: ${value}`)),
-                line("Cliente"), line(paper.customer, bold),
-                ...(paper.card ? [line(paper.cardLabel), line(paper.card, bold)] : []),
-                ...(paper.series ? [line(paper.series)] : []),
-                ...(paper.status ? [line(paper.status.toUpperCase(), bold)] : []),
-                rule,
-                ...paper.amounts.map(([label, value]) => line(`${label}: ${value}`)),
-                rule,
-                ...paper.footer.map((text) => line(text, bold, 8)),
-                ...(paper.notice ? [line(paper.notice, normal, 7)] : []),
-                ...paper.provenance.map((text) => line(text, normal, 7)),
-            ];
-            const measured = blocks.map((block) => ({
-                ...block,
-                height: block.height || block.gap
-                    || doc.font(block.font).fontSize(block.size).heightOfString(block.text, textOptions),
-            }));
-            const height = Math.ceil(measured.reduce((sum, block) => sum + block.height, 2 * margin + 2));
-            doc.addPage({ size: [paperWidth, height], margin });
-            doc.fillColor("#111111").strokeColor("#111111");
-            let y = margin;
-            for (const block of measured) {
-                if (block.image) {
-                    doc.image(block.image, (paperWidth - block.side) / 2, y, {
-                        fit: [block.side, block.side], align: "center", valign: "center",
-                    });
-                } else if (block.gap) {
-                    const middle = y + block.height / 2;
-                    doc.moveTo(margin, middle).lineTo(paperWidth - margin, middle).dash(2).stroke().undash();
-                } else {
-                    doc.font(block.font).fontSize(block.size).text(block.text, margin, y, textOptions);
-                }
-                y += block.height;
-            }
+        for (const { receipt, audit } of receipts) {
+            writeReceiptPage(doc, receipt, audit);
             await pause();
         }
     });
@@ -207,14 +158,14 @@ function writeReceiptPdf(filename, receipts) {
 export async function writeAuditTickets(filename, tickets, status) {
     function* papers() {
         for (const ticket of tickets) {
-            yield receiptPaper(ticket.receipt, { ...status, reconstructed: ticket.reconstructed });
+            yield { receipt: ticket.receipt, audit: { ...status, reconstructed: ticket.reconstructed } };
         }
     }
     return writeReceiptPdf(filename, papers());
 }
 
 export function exportSaleReceiptPdf(receipt, output) {
-    return createAuditExport(output, "pdf", (file) => writeReceiptPdf(file, [receiptPaper(receipt)]));
+    return createAuditExport(output, "pdf", (file) => writeReceiptPdf(file, [{ receipt }]));
 }
 
 function snapshotRows(report) {

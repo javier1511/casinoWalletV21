@@ -3,6 +3,7 @@ import {
     depositReportFields,
     findDailySales,
     saleReportFields,
+    withdrawalReportFields,
 } from "../repositories/salesReport.repository.js";
 
 const sessionAmounts = [
@@ -34,6 +35,7 @@ const promotionEndingAmounts = {
 const reportAmounts = [
     ...saleReportFields,
     ...depositReportFields,
+    ...withdrawalReportFields,
     ...sessionAmounts,
     "granted_amount",
     ...Object.keys(promotionEndingAmounts),

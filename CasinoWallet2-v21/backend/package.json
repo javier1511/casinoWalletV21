@@ -4,7 +4,9 @@
     "description": "CasinoWallet2: backend y comprobantes digitales",
     "main": "build/index.js",
     "scripts": {
-        "build": "node scripts/clean-build.cjs && babel src --out-dir build --copy-files",
+        "clean": "node scripts/clean-build.cjs",
+        "prebuild": "npm run clean",
+        "build": "babel src --out-dir build --copy-files",
         "dev": "nodemon --watch src --watch .env --ext js,json,env --exec babel-node src/index.js",
         "start": "node build/index.js",
         "test:recovery": "node scripts/pruebas_recuperacion.cjs",
@@ -19,6 +21,7 @@
         "test:resolution": "node --test tests/session-resolution.test.mjs",
         "test:campaign-rules": "node --test --test-concurrency=1 tests/promotion-campaign-rules.integration.test.mjs tests/promotions-rules-db.test.mjs tests/promotions-rules-matrix.test.mjs tests/promotions-rules-operating-day.test.mjs tests/promotion-replay.integration.test.mjs tests/promotion-wager-progress.test.mjs tests/rules-fixes-regression.test.mjs",
         "setup:database": "node scripts/crear_base_nueva.cjs",
+        "setup:demo": "node scripts/crear_base_nueva.cjs --demo",
         "test:gateway": "node --test tests/dispatch.test.mjs"
     },
     "keywords": [],

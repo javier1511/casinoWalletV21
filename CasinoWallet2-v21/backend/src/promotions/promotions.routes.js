@@ -8,6 +8,7 @@ import {
     reauthenticate,
     limitRequests,
 } from "../security/sessionAuth.js";
+import { requirePermission } from "../security/rolePermissions.service.js";
 import { Router } from "express";
 import {
     changePromotionCatalogStatus,
@@ -34,9 +35,17 @@ router.use(verifyToken);
    PROMOTIONS
 ========================================================= */
 
-router.post("/", allowRoles("admin", "moderator"), createPromotion);
-router.get("/", getActivePromotions);
-router.get("/allPromotions", getAllPromotionByDate);
+router.post("/", requirePermission("promotions_manage"), createPromotion);
+router.get(
+    "/",
+    requirePermission("promotions_view", "promotions_manage", "marketing_campaigns"),
+    getActivePromotions,
+);
+router.get(
+    "/allPromotions",
+    requirePermission("promotions_view", "promotions_manage", "marketing_campaigns"),
+    getAllPromotionByDate,
+);
 /* Una autorización de administrador; se aplica limitación de peticiones. */
 router.patch(
     "/:promotionId/catalog-status",
@@ -57,32 +66,57 @@ router.delete(
    REPORTS
 ========================================================= */
 
-router.get("/clients/reportByDate", promotionReportByDate);
+router.get(
+    "/clients/reportByDate",
+    requirePermission("promotions_view", "promotions_manage"),
+    promotionReportByDate,
+);
 
 /* =========================================================
    ASSIGN PROMOTION
 ========================================================= */
 
-router.post("/:promotionId/clients/:clientId/assign", assignPromotionToClient);
+router.post(
+    "/:promotionId/clients/:clientId/assign",
+    requirePermission("cashier_sales", "promotions_view", "promotions_manage"),
+    assignPromotionToClient,
+);
 
 /* =========================================================
    CLIENT PROMOTIONS
 ========================================================= */
 
-router.get("/clients/:clientId", getClientPromotions);
-router.post("/clients/:clientId/sync", syncClientPromotions);
-router.get("/clients/:clientId/active", getActivePromotion);
+router.get(
+    "/clients/:clientId",
+    requirePermission("cashier_sales", "promotions_view", "promotions_manage"),
+    getClientPromotions,
+);
+router.post(
+    "/clients/:clientId/sync",
+    requirePermission("cashier_sales", "promotions_view", "promotions_manage"),
+    syncClientPromotions,
+);
+router.get(
+    "/clients/:clientId/active",
+    requirePermission("cashier_sales", "promotions_view", "promotions_manage"),
+    getActivePromotion,
+);
 router.post(
     "/clients/:clientId/:clientPromotionId/activate",
+    requirePermission("cashier_sales", "promotions_view", "promotions_manage"),
     activateClientPromotion,
 );
 router.post(
     "/clients/:clientId/:clientPromotionId/cancel",
-    allowRoles("admin", "moderator"),
+    requirePermission("promotions_manage"),
     cancelClientPromotion,
 );
 /* Subsaldo jugable: consulta autenticada y cambio con una aprobación administrativa. */
-router.get("/clients/:clientId/:clientPromotionId/replay", getPromotionReplay);
+router.get(
+    "/clients/:clientId/:clientPromotionId/replay",
+    requirePermission("promotions_view", "promotions_manage"),
+    getPromotionReplay,
+);
 router.post(
     "/clients/:clientId/:clientPromotionId/replay-policy",
     allowRoles("admin"),

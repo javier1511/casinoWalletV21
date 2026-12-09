@@ -1,15 +1,8 @@
-const machineReadAuth = (req, res, next) => {
-    if (req.get("x-gateway-device")) {
-        return verifyGateway(req, res, next);
-    } else {
-        return verifyToken(req, res, next);
-    }
-};
 import { verifyGateway } from "../security/gatewayAuth.js";
 import { requireRegisteredCard } from "../security/cardSecurity.js";
 import { Router } from "express";
-import { verifyToken, allowRoles } from "../middlewares/auth.middleware.js";
-import { ROLES } from "../config/roles.js";
+import { verifyToken } from "../middlewares/auth.middleware.js";
+import { requirePermission } from "../security/rolePermissions.service.js";
 import {
     getMachines,
     getMachineById,
@@ -18,6 +11,19 @@ import {
 } from "./machine.controller.js";
 import { getMachineSasEvents } from "./sasEvents.controller.js";
 import { processMachineRfid } from "./machineSessions.controller.js";
+
+const machineReadPermission = requirePermission(
+    "machines_view",
+    "machines_admin",
+    "room_indicators",
+    "sas_recovery",
+);
+const machineReadAuth = (req, res, next) => {
+    if (req.get("x-gateway-device")) {
+        return verifyGateway(req, res, next);
+    }
+    return verifyToken(req, res, () => machineReadPermission(req, res, next));
+};
 const router = Router();
 
 /* =========================================================
@@ -58,7 +64,7 @@ router.post(
 router.put(
     "/:id/status",
     verifyToken,
-    allowRoles(ROLES.ADMIN),
+    requirePermission("machines_admin"),
     updateMachineStatus,
 );
 
@@ -76,5 +82,5 @@ router.get("/:id", machineReadAuth, getMachineById);
    PUT /machines/:id
 ========================================================= */
 
-router.put("/:id", verifyToken, allowRoles(ROLES.ADMIN), updateMachine);
+router.put("/:id", verifyToken, requirePermission("machines_admin"), updateMachine);
 export default router;

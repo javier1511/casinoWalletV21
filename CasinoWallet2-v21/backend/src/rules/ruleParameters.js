@@ -67,13 +67,13 @@ export const allowedRuleParameters = [
     },
     {
         key: "deposit_amount",
-        label: "Monto del depósito actual",
+        label: "Depósito recibido actual (importe bruto)",
         type: "number",
         group: "sales",
     },
     {
         key: "total_deposits",
-        label: "Depósitos acumulados",
+        label: "Depósitos recibidos acumulados (brutos)",
         type: "number",
         group: "sales",
         period: true,
@@ -87,7 +87,7 @@ export const allowedRuleParameters = [
     },
     {
         key: "average_deposit",
-        label: "Promedio de depósito",
+        label: "Promedio de depósitos recibidos",
         type: "number",
         group: "sales",
         period: true,

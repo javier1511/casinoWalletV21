@@ -168,6 +168,11 @@ const validateRuleAction = (action) => {
             action_value: Number(action.action_value),
         };
     }
+    if (action.action_type === "award_points") {
+        const amount = Number(action.action_value);
+        if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000) throw invalid("Indica una cantidad de puntos válida.");
+        return { action_type: action.action_type, action_value: amount };
+    }
     if (action.action_type === "assign_promotion") {
         const id = Number(action.action_value);
         if (
@@ -198,7 +203,7 @@ const validateRuleAction = (action) => {
 
 /* Normaliza la cabecera y sus condiciones/acciones. Las fechas y los
    importes no se corrigen silenciosamente: se informa el error al usuario. */
-export const validateRuleInput = (body) => {
+export const validateRuleInput = (body, { allowLegacyPromotion = true } = {}) => {
     if (!body || typeof body !== "object" || Array.isArray(body)) {
         throw invalid("El cuerpo de la regla no es válido");
     }
@@ -224,8 +229,8 @@ export const validateRuleInput = (body) => {
     if (!Array.isArray(body.conditions) || body.conditions.length === 0) {
         throw invalid("Debes agregar al menos una condición");
     }
-    if (!Array.isArray(body.actions) || body.actions.length === 0) {
-        throw invalid("Debes agregar al menos una acción");
+    if (body.actions !== undefined && !Array.isArray(body.actions)) {
+        throw invalid("Las acciones deben ser una lista");
     }
     if (body.description != null && typeof body.description !== "string") {
         throw invalid("La descripción debe ser texto");
@@ -277,20 +282,25 @@ export const validateRuleInput = (body) => {
                   "number",
                   "importe del tramo",
               );
-    const thresholdParameter = body.threshold_parameter || null;
+    const compatibleBases = ["coin_in", "total_deposits", "machine_win"];
+    const conditionBases = [...new Set(body.conditions.map(condition => condition?.parameter))]
+        .filter(parameter => compatibleBases.includes(parameter));
+    const thresholdParameter = body.threshold_parameter || (conditionBases.length === 1 ? conditionBases[0] : null);
     if (recurrence === "per_threshold") {
+        if (!allowLegacyPromotion && !conditionBases.includes(thresholdParameter)) {
+            throw invalid("Selecciona una condición acumulativa compatible para calcular los tramos");
+        }
         if (
-            !["coin_in", "total_deposits"].includes(thresholdParameter) ||
+            !compatibleBases.includes(thresholdParameter) ||
             thresholdAmount == null ||
             thresholdAmount <= 0 ||
             !Number.isSafeInteger(Math.round(thresholdAmount * 100)) ||
             Math.abs(
                 thresholdAmount * 100 - Math.round(thresholdAmount * 100),
-            ) > 0.000001 ||
-            maxGrants === null
+            ) > 0.000001
         ) {
             throw invalid(
-                "La repetición por tramos necesita acumulado, importe positivo y límite de entregas",
+                "La repetición por tramos necesita un acumulado y un importe positivo",
             );
         }
         if (analysisScope === "last_days") {
@@ -299,14 +309,17 @@ export const validateRuleInput = (body) => {
             );
         }
     }
-    const actions = body.actions.map(validateRuleAction);
+    const actions = (body.actions || []).map(validateRuleAction);
+    if (recurrence === "per_threshold" && actions.some(action => action.action_type === "award_points")) {
+        throw invalid("La asignación de puntos utiliza ejecución por evento o periodo.");
+    }
     const campaigns = actions.filter((action) => {
         return action.action_type === "assign_promotion";
     });
-    if (
-        (analysisScope === "campaign" || recurrence === "per_threshold") &&
-        campaigns.length !== 1
-    ) {
+    if (!allowLegacyPromotion && campaigns.length) {
+        throw invalid("Vincula las promociones en Campañas. Las reglas sólo definen las condiciones y acciones complementarias.");
+    }
+    if ((analysisScope === "campaign" || recurrence === "per_threshold") && campaigns.length > 1) {
         throw invalid(
             "Selecciona una sola promoción para analizar su campaña o entregar por tramos",
         );

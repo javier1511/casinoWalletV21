@@ -5,16 +5,20 @@ import {
 } from "../controllers/rfid.controller.js";
 import {
     verifyToken,
-    allowRoles,
     reauthenticate,
     limitRequests,
 } from "../security/sessionAuth.js";
+import { requirePermission } from "../security/rolePermissions.service.js";
 const router = Router();
 router.use(verifyToken);
-router.get("/:card_uid", getClientByRfid);
+router.get(
+    "/:card_uid",
+    requirePermission("cashier_sales", "clients_manage", "loyalty_program", "cards_security"),
+    getClientByRfid,
+);
 router.post(
     "/replace",
-    allowRoles("admin", "moderator"),
+    requirePermission("cards_security"),
     limitRequests("replaceCard", 10),
     reauthenticate,
     replaceRfid,

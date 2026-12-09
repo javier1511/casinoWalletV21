@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Configuración de Balance | CasinoWallet2</title>
+    </head>
+    <body>
+        <div class="page-shell">
+            <div class="menu-container"></div>
+            <main class="page-content loyalty-page">
+                <h1>Wagering de Balance</h1>
+                <form id="balance-wagering" class="loyalty-form balance-config-form">
+                    <h2>Configurar requisito de juego</h2>
+                    <label class="loyalty-field loyalty-field--check"><span>Activar wagering de Balance</span><input name="enabled" type="checkbox" /></label>
+                    <label class="loyalty-field"><span class="loyalty-field__label">Multiplicador de apuesta</span>
+                        <input name="multiplier" type="number" min="0.5" max="3" step="0.1" required />
+                    </label>
+                    <p>Aplica a cada depósito nuevo, sobre el importe original recibido en efectivo, tarjeta y dólares. El avance se obtiene de apuestas conciliadas de Balance y se asigna al depósito más antiguo pendiente. El requisito concluye al cumplirlo, al retirar todo el saldo o al perderlo en una sesión conciliada.</p>
+                    <div class="loyalty-actions"><button type="submit" disabled>Guardar configuración</button></div>
+                </form>
+                <p id="balance-message" class="loyalty-status" role="status"></p>
+            </main>
+        </div>
+        <script type="module" src="./configuracionBalance.js"></script>
+    </body>
+</html>

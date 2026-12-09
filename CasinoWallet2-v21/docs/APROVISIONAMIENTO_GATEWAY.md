@@ -5,7 +5,7 @@ Versión complementaria de `casino-node`: **[2.0.0-rc.3](https://github.com/javi
 ## Datos y credenciales
 
 - La tabla `gateway_provisioning` contiene estado técnico y diagnóstico. `gateway_provisioning_transfers` registra las reasignaciones autorizadas sin eliminar máquinas ni sesiones.
-- El registro independiente `data/gateway-registry.sqlite` conserva las credenciales cifradas y la IP reservada aunque se seleccione otra SQLite contable. `npm --prefix backend run backup` también crea su respaldo separado. La ruta puede configurarse mediante `GATEWAY_REGISTRY_PATH`.
+- Sólo se utilizan las bases A (operativa) y B (auditoría). La tabla `gateway_credentials` de A contiene las credenciales cifradas e IP reservadas; `setup:database` conserva exclusivamente ese registro al crear una nueva A, sin trasladar autorizaciones ni movimientos. `backup` conserva A y B. Una instalación anterior puede importar una vez el registro técnico legado y archivarlo después (no se crea una tercera base).
 - Se recomienda una clave estable `GATEWAY_PROVISIONING_KEY` de al menos 32 caracteres mantenida fuera de Git; si no existe se usa `JWT_SECRET`. No cambiar la clave sin un plan de rotación del registro técnico.
 - El administrador recibe la variable con su valor una sola vez al dar de alta un dispositivo. Los listados no devuelven credenciales. No se modifica el `.env` existente.
 - En una base contable nueva el gateway vuelve a registrarse como pendiente. La asignación anterior del dispositivo se conserva en su diario local; no reutilizar automáticamente IDs numéricos de otra instancia.
@@ -32,3 +32,5 @@ npm.cmd --prefix frontend run build
 ```
 
 El repositorio de Raspberry contiene las pruebas de decodificación de las tramas SAS y del permiso operativo. Los binarios se compilan en Linux; pruebas de software no sustituyen una validación de hardware y primer arranque.
+
+Para preparar una microSD Trixie desde Windows sin intervenir la partición Linux, consulta [MicroSD y primer arranque](./MICROSD_PRIMER_ARRANQUE.md).

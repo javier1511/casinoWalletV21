@@ -6,7 +6,18 @@
         "test:reports": "node --experimental-vm-modules reporting-dom.cjs",
         "test:promotions-menu": "node --experimental-vm-modules promotions-menu-dom.cjs",
         "test:reports-wallets": "node --experimental-vm-modules reports-wallets-dom.cjs",
-        "test:audit": "node audit-browser.cjs"
+        "test:room-dashboard": "node room-dashboard.cjs",
+        "test:resize-observer": "node resize-observer.cjs",
+        "test:audit": "node audit-browser.cjs",
+        "test:menu-transition": "node menu-transition.cjs",
+        "test:confirmation": "node confirmation-dialog-dom.cjs",
+        "test:receipt-print": "node receipt-print.cjs",
+        "test:ticket-editor": "node ticket-editor.cjs",
+        "test:fiscal": "node fiscal-module.cjs",
+        "test:operation-readiness": "node operation-readiness.cjs",
+        "test:withdrawal-preview": "node withdrawal-preview.cjs",
+        "test:loyalty-layout": "node loyalty-layout.cjs",
+        "test:casino-node-loyalty": "node casino-node-loyalty-display.cjs"
     },
     "devDependencies": {
         "playwright": "1.51.1",

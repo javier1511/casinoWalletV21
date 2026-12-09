@@ -1,3 +1,4 @@
+import { confirmOperation } from "./ConfirmationDialog.js";
 import InputHelp from "./InputHelp.js";
 import RuleDemo from "./RuleDemo.js";
 import DetailsModal from "./DetailsModal.js";
@@ -57,11 +58,40 @@ let ruleCatalog = {
 };
 let rules = [];
 const analysisScopeNames = {
-    business_day: "Día operativo del evento",
-    last_days: "Últimos días, incluyendo el del evento:",
-    campaign: "Desde el inicio de la campaña",
-    since_activation: "Desde la creación de la regla",
-    history: "Historial hasta el evento",
+    business_day: "Solo la jornada operativa del evento",
+    last_days: "Últimos días operativos",
+    campaign: "Desde que comenzó la campaña",
+    since_activation: "Desde que se creó esta regla",
+    history: "Todo el historial del cliente",
+};
+const thresholdBases = {
+    total_deposits: "Depósitos recibidos acumulados (brutos)",
+    coin_in: "Coin In de sesiones terminadas",
+    machine_win: "Créditos redimibles agotados (sorteos)",
+};
+
+const refreshThresholdBase = (preferred) => {
+    const control = document.querySelector("#ruleThresholdParameter");
+    if (!control) return;
+    const field = control.closest(".rules__field");
+    const previous = preferred ?? (control.options.length > 1 ? control.value : "");
+    const bases = [...new Set(Array.from(ruleConditionsContainer.querySelectorAll(".rules__condition-parameter"), input => input.value))]
+        .filter(parameter => Object.hasOwn(thresholdBases, parameter));
+    const byThreshold = document.querySelector("#ruleRecurrence").value === "per_threshold";
+    control.replaceChildren();
+    if (bases.length !== 1) {
+        control.add(new Option(bases.length ? "Elige la condición que genera los tramos" : "Agrega una condición acumulativa compatible", ""));
+    }
+    for (const base of bases) control.add(new Option(thresholdBases[base], base));
+    control.value = bases.length === 1 ? bases[0] : bases.includes(previous) ? previous : "";
+    control.disabled = !byThreshold || bases.length <= 1;
+    // Ocultar el selector cuando sólo existe una condición acumulativa compatible; mostrarlo cuando existan varias para elegir.
+    const hideSelector = bases.length === 1 || (!byThreshold && bases.length === 0);
+    if (field) {
+        field.hidden = hideSelector;
+    } else {
+        control.hidden = hideSelector;
+    }
 };
 
 /* =========================================================
@@ -93,7 +123,7 @@ const renderGeneralInputs = () => {
     ruleGeneralInputs.innerHTML = "";
     const nameInput = new Inputs({
         type: "text",
-        placeholder: "Ej. Categoría 8 - Depósitos 30 días",
+        placeholder: "Ej. Depósito mínimo $100",
         id: "ruleName",
         className: "rules__input",
         labelTextContent: "Nombre de la regla",
@@ -117,7 +147,7 @@ const renderGeneralInputs = () => {
         options: [
             {
                 value: "category",
-                text: "Categoría / promoción",
+                text: "Condiciones de cliente o campaña",
             },
             {
                 value: "sms",
@@ -142,29 +172,11 @@ const renderGeneralInputs = () => {
     const scopeInput = new Select({
         id: "ruleAnalysisScope",
         className: "rules__select",
-        labelTextContent: "Datos que se analizarán",
-        options: [
-            {
-                value: "business_day",
-                text: "Día operativo actual",
-            },
-            {
-                value: "last_days",
-                text: "Últimos N días, incluyendo el actual",
-            },
-            {
-                value: "campaign",
-                text: "Desde el inicio de la campaña",
-            },
-            {
-                value: "since_activation",
-                text: "Desde la creación de la regla",
-            },
-            {
-                value: "history",
-                text: "Todo el historial hasta el evento",
-            },
-        ],
+        labelTextContent: "¿De qué periodo se tomarán los datos del cliente?",
+        options: Object.entries(analysisScopeNames).map(([value, text]) => ({
+            value,
+            text: value === "last_days" ? `${text} (elige cuántos)` : text,
+        })),
     });
     scopeInput.render(ruleGeneralInputs);
     const periodInput = new Inputs({
@@ -172,17 +184,21 @@ const renderGeneralInputs = () => {
         id: "rulePeriodDays",
         placeholder: "Ej. 30",
         className: "rules__input",
-        labelTextContent: "Cantidad de días (sólo últimos N días)",
+        labelTextContent: "¿Cuántos días operativos?",
     });
     periodInput.render(ruleGeneralInputs);
     periodInput.input.min = "1";
     periodInput.input.disabled = true;
-    scopeInput.select.addEventListener("change", () => {
-        periodInput.input.disabled = scopeInput.select.value !== "last_days";
+    const syncPeriodField = () => {
+        const isLastDays = scopeInput.select.value === "last_days";
+        periodInput.input.disabled = !isLastDays;
+        const field = periodInput.input.closest(".rules__field");
+        if (field) field.hidden = !isLastDays;
         if (periodInput.input.disabled) {
             periodInput.input.value = "";
         }
-    });
+    };
+    scopeInput.select.addEventListener("change", syncPeriodField);
     const recurrenceInput = new Select({
         id: "ruleRecurrence",
         className: "rules__select",
@@ -206,6 +222,7 @@ const renderGeneralInputs = () => {
     const limitInput = new Inputs({
         type: "number",
         id: "ruleMaxGrants",
+        placeholder: "Sin límite",
         className: "rules__input",
         labelTextContent: "Límite por cliente y campaña (opcional)",
     });
@@ -215,17 +232,8 @@ const renderGeneralInputs = () => {
     const thresholdInput = new Select({
         id: "ruleThresholdParameter",
         className: "rules__select",
-        labelTextContent: "Acumulado para los tramos",
-        options: [
-            {
-                value: "total_deposits",
-                text: "Depósitos acumulados",
-            },
-            {
-                value: "coin_in",
-                text: "Coin in de sesiones terminadas",
-            },
-        ],
+        labelTextContent: "Base de los tramos (según condiciones)",
+        options: [],
     });
     thresholdInput.render(ruleGeneralInputs);
     const thresholdAmountInput = new Inputs({
@@ -244,9 +252,10 @@ const renderGeneralInputs = () => {
   ========================================================= */
     const updateRecurrenceInputs = () => {
         const byThreshold = recurrenceInput.select.value === "per_threshold";
-        thresholdInput.select.disabled = !byThreshold;
+        refreshThresholdBase();
         thresholdAmountInput.input.disabled = !byThreshold;
-        limitInput.input.required = byThreshold;
+        const amountField = thresholdAmountInput.input.closest(".rules__field");
+        if (amountField) amountField.hidden = !byThreshold;
     };
     recurrenceInput.select.addEventListener("change", updateRecurrenceInputs);
     updateRecurrenceInputs();
@@ -268,11 +277,11 @@ const renderGeneralInputs = () => {
                 "Sesión terminada evalúa cuando se confirma el cierre. El acumulado puede incluir sesiones anteriores del periodo.",
         },
         ruleAnalysisScope: {
-            title: "Periodo consultado",
+            title: "Periodo de acumulación",
             description:
-                "Día operativo actual incluye los movimientos anteriores a crear la regla dentro de esa jornada. Desde creación consulta solamente los posteriores.",
+                "Elige desde cuándo se sumarán los movimientos del cliente hasta el evento que activa la evaluación. La jornada operativa puede continuar después de medianoche. Si eliges últimos días, indica cuántos. Desde que se creó la regla solo se cuentan movimientos posteriores a su creación. Los depósitos se suman por su importe bruto recibido, antes de reserva y custodia.",
             example:
-                "Con $700 anteriores y una nueva sesión de $400, el acumulado del día es $1,100.",
+                "Si el cliente acumuló $700 ayer y $400 hoy, una sola jornada considera $400 y los últimos 2 días consideran $1,100.",
         },
         rulePeriodDays: {
             title: "Cuántos días",
@@ -289,9 +298,9 @@ const renderGeneralInputs = () => {
         ruleMaxGrants: {
             title: "Límite",
             description:
-                "Máximo de beneficios por cliente y campaña en el periodo. También cuenta solicitudes pendientes de confirmación. No suma otras campañas.",
+                "Deja el campo vacío para entregar todos los beneficios que correspondan según la regla. Si defines un límite, se aplica por cliente dentro del periodo. Para promociones cuenta también las reservas pendientes de confirmación.",
             example:
-                "Límite 2 permite hasta dos entregas. En tramos es obligatorio.",
+                "Sin límite, un tramo de $1,000 y $100,000 acumulados genera 100 beneficios. Con límite 2, se entregan hasta dos.",
         },
         ruleThresholdAmount: {
             title: "Tramo",
@@ -309,6 +318,17 @@ const renderGeneralInputs = () => {
     Object.entries(helps).forEach(([id, content]) => {
         return new InputHelp(content).render(document.getElementById(id));
     });
+    // Cada etiqueta acompaña su campo y su ayuda dentro de la cuadrícula.
+    for (const label of [...ruleGeneralInputs.querySelectorAll(":scope > label")]) {
+        const control = label.nextElementSibling;
+        const field = document.createElement("div");
+        field.className = "rules__field";
+        label.before(field);
+        field.append(label, control);
+    }
+    syncPeriodField();
+    updateRecurrenceInputs();
+    refreshThresholdBase();
     eventInput.select.addEventListener("change", () => {
         ruleConditionsContainer.replaceChildren();
         addCondition();
@@ -334,6 +354,17 @@ const createSelect = ({ className, options }) => {
         select.appendChild(item);
     });
     return select;
+};
+
+const ruleField = (title, control) => {
+    const field = document.createElement("div");
+    field.className = "rules__field";
+    const caption = document.createElement("span");
+    caption.textContent = title;
+    const input = control.matches("input, select, textarea") ? control : control.querySelector("input, select, textarea");
+    input?.setAttribute("aria-label", title);
+    field.append(caption, control);
+    return field;
 };
 
 /* =========================================================
@@ -554,12 +585,16 @@ const addCondition = (condition = null) => {
             operator: operatorSelect.value,
             isSecondValue: true,
         });
-        secondValueInput.disabled = operatorSelect.value !== "between";
+        const isBetween = operatorSelect.value === "between";
+        secondValueInput.disabled = !isBetween;
+        const secondField = secondValueInput.closest(".rules__field");
+        if (secondField) secondField.hidden = !isBetween;
         if (secondValueInput.disabled) {
             secondValueInput.value = "";
         }
     };
     parameterSelect.addEventListener("change", updateConditionInputs);
+    parameterSelect.addEventListener("change", () => refreshThresholdBase());
     operatorSelect.addEventListener("change", updateConditionInputs);
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
@@ -567,6 +602,7 @@ const addCondition = (condition = null) => {
     deleteButton.textContent = "Eliminar";
     deleteButton.addEventListener("click", () => {
         row.remove();
+        refreshThresholdBase();
     });
     if (condition) {
         parameterSelect.value = condition.parameter ?? "";
@@ -581,12 +617,15 @@ const addCondition = (condition = null) => {
     if (operatorSelect.value === "between") {
         secondValueInput.value = currentSecondValue;
     }
-    row.appendChild(parameterSelect);
-    row.appendChild(operatorSelect);
-    row.appendChild(valueInput);
-    row.appendChild(secondValueInput);
+    row.appendChild(ruleField("Parámetro", parameterSelect));
+    row.appendChild(ruleField("Operador", operatorSelect));
+    row.appendChild(ruleField("Valor", valueInput));
+    const secondValueField = ruleField("Valor final (rango)", secondValueInput);
+    secondValueField.hidden = operatorSelect.value !== "between";
+    row.appendChild(secondValueField);
     row.appendChild(deleteButton);
     ruleConditionsContainer.appendChild(row);
+    refreshThresholdBase();
     const help = new InputHelp({
         title: "Valor de la condición",
         description:
@@ -611,14 +650,14 @@ const addAction = (action = null) => {
     row.className = "rules__action-row";
     const actionSelect = createSelect({
         className: "rules__select rules__action-type",
-        options: ruleCatalog.actions.map((item) => {
+        options: ruleCatalog.actions.filter((item) => item.key !== "assign_promotion").map((item) => {
             return {
                 value: item.key,
                 text: item.label,
             };
         }),
     });
-    const actionValue = new RuleActionValue(ruleCatalog.promotions || []);
+    const actionValue = new RuleActionValue();
     const valueControl = actionValue.render(
         action?.action_type || actionSelect.value,
         action?.action_value,
@@ -636,8 +675,8 @@ const addAction = (action = null) => {
     if (action) {
         actionSelect.value = action.action_type ?? "";
     }
-    row.appendChild(actionSelect);
-    row.appendChild(valueControl);
+    row.appendChild(ruleField("Acción adicional", actionSelect));
+    row.appendChild(ruleField("Valor", valueControl));
     row.appendChild(deleteButton);
     ruleActionsContainer.appendChild(row);
 };
@@ -721,8 +760,8 @@ const validateRule = (rule) => {
     if (rule.conditions.length === 0) {
         errors.push("Agrega al menos una condición");
     }
-    if (rule.actions.length === 0) {
-        errors.push("Agrega al menos una acción");
+    if (rule.recurrence === "per_threshold" && !rule.threshold_parameter) {
+        errors.push("Agrega o selecciona una condición acumulativa para los tramos");
     }
     for (const condition of rule.conditions) {
         if (!condition.parameter || !condition.operator) {
@@ -763,7 +802,38 @@ const clearRuleForm = () => {
     ruleConditionsContainer.innerHTML = "";
     ruleActionsContainer.innerHTML = "";
     addCondition();
-    addAction();
+    document.querySelector("#ruleCopyNotice").hidden = true;
+};
+
+/* Copia condiciones de una regla histórica para guardar una nueva versión.
+   Las promociones de la copia se vincularán desde Campañas. */
+const copyRule = (rule) => {
+    clearRuleForm();
+    const values = {
+        ruleName: `Copia de ${rule.name}`,
+        ruleDescription: rule.description ?? "",
+        ruleType: rule.rule_type,
+        ruleEvent: rule.event,
+        ruleAnalysisScope: rule.analysis_scope || "history",
+        rulePeriodDays: rule.analysis_days ?? "",
+        ruleRecurrence: rule.recurrence || "per_event",
+        ruleMaxGrants: rule.max_grants ?? "",
+        ruleThresholdAmount: rule.threshold_amount ?? "",
+        rulePriority: rule.priority ?? 1,
+    };
+    for (const [id, value] of Object.entries(values)) {
+        const input = document.getElementById(id);
+        input.value = value;
+        if (input.tagName === "SELECT") input.dispatchEvent(new Event("change"));
+    }
+    ruleConditionsContainer.replaceChildren();
+    (rule.conditions || []).forEach(addCondition);
+    refreshThresholdBase(rule.threshold_parameter);
+    (rule.actions || []).filter(action => action.action_type !== "assign_promotion").forEach(addAction);
+    const notice = document.querySelector("#ruleCopyNotice");
+    notice.textContent = `Copia de regla #${rule.id}. Al guardar tendrá su propio ID. Vincúlala desde Campañas. Las asignaciones de promoción históricas quedan en la regla original.`;
+    notice.hidden = false;
+    document.querySelector("#ruleEditor").scrollIntoView?.({ behavior: "smooth", block: "start" });
 };
 
 /* =========================================================
@@ -791,7 +861,7 @@ const renderRules = (data) => {
         card.className = "rules__card";
         const statusText = rule.status === "active" ? "Activa" : "Inactiva";
         const typeText =
-            rule.rule_type === "category" ? "Categoría / promoción" : "SMS";
+            rule.rule_type === "category" ? "Condiciones de cliente o campaña" : "SMS";
         const conditions = Array.isArray(rule.conditions)
             ? rule.conditions
             : [];
@@ -821,21 +891,21 @@ const renderRules = (data) => {
                       .map((action) => {
                           return `
                             <p class="rules__card-detail-row">
-                                <strong>${escapeReportText(
+                                <strong>${escapeReportText(action.action_type === "assign_promotion" ? "Asignación histórica de promoción" : (
                                     ruleCatalog.actions.find((item) => {
                                         return item.key === action.action_type;
                                     })?.label ||
                                         action.action_type ||
-                                        "",
+                                        ""),
                                 )}</strong>
-                                ${escapeReportText(action.action_value ?? "")}
+                                ${escapeReportText(action.action_type === "assign_promotion" ? `#${action.action_value} · Si está vinculada a una campaña, se entregan las promociones de esa campaña.` : action.action_value ?? "")}
                             </p>
                         `;
                       })
                       .join("")
                 : `
                         <p class="rules__card-detail-row">
-                            Sin acciones
+                            Regla de condiciones. Las promociones se configuran desde Campañas.
                         </p>
                     `;
         card.innerHTML = `
@@ -867,7 +937,7 @@ const renderRules = (data) => {
                             rule.event ||
                             "",
                     )}</span>
-                    <span>Periodo: ${escapeReportText(analysisScopeNames[rule.analysis_scope || "history"])} ${rule.analysis_days || ""}</span>
+                    <span>Periodo: ${escapeReportText(rule.analysis_scope === "last_days" ? `Últimos ${rule.analysis_days} días operativos` : analysisScopeNames[rule.analysis_scope || "history"])}</span>
                     <span>Prioridad: ${rule.priority ?? 1}</span>
                     <span>ID: ${rule.id ?? ""}</span>
                     <span>${conditions.length} condición(es)</span>
@@ -897,6 +967,9 @@ const renderRules = (data) => {
                     <button type="button" class="rules__view-rule-button" aria-expanded="false">
                         Ver regla completa
                     </button>
+                    <button type="button" class="rules__copy-rule-button">
+                        Copiar como nueva regla
+                    </button>
                     <button
                         type="button"
                         class="rules__status-button"
@@ -913,6 +986,7 @@ const renderRules = (data) => {
                 </div>
             `;
         const details = card.querySelector(".rules__card-details");
+        card.querySelector(".rules__copy-rule-button").addEventListener("click", () => copyRule(rule));
         const viewButton = card.querySelector(".rules__view-rule-button");
         viewButton.addEventListener("click", () => {
             details.hidden = false;
@@ -955,7 +1029,7 @@ const getRuleCatalog = async () => {
             );
             return false;
         }
-        ruleCatalog = data;
+        ruleCatalog = { ...data, actions: data.actions.filter(action => action.key !== "assign_promotion") };
         return true;
     } catch (error) {
         console.error(error);
@@ -1023,7 +1097,7 @@ const changeRuleStatus = async (ruleId, status) => {
    y auditoría; el editor actualiza el listado después de una respuesta correcta.
 ========================================================= */
 const deleteRule = async (ruleId) => {
-    const confirmDelete = window.confirm(
+    const confirmDelete = await confirmOperation(
         "¿Deseas eliminar esta regla? Esta acción no se puede deshacer.",
     );
     if (!confirmDelete) {
@@ -1137,7 +1211,7 @@ clearRuleButton.addEventListener("click", () => {
 });
 newRuleButton.addEventListener("click", () => {
     clearRuleForm();
-    document.querySelector(".rules__form-panel").scrollIntoView({
+    document.querySelector("#ruleEditor").scrollIntoView({
         behavior: "smooth",
         block: "start",
     });
@@ -1161,6 +1235,20 @@ const initRules = async () => {
     await getRules();
 };
 initRules();
+
+const showRuleBusinessDate = async () => {
+    const notice = document.querySelector("#ruleBusinessDate");
+    try {
+        const response = await fetch(`${API_URL}/days/operationDate`);
+        const data = await response.json();
+        notice.textContent = response.ok && data.business_date
+            ? `Día operativo abierto: ${data.business_date}`
+            : response.status === 404 ? "No hay día operativo abierto." : "Día operativo no disponible.";
+    } catch {
+        notice.textContent = "Día operativo no disponible.";
+    }
+};
+showRuleBusinessDate();
 
 /* Demo y solicitudes usan componentes propios; no reutilizan funciones de escritura. */
 const ruleDemo = new RuleDemo({

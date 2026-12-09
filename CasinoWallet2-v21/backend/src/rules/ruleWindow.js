@@ -27,7 +27,7 @@ export const getRuleWindow = ({ rule, businessDate, campaign = null }) => {
         if (!campaign) {
             throw new Error("RULE_CAMPAIGN_REQUIRED");
         }
-        startDate = campaign.valid_from_date;
+        startDate = campaign.starts_on || campaign.valid_from_date;
     }
     if (scope === "since_activation") {
         creationCutoff = rule.created_at;

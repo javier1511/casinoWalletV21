@@ -40,7 +40,7 @@ const server = http.createServer(async (request, response) => {
                 response.end("export const init = () => ({ setOption() {}, resize() {} }); export const getInstanceByDom = () => null;");
                 return;
             }
-            if (["/backend/src/utils/receiptPaper.js", "/backend/src/utils/dailyReportFields.js", "/backend/src/services/saleDeposit.service.js"].includes(route)) {
+            if (["/backend/src/utils/receiptPaper.js", "/backend/src/utils/depositReceiptIdentity.js", "/backend/src/utils/receiptPresentation.js", "/backend/src/utils/dailyReportFields.js", "/backend/src/services/saleDeposit.service.js"].includes(route)) {
                 response.setHeader("Content-Type", "application/javascript");
                 response.end(fs.readFileSync(path.resolve(frontend, ".." + route), "utf8"));
                 return;

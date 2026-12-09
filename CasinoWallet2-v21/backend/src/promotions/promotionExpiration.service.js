@@ -10,6 +10,7 @@ import walletTransactionsRepository from "../gateway/walletTransactions.reposito
 import machineSessionsRepository from "../gateway/machineSessions.repository.js";
 import { activatePromotion } from "./promotionActivation.service.js";
 import { getCurrentDateTime } from "../utils/dateTime.js";
+import { OPERATION_CONFIGURATION_REQUIRED } from "../services/operationReadiness.service.js";
 
 /* =========================================================
    FIND CLIENT
@@ -493,17 +494,73 @@ const expireActivePromotion = (clientPromotionId) => {
     ========================================= */
 
         const session = findActiveMachineSession(promotion.client_id);
-        if (session) {
+        const pendingLockedInTx = db
+            .prepare(
+                `
+        SELECT
+            fund_load_id
+        FROM
+            promotion_locked_loads
+        WHERE
+            client_promotion_id = ?
+            AND state IN ('reserved', 'loaded')
+        LIMIT
+            1
+        `,
+            )
+            .get(promotion.id);
+        const pendingRecoveryInTx = db
+            .prepare(
+                `
+        SELECT
+            id
+        FROM
+            financial_recoveries
+        WHERE
+            client_id = ?
+            AND status <> 'completed'
+        LIMIT
+            1
+        `,
+            )
+            .get(promotion.client_id);
+        const pendingResolutionInTx = db
+            .prepare(
+                `
+        SELECT
+            id
+        FROM
+            session_resolutions
+        WHERE
+            client_id = ?
+            AND status <> 'settled'
+        LIMIT
+            1
+        `,
+            )
+            .get(promotion.client_id);
+        if (
+            session ||
+            pendingLockedInTx ||
+            pendingRecoveryInTx ||
+            pendingResolutionInTx
+        ) {
             return {
                 expired: false,
                 deferred: true,
-                reason: "CLIENT_HAS_ACTIVE_MACHINE_SESSION",
-                machineSession: {
-                    id: session.id,
-                    machine_id: session.machine_id,
-                    client_id: session.client_id,
-                    client_promotion_id: session.client_promotion_id,
-                },
+                reason: session
+                    ? "CLIENT_HAS_ACTIVE_MACHINE_SESSION"
+                    : pendingLockedInTx
+                      ? "PROMOTION_LOCKED_LOAD_PENDING"
+                      : "CLIENT_HAS_PENDING_RECOVERY_OR_RESOLUTION",
+                machineSession: session
+                    ? {
+                          id: session.id,
+                          machine_id: session.machine_id,
+                          client_id: session.client_id,
+                          client_promotion_id: session.client_promotion_id,
+                      }
+                    : null,
                 clientPromotion: promotion,
             };
         }
@@ -718,6 +775,7 @@ const activateNextAvailablePromotion = (clientId) => {
                     "ORPHAN_PROMOTION_BALANCE",
                     "PROMOTION_SETTLEMENT_PENDING",
                     "BUSINESS_DAY_NOT_OPEN",
+                    OPERATION_CONFIGURATION_REQUIRED,
                 ].includes(error.message)
             ) {
                 return null;

@@ -18,36 +18,57 @@ class RecoveryConfirm {
                 ? "Consulta evidencia y contabiliza únicamente la carga confirmada. No solicita un retiro ni cierra la sesión."
                 : `Se solicitará el retiro y cierre de ${count} sesión(es). Los casos sin evidencia quedan en revisión.`;
         return new Promise((resolve) => {
+            const controller = new AbortController();
+            let settled = false;
             const finish = (value) => {
-                this.dialog.close();
+                if (settled) return;
+                settled = true;
+                controller.abort();
+                if (this.dialog.open) this.dialog.close();
                 resolve(value);
             };
             this.dialog
                 .querySelector("[data-cancel]")
-                .addEventListener("click", () => {
-                    return finish(null);
+                .addEventListener("click", () => finish(null), {
+                    signal: controller.signal,
                 });
-            this.dialog.oncancel = (event) => {
-                event.preventDefault();
-                finish(null);
-            };
-            form.addEventListener("submit", async (event) => {
-                event.preventDefault();
-                const reason = form.elements.reason.value;
-                this.dialog.close();
-                try {
-                    resolve(
-                        (await authorizeAdministrator())
-                            ? {
-                                  reason,
-                                  adminPassword: "",
-                              }
-                            : null,
-                    );
-                } catch {
-                    resolve(null);
-                }
-            });
+            this.dialog.addEventListener(
+                "cancel",
+                (event) => {
+                    event.preventDefault();
+                    finish(null);
+                },
+                { signal: controller.signal },
+            );
+            form.addEventListener(
+                "submit",
+                async (event) => {
+                    event.preventDefault();
+                    const reason = form.elements.reason.value;
+                    controller.abort();
+                    if (this.dialog.open) this.dialog.close();
+                    try {
+                        const authorized = await authorizeAdministrator();
+                        if (!settled) {
+                            settled = true;
+                            resolve(
+                                authorized
+                                    ? {
+                                          reason,
+                                          adminPassword: "",
+                                      }
+                                    : null,
+                            );
+                        }
+                    } catch {
+                        if (!settled) {
+                            settled = true;
+                            resolve(null);
+                        }
+                    }
+                },
+                { signal: controller.signal },
+            );
             this.dialog.showModal();
         });
     }

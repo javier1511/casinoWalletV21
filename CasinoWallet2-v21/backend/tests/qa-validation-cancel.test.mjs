@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {insert} from './helpers.mjs';
+import {configureSyntheticOperationsFixture,insert} from './helpers.mjs';
 import {createAudit} from './qa-support.mjs';
 const directory=fs.mkdtempSync(path.join(os.tmpdir(),'qa-promotions-validation-'));
 process.env.CASINO_DB_PATH=path.join(directory,'test.sqlite');
@@ -30,12 +30,13 @@ function reset(){
     process.env.CASINO_TEST_NOW='2026-10-22T07:30:00.000Z';
     db.transaction(()=>{
         db.pragma('defer_foreign_keys = ON');
-        for(const {name}of db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all())if(name!=='security_metadata')db.exec(`DELETE FROM "${name}"`);
+        for(const {name}of db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all())if(!['security_metadata','fiscal_profiles','fiscal_tax_concepts','commercial_deposit_policies','balance_wagering_rules'].includes(name))db.exec(`DELETE FROM "${name}"`);
         for(const table of ['users','business_days','clients','gateways','machines'])for(const row of fixture[table])insert(db,table,row);
         db.prepare("UPDATE business_days SET business_date='2026-10-21',created_date='2026-10-21',created_time='18:00:00'").run();
         db.prepare("UPDATE clients SET category='1',registro='2026-10-21',balance=200,promotion_balance=0,promotion_withdrawable_balance=0,courtesy_balance=100").run();
         db.prepare('INSERT INTO promotion_automation_state(id,last_client_id) VALUES(1,0)').run();
     }).immediate();
+    if(!db.prepare("SELECT 1 FROM fiscal_profiles WHERE status='active'").get())configureSyntheticOperationsFixture(db,3);
 }
 function campaign(extra={}){return campaigns.create({name:'Matriz QA',description:null,amount:100,status:'active',valid_from_date:'2026-10-21',valid_until_date:'2026-10-21',valid_from_time:'22:00:00',valid_until_time:'03:00:00',valid_weekdays:[3],new_clients_only:1,new_client_days:0,allowed_categories:[2],auto_assign:1,auto_activate:1,forfeit_winnings_on_expiration:1,reuse_locked_winnings:0,duration_days:0,duration_hours:2,...extra});}
 function machineSession(clientPromotionId=null){

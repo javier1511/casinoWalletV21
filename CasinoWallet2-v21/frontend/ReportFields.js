@@ -54,6 +54,7 @@ export const reportFieldLabels = {
     nacimiento: "Fecha de nacimiento",
     genero: "Género",
     celular: "Celular",
+    email: "Correo electrónico",
     category: "Categoría",
     curp: "CURP",
     user_id: "ID de usuario",
@@ -272,6 +273,15 @@ const moneyFields = new Set([
     "pago_balance",
     "pago_promotion_withdrawable",
     "pago_courtesy",
+    "withdrawal_refund",
+    "withdrawal_prize",
+    "withdrawal_federal",
+    "withdrawal_state",
+    "withdrawal_tax_total",
+    "withdrawal_unclassified",
+    "withdrawal_net",
+    "withdrawal_origin_gross",
+    "withdrawal_origin_redeemable",
     "jackpot",
     "netwin",
     "enCaja",
@@ -287,6 +297,7 @@ const moneyFields = new Set([
     "observed_accounting_value",
 ]);
 const numberFields = new Set([
+    "withdrawal_origin_unknown_count",
     "sessions",
     "clients",
     "machines",
@@ -317,8 +328,8 @@ const booleanFields = new Set([
 ]);
 export const reportStates = {
     operator: "Por operador",
-    rule_manual: "Por regla con confirmación",
-    rule_automatic: "Automática por regla",
+    rule_manual: "Por campaña con confirmación",
+    rule_automatic: "Automática por campaña",
     active: "Activa",
     completed: "Completada",
     cancelled: "Cancelada",

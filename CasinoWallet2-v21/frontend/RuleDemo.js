@@ -41,7 +41,7 @@ class RuleDemo {
         const depositInput = new Inputs({
             type: "number",
             id: "demoDepositAmount",
-            labelTextContent: "Depósito del ejemplo (si aplica)",
+            labelTextContent: "Depósito recibido del ejemplo (bruto, si aplica)",
             className: "rules__input",
         });
         depositInput.render(container);
@@ -60,11 +60,18 @@ class RuleDemo {
         const depositHelp = new InputHelp({
             title: "Depósito hipotético",
             description:
-                "Este importe sólo representa el depósito actual del ejemplo. No se guarda y no se suma a los depósitos acumulados reales.",
+                "Captura el importe recibido antes de reserva y custodia. Este ejemplo no se guarda ni se suma a los depósitos acumulados reales.",
             example:
                 "Con importe 100 puedes probar la condición depósito actual = 100; el historial se consulta por separado.",
         });
         depositHelp.render(depositInput.input);
+        for (const label of [...container.querySelectorAll(":scope > label")]) {
+            const control = label.nextElementSibling;
+            const field = document.createElement("div");
+            field.className = "rules__field";
+            label.before(field);
+            field.append(label, control);
+        }
         this.button.addEventListener("click", () => {
             return this.simulate();
         });
@@ -172,7 +179,10 @@ class RuleDemo {
             if (evaluation.window) {
                 period.textContent = `Desde ${evaluation.window.startDate || evaluation.window.creationCutoff || "el inicio del historial"} hasta el día operativo ${evaluation.window.endDate}.`;
             } else {
-                period.textContent = evaluation.reason;
+                period.textContent =
+                    evaluation.reason === "RULE_CAMPAIGN_REQUIRED"
+                        ? "Requiere vincularse a una campaña para evaluar el periodo de campaña."
+                        : evaluation.reason;
             }
             const table = document.createElement("table");
             table.className = "ops-table";
@@ -217,6 +227,11 @@ class RuleDemo {
             }
             table.append(tableHead, body);
             section.append(heading, period, table);
+            if (evaluation.matched && !(evaluation.actions || []).length) {
+                const text = document.createElement("p");
+                text.textContent = "Condiciones válidas. En operación, una campaña vinculada determina sus promociones y su vigencia.";
+                section.appendChild(text);
+            }
             for (const action of evaluation.actions || []) {
                 const text = document.createElement("p");
                 if (action.action_type === "assign_promotion") {
@@ -231,13 +246,13 @@ class RuleDemo {
                     } else {
                         text.textContent = `No corresponde otra entrega: ${this.reasonText(action.reason)}.`;
                     }
+                } else if (action.action_type === "set_category") {
+                    text.textContent = `Se asignaría la categoría ${action.action_value}.`;
+                } else if (action.action_type === "award_points") {
+                    text.textContent = `Se acreditarían ${action.action_value} puntos.`;
                 } else {
-                    if (action.action_type === "set_category") {
-                        text.textContent = `Se asignaría la categoría ${action.action_value}.`;
-                    } else {
-                        text.textContent =
-                            "La acción no está disponible para ejecución en esta prueba.";
-                    }
+                    text.textContent =
+                        "La acción no está disponible para ejecución en esta prueba.";
                 }
                 section.appendChild(text);
             }

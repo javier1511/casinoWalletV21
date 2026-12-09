@@ -1,6 +1,7 @@
 import db from "../database/db.js";
 import reportDb from "../audit/auditReportContext.js";
 import { getCurrentDateTime } from "../utils/dateTime.js";
+import { assertOperationReady, sendOperationConfigurationError } from "../services/operationReadiness.service.js";
 
 /* ============================================================
    CREATE CASHIER SESSION
@@ -40,64 +41,71 @@ export const createCashierSession = (req, res) => {
                 message: "El día operativo no está abierto",
             });
         }
-        const alreadyOpen = db
-            .prepare(
-                `
-        SELECT
-            id,
-            business_day_id,
-            user_id,
-            opening_time,
-            status
-        FROM
-            cashier_sessions
-        WHERE
-            user_id = ?
-            AND status = ?
-        `,
-            )
-            .get(user_id, "open");
-        if (alreadyOpen) {
+        const { date, time } = getCurrentDateTime();
+        const creation = db.transaction(() => {
+            const alreadyOpen = db
+                .prepare(
+                    `
+            SELECT
+                id,
+                business_day_id,
+                user_id,
+                opening_time,
+                status
+            FROM
+                cashier_sessions
+            WHERE
+                user_id = ?
+                AND status = ?
+            `,
+                )
+                .get(user_id, "open");
+            if (alreadyOpen) {
+                return { conflict: alreadyOpen };
+            }
+            assertOperationReady(businessDay.business_date);
+            const result = db
+                .prepare(
+                    `
+            INSERT INTO
+                cashier_sessions (
+                    business_day_id,
+                    user_id,
+                    opening_time,
+                    closing_time,
+                    status,
+                    created_date,
+                    created_time,
+                    updated_date,
+                    updated_time
+                )
+            VALUES
+                (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `,
+                )
+                .run(
+                    business_day_id,
+                    user_id,
+                    opening_time,
+                    null,
+                    "open",
+                    date,
+                    time,
+                    date,
+                    time,
+                );
+            return { id: result.lastInsertRowid };
+        }).immediate();
+        if (creation.conflict) {
             return res.status(409).json({
                 message: "Ya tienes una sesión de caja abierta",
-                session: alreadyOpen,
+                session: creation.conflict,
             });
         }
-        const { date, time } = getCurrentDateTime();
-        const result = db
-            .prepare(
-                `
-        INSERT INTO
-            cashier_sessions (
-                business_day_id,
-                user_id,
-                opening_time,
-                closing_time,
-                status,
-                created_date,
-                created_time,
-                updated_date,
-                updated_time
-            )
-        VALUES
-            (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `,
-            )
-            .run(
-                business_day_id,
-                user_id,
-                opening_time,
-                null,
-                "open",
-                date,
-                time,
-                date,
-                time,
-            );
         return res.status(201).json({
             message: "Sesión creada correctamente",
             session: {
-                id: result.lastInsertRowid,
+                id: creation.id,
                 business_day_id,
                 user_id,
                 opening_time,
@@ -110,6 +118,7 @@ export const createCashierSession = (req, res) => {
             },
         });
     } catch (error) {
+        if (sendOperationConfigurationError(error, res)) return;
         console.error("[CREATE CASHIER SESSION ERROR]", error);
         return res.status(500).json({
             message: error.message,
@@ -316,14 +325,16 @@ export const cashierDailyReportByDate = (req, res) => {
             ) AS netwin,
             COALESCE(
                 SUM(
-                    COALESCE(sales.efectivo, 0) + COALESCE(sales.dolares, 0)
+                    COALESCE(sales.fondo, 0) + COALESCE(sales.efectivo, 0) + COALESCE(sales.dolares, 0)
                     + COALESCE(sales.reposicion_tarjeta, 0) - COALESCE(sales.pago, 0) - COALESCE(sales.jackpot, 0)
+                    + COALESCE(w.federal_cents + w.state_cents + COALESCE(w.other_tax_cents, 0), 0) / 100.0
                 ),
                 0
             ) AS enCaja
         FROM
             sales
             INNER JOIN users ON sales.user_id = users.id
+            LEFT JOIN sale_withdrawal_breakdown w ON w.sale_id = sales.id
         WHERE
             sales.business_date >= ?
             AND sales.business_date <= ?
@@ -355,6 +366,27 @@ export const cashierDailyReportByDate = (req, res) => {
                 employeeId,
                 employeeId,
             );
+        const funds = reportDb.prepare(`SELECT f.business_date, f.user_id, u.username, COALESCE(u.cashier_type, 'unclassified') AS cashier_type,
+            SUM(f.amount_cents) AS cents
+            FROM cashier_fund_movements f JOIN users u ON u.id = f.user_id
+            WHERE f.business_date BETWEEN ? AND ?
+            AND (? = 'all' OR COALESCE(u.cashier_type, 'unclassified') = ?)
+            AND (? IS NULL OR f.user_id = ?)
+            GROUP BY f.business_date, f.user_id, u.username, u.cashier_type`).all(startDate, endDate, cashierType, cashierType, employeeId, employeeId);
+        const byUser = new Map(result.map((row) => [`${row.business_date}:${row.user_id}`, row]));
+        const amounts = ["fondo", "efectivo", "tarjeta", "dolares", "reposicion_tarjeta", "promocion", "pago", "pago_balance", "pago_promotion_withdrawable", "pago_courtesy", "jackpot", "netwin", "enCaja"];
+        for (const fund of funds) {
+            const key = `${fund.business_date}:${fund.user_id}`;
+            let row = byUser.get(key);
+            if (!row) {
+                row = { business_date: fund.business_date, user_id: fund.user_id, username: fund.username, cashier_type: fund.cashier_type, ...Object.fromEntries(amounts.map((field) => [field, 0])) };
+                result.push(row);
+                byUser.set(key, row);
+            }
+            row.fondo = (Math.round(row.fondo * 100) + fund.cents) / 100;
+            row.enCaja = (Math.round(row.enCaja * 100) + fund.cents) / 100;
+        }
+        result.sort((a, b) => a.business_date.localeCompare(b.business_date) || a.username.localeCompare(b.username));
         const total = {
             business_date: "TOTAL",
             user_id: "",
@@ -390,6 +422,7 @@ export const cashierDailyReportByDate = (req, res) => {
             total.netwin += item.netwin || 0;
             total.enCaja += item.enCaja || 0;
         });
+        for (const field of amounts) total[field] = Math.round(total[field] * 100) / 100;
         result.push(total);
         return res.status(200).json(result);
     } catch (error) {
@@ -482,22 +515,25 @@ export const cashBalanceByDate = (req, res) => {
             ) AS netwin,
             COALESCE(
                 SUM(
-                    COALESCE(efectivo, 0) + COALESCE(dolares, 0)
+                    COALESCE(fondo, 0) + COALESCE(efectivo, 0) + COALESCE(dolares, 0)
                     + COALESCE(reposicion_tarjeta, 0) - COALESCE(pago, 0) - COALESCE(jackpot, 0)
+                    + COALESCE(w.federal_cents + w.state_cents + COALESCE(w.other_tax_cents, 0), 0) / 100.0
                 ),
                 0
             ) AS enCaja
         FROM
             sales
+            LEFT JOIN sale_withdrawal_breakdown w ON w.sale_id = sales.id
         WHERE
             business_date = ?
             AND status = ?
         `,
             )
             .get(date, "active");
+        const additionalFund = db.prepare("SELECT COALESCE(SUM(amount_cents),0) AS cents FROM cashier_fund_movements WHERE business_date=?").get(date).cents;
         return res.status(200).json({
             business_date: date,
-            fondo: result.fondo || 0,
+            fondo: (Math.round((result.fondo || 0) * 100) + additionalFund) / 100,
             efectivo: result.efectivo || 0,
             tarjeta: result.tarjeta || 0,
             dolares: result.dolares || 0,
@@ -510,7 +546,7 @@ export const cashBalanceByDate = (req, res) => {
             pago_courtesy: result.pago_courtesy || 0,
             jackpot: result.jackpot || 0,
             netwin: result.netwin || 0,
-            enCaja: result.enCaja || 0,
+            enCaja: (Math.round((result.enCaja || 0) * 100) + additionalFund) / 100,
         });
     } catch (error) {
         console.error("[CASH BALANCE BY DATE ERROR]", error);

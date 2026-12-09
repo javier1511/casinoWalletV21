@@ -13,6 +13,7 @@ import {
     frameFor,
     insert,
     transactionId,
+    configureSyntheticOperationsFixture,
 } from "./helpers.mjs";
 import { parseAftStatusCredit, parseMachineInformation } from "../src/security/sasTelemetry.js";
 import { sasCrc, parseAftEvidence } from "../src/security/aftEvidence.js";
@@ -52,6 +53,7 @@ const actor = insert(db, "users", {
     role: "admin",
     ...stamp,
 });
+configureSyntheticOperationsFixture(db,actor);
 const cashier = insert(db, "users", {
     username: "test-cashier",
     password: bcrypt.hashSync("ValidCashier99!", 4),
@@ -1104,22 +1106,38 @@ test("35 caja: pago sin PIN conserva control de cajero y bloqueo de tarjeta", as
         method: "POST",
         data,
     });
-    assert.equal(allowed.status, 201, JSON.stringify(allowed));
-    assert.equal(balance(c).balance, 90);
+    assert.equal(allowed.status, 409, JSON.stringify(allowed));
+    assert.equal(allowed.data.code, "WITHDRAWAL_MUST_BE_TOTAL");
+    assert.equal(balance(c).balance, 100);
+    const noHistory = await request("/sales", {
+        method: "POST", data: { ...data, pago: 100, pago_balance: 100, request_id: transactionId("SALE") },
+    });
+    assert.equal(noHistory.data.code, "WITHDRAWAL_FISCAL_HISTORY_PENDING");
+    // El control de caja se prueba con un cliente cuyo abono fiscal sí está documentado.
+    const uid = (++serial).toString(16).padStart(8, "0").toUpperCase();
+    const clientId = insert(db, "clients", { nombre: "TEST", celular: `T${serial}`, curp: `T${serial}`,
+        nacimiento: "1990-01-01", genero: "M", registro: "2026-10-14", hora: "18:00:00", card_uid: uid, ...stamp });
+    const verifiedData = { ...data, client_id: clientId, card_uid: uid, pago: 0, pago_balance: 0,
+        efectivo: 100, request_id: transactionId("SALE") };
+    assert.equal((await request("/sales", { method: "POST", data: verifiedData })).status, 201);
+    const paid = await request("/sales", { method: "POST", data: { ...verifiedData, efectivo: 0,
+        pago: 92.5, pago_balance: 92.5, request_id: transactionId("SALE") } });
+    assert.equal(paid.status, 201, JSON.stringify(paid));
+    assert.equal(balance({ clientId }).balance, 0);
     cards.revokeCard(
-        c.clientId,
+        clientId,
         actor,
         "Bloqueo de tarjeta para prueba de caja",
     );
     const denied = await request("/sales", {
         method: "POST",
         data: {
-            ...data,
+            ...verifiedData, efectivo: 0, pago: 92.5, pago_balance: 92.5,
             request_id: transactionId("SALE"),
         },
     });
     assert.equal(denied.status, 409, JSON.stringify(denied));
-    assert.equal(balance(c).balance, 90);
+    assert.equal(balance({ clientId }).balance, 0);
 });
 test("RFID: carga pendiente no informa apertura; al confirmar permite devolver 100 sin PIN", async () => {
     const c = fixture();

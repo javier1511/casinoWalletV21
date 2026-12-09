@@ -10,11 +10,10 @@ require('dotenv').config({
 (async () => {
   const { pathToFileURL } = require('node:url');
   const { databasePath: file } = await import(pathToFileURL(path.join(root, 'src/config/databasePath.js')));
-  const { gatewayRegistryPath } = await import(pathToFileURL(path.join(root, 'src/database/gatewayRegistry.js')));
   const destination = path.resolve(process.argv[2] || path.join(path.dirname(file), 'respaldos', `casino_${new Date().toISOString().replace(/[:.]/g, '-')}.sqlite`));
   if (fs.existsSync(destination)) throw new Error('El respaldo ya existe; no se sobrescribe.');
-  const registryDestination = destination + '.gateway-registry.sqlite';
-  if (fs.existsSync(registryDestination)) throw new Error('El respaldo del registro de gateways ya existe; no se sobrescribe.');
+  const auditDestination = destination + '.audit.sqlite';
+  if (fs.existsSync(auditDestination)) throw new Error('El respaldo B ya existe; no se sobrescribe.');
   fs.mkdirSync(path.dirname(destination), {
     recursive: true
   });
@@ -26,12 +25,12 @@ require('dotenv').config({
   try {
     await db.backup(destination);
     console.log('Respaldo SQLite consistente:', destination);
-    if (fs.existsSync(gatewayRegistryPath)) {
-      const registry = new Database(gatewayRegistryPath, { readonly: true, fileMustExist: true });
+    if (fs.existsSync(file + '.audit.sqlite')) {
+      const registry = new Database(file + '.audit.sqlite', { readonly: true, fileMustExist: true });
       try {
-        await registry.backup(registryDestination);
-        if (process.platform !== 'win32') fs.chmodSync(registryDestination, 0o600);
-        console.log('Respaldo del registro técnico cifrado:', registryDestination);
+        await registry.backup(auditDestination);
+        if (process.platform !== 'win32') fs.chmodSync(auditDestination, 0o600);
+        console.log('Respaldo de B (auditoría):', auditDestination);
       } finally { registry.close(); }
     }
   } finally {

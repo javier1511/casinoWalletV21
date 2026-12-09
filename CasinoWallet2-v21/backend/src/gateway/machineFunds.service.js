@@ -9,6 +9,7 @@ import { callMachineGateway } from "../security/gatewayAuth.js";
 import { assertSessionNotRecovering } from "../recovery/context.js";
 import { secureGatewayFetch } from "../security/gatewayAuth.js";
 import db from "../database/db.js";
+import { assertOperationReady } from "../services/operationReadiness.service.js";
 import machineSessionsRepository from "./machineSessions.repository.js";
 import machineFundLoadsRepository from "./machineFundLoads.repository.js";
 import clientPromotionsRepository from "../promotions/clientPromotions.repository.js";
@@ -357,6 +358,10 @@ const requestLoadFunds = async ({
         assertNoUnknownLoads(session.id);
         if (session.status !== "active") {
             throw new Error("SESSION_NOT_ACTIVE");
+        }
+        const readiness = assertOperationReady();
+        if (session.business_date !== readiness.businessDate) {
+            assertOperationReady(session.business_date);
         }
         if (db.prepare("SELECT 1 FROM session_closing_leases WHERE session_id = ? AND expires_at > ?").get(sessionId, Date.now())
             || ["SESSION_PHYSICAL_CREDIT_MISMATCH","SESSION_RECEIPT_AMOUNT_REVIEW","SESSION_CREDIT_METERS_CHANGED"].includes(session.last_incident_code))
@@ -764,12 +769,10 @@ const requestLoadFunds = async ({
             totalPlayableAvailableBeforeRequest: totalPlayableAvailable,
             availableBeforeRequest: {
                 promotion: availablePromotion,
+                promotionLocked: availableLocked,
                 courtesy: availableCourtesy,
                 balance: availableBalance,
-                promotionWithdrawable: toMoney(
-                    availablePromotionWithdrawable -
-                        fundAmounts.promotion_withdrawable_amount,
-                ),
+                promotionWithdrawable: availablePromotionWithdrawable,
             },
             reservedBeforeRequest: reserved,
             reservedByThisRequest: {
@@ -793,7 +796,10 @@ const requestLoadFunds = async ({
                     availableCourtesy - fundAmounts.courtesy_amount,
                 ),
                 balance: toMoney(availableBalance - fundAmounts.balance_amount),
-                promotionWithdrawable: availablePromotionWithdrawable,
+                promotionWithdrawable: toMoney(
+                    availablePromotionWithdrawable -
+                        fundAmounts.promotion_withdrawable_amount,
+                ),
             },
         };
     });
@@ -802,7 +808,7 @@ const requestLoadFunds = async ({
      COMMIT SQLITE
   ===================================================== */
 
-    const result = transaction();
+    const result = transaction.immediate();
 
     /* =====================================================
      TRIGGER RASPBERRY

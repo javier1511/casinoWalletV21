@@ -433,6 +433,8 @@ const cancelActivatedPromotion = async () => {
         ventasAlertModal.open(errors[0]);
         return;
     }
+    if (promotionHistoryChangesButtonModal.disabled) return;
+    promotionHistoryChangesButtonModal.disabled = true;
     try {
         const response = await fetch(
             `${API_URL}/promotions/clients/${clientId}/${promotionId}/cancel`,
@@ -453,9 +455,18 @@ const cancelActivatedPromotion = async () => {
             ventasAlertModal.open(data.message);
             return;
         }
+        promotionHistoryChangesModal.close();
+        promotionHistoryChangesInputModal.value = "";
+        promotionId = null;
+        ventasAlertModal.open("Promoción cancelada correctamente");
+        if (clientId) {
+            await getHistoryPromotionsByClient(clientId);
+        }
     } catch (error) {
         console.error(error);
         ventasAlertModal.open(error.message);
+    } finally {
+        promotionHistoryChangesButtonModal.disabled = false;
     }
 };
 promotionHistoryChangesButtonModal.addEventListener("click", async (e) => {

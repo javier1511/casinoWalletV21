@@ -1,0 +1,176 @@
+
+> casinowallet2@4.0.0 dev
+> node scripts/dev.cjs
+
+Esperando al backend en http://127.0.0.1:5000...
+
+> backend@4.0.0 dev
+> nodemon --watch src --watch .env --ext js,json,env --exec babel-node src/index.js
+
+[33m[nodemon] 3.1.14[39m
+[33m[nodemon] to restart at any time, enter `rs`[39m
+[33m[nodemon] watching path(s): src\**\* .env[39m
+[33m[nodemon] watching extensions: js,json,env[39m
+[32m[nodemon] starting `babel-node src/index.js`[39m
+Server listening on http://0.0.0.0:5000
+Monitor de gateways iniciado
+GET /api/health 200 2.548 ms - 29
+GET /api/health 200 0.476 ms - 29
+Backend listo. Iniciando frontend...
+
+> casinowallet2-frontend@4.0.0 dev
+> webpack serve --mode development
+
+POST /gateway/provisioning/status 401 0.705 ms - 108
+assets by info 6.31 MiB [immutable]
+  assets by path assets/*.js 6.03 MiB
+    assets by chunk 4.08 MiB (id hint: vendors) 4 assets
+    + 67 assets
+  asset assets/styles_css.72d7bf8a7416.css 211 KiB [emitted] [immutable] 1 related asset
+  asset 82491c23fb176c31faad.png 79.4 KiB [emitted] [immutable] [from: ../backend/src/assets/diamante.png] (auxiliary name: index)
+assets by path *.html 179 KiB
+  asset demo-animaciones.html 13.1 KiB [emitted]
+  asset ventas.html 10.6 KiB [emitted]
+  asset auditoria.html 8.71 KiB [emitted]
+  asset machineSessionById.html 7.2 KiB [emitted]
+  asset auditoriaAdmin.html 7.03 KiB [emitted]
+  + 52 assets
+asset styles.css 220 KiB [emitted]
+runtime modules 54 KiB 26 modules
+orphan modules 563 KiB [orphan] 12 modules
+modules by path ./ 4.4 MiB (javascript) 211 KiB (css/mini-extract)
+  modules by path ./node_modules/ 3.4 MiB 377 modules
+  modules by path ./*.js 1020 KiB 121 modules
+  modules by path ./*.css 703 bytes (javascript) 211 KiB (css/mini-extract)
+    ./styles.css 703 bytes [built] [code generated]
+    css ./node_modules/css-loader/dist/cjs.js!./styles.css 211 KiB [built] [code generated]
+modules by path ../backend/ 55.2 KiB (javascript) 79.4 KiB (asset)
+  modules by path ../backend/node_modules/core-js/internals/*.js 41 KiB 70 modules
+  modules by path ../backend/src/ 13.2 KiB (javascript) 79.4 KiB (asset)
+    modules by path ../backend/src/utils/*.js 12.2 KiB 3 modules
+    + 2 modules
+  ../backend/node_modules/core-js/modules/es.array.includes.js 1.02 KiB [built] [code generated]
+webpack 5.112.0 compiled successfully in 3597 ms
+assets by status 6.31 MiB [cached] 73 assets
+assets by path . 399 KiB
+  asset styles.css 220 KiB [emitted]
+  asset demo-animaciones.html 13.1 KiB [emitted]
+  asset ventas.html 10.6 KiB [emitted]
+  asset auditoria.html 8.71 KiB [emitted]
+  asset machineSessionById.html 7.2 KiB [emitted]
+  asset auditoriaAdmin.html 7.03 KiB [emitted]
+  asset saludSala.html 6.69 KiB [emitted]
+  asset rules.html 5.6 KiB [emitted]
+  asset registro.html 5.38 KiB [emitted]
+  asset clients.html 5.27 KiB [emitted]
+  asset reporteClienteMaquinas.html 4.59 KiB [emitted]
+  asset machineSessions.html 4.52 KiB [emitted]
+  + 46 assets
+cached modules 4.47 MiB (javascript) 211 KiB (css/mini-extract) 79.4 KiB (asset) 40.2 KiB (runtime) [cached] 603 modules
+webpack 5.112.0 compiled successfully in 138 ms
+assets by status 6.31 MiB [cached] 73 assets
+assets by path . 399 KiB
+  asset styles.css 220 KiB [emitted]
+  asset demo-animaciones.html 13.1 KiB [emitted]
+  asset ventas.html 10.6 KiB [emitted]
+  asset auditoria.html 8.71 KiB [emitted]
+  asset machineSessionById.html 7.2 KiB [emitted]
+  asset auditoriaAdmin.html 7.03 KiB [emitted]
+  asset saludSala.html 6.69 KiB [emitted]
+  asset rules.html 5.6 KiB [emitted]
+  asset registro.html 5.38 KiB [emitted]
+  asset clients.html 5.27 KiB [emitted]
+  asset reporteClienteMaquinas.html 4.59 KiB [emitted]
+  asset machineSessions.html 4.52 KiB [emitted]
+  + 46 assets
+cached modules 4.47 MiB (javascript) 211 KiB (css/mini-extract) 79.4 KiB (asset) 40.2 KiB (runtime) [cached] 603 modules
+webpack 5.112.0 compiled successfully in 81 ms
+POST /gateway/provisioning/status 401 0.446 ms - 108
+POST /gateway/provisioning/status 401 0.313 ms - 108
+POST /gateway/provisioning/status 401 0.403 ms - 108
+POST /gateway/provisioning/status 401 0.272 ms - 108
+POST /gateway/provisioning/status 401 0.274 ms - 108
+POST /gateway/provisioning/status 401 0.439 ms - 108
+GET /api/health 200 0.583 ms - 29
+POST /gateway/provisioning/status 401 0.340 ms - 108
+POST /gateway/provisioning/status 401 0.275 ms - 108
+POST /gateway/provisioning/status 401 0.266 ms - 108
+POST /gateway/provisioning/status 401 0.207 ms - 108
+POST /gateway/provisioning/status 401 0.385 ms - 108
+POST /gateway/provisioning/status 401 0.277 ms - 108
+POST /gateway/provisioning/status 401 0.232 ms - 108
+POST /gateway/provisioning/status 401 0.518 ms - 108
+POST /gateway/provisioning/status 401 0.345 ms - 108
+POST /gateway/provisioning/status 401 0.343 ms - 108
+GET /api/health 200 0.425 ms - 29
+POST /gateway/provisioning/status 401 0.294 ms - 108
+POST /gateway/provisioning/status 401 0.256 ms - 108
+POST /gateway/provisioning/status 401 0.233 ms - 108
+POST /gateway/provisioning/status 401 0.265 ms - 108
+POST /gateway/provisioning/status 401 0.213 ms - 108
+POST /gateway/provisioning/status 401 0.290 ms - 108
+POST /gateway/provisioning/status 401 0.211 ms - 108
+POST /gateway/provisioning/status 401 0.265 ms - 108
+POST /gateway/provisioning/status 401 0.279 ms - 108
+POST /gateway/provisioning/status 401 0.253 ms - 108
+POST /gateway/provisioning/status 401 0.282 ms - 108
+assets by status 5.98 MiB [cached] 67 assets
+assets by path . 744 KiB
+  assets by path *.html 179 KiB
+    asset demo-animaciones.html 13.1 KiB [emitted]
+    asset ventas.html 10.6 KiB [emitted]
+    asset auditoria.html 8.71 KiB [emitted]
+    asset machineSessionById.html 7.2 KiB [emitted]
+    + 53 assets
+  assets by info 344 KiB [immutable]
+    assets by path assets/ 336 KiB 6 assets
+    assets by info 8.13 KiB [hmr]
+      asset runtime.9e5dadcc8e85677af474.hot-update.js 3.43 KiB [emitted] [immutable] [hmr] (name: runtime) 1 related asset
+      + 5 assets
+  asset styles.css 220 KiB [emitted]
+cached modules 4.47 MiB (javascript) 79.4 KiB (asset) 13.8 KiB (runtime) [cached] 593 modules
+runtime modules 40.2 KiB 18 modules
+orphan modules 542 KiB [orphan] 1 module
+cacheable modules 703 bytes (javascript) 212 KiB (css/mini-extract)
+  ./styles.css 703 bytes [built] [code generated]
+  css ./node_modules/css-loader/dist/cjs.js!./styles.css 212 KiB [built] [code generated]
+webpack 5.112.0 compiled successfully in 222 ms
+POST /gateway/provisioning/status 401 0.306 ms - 108
+POST /gateway/provisioning/status 401 0.267 ms - 108
+GET /api/health 200 0.490 ms - 29
+POST /gateway/provisioning/status 401 0.373 ms - 108
+POST /gateway/provisioning/status 401 0.267 ms - 108
+POST /gateway/provisioning/status 401 0.766 ms - 108
+POST /gateway/provisioning/status 401 0.304 ms - 108
+POST /gateway/provisioning/status 401 0.246 ms - 108
+POST /gateway/provisioning/status 401 0.346 ms - 108
+POST /gateway/provisioning/status 401 0.237 ms - 108
+POST /gateway/provisioning/status 401 0.318 ms - 108
+GET /api/health 200 0.523 ms - 29
+POST /gateway/provisioning/status 401 0.237 ms - 108
+POST /gateway/provisioning/status 401 0.245 ms - 108
+POST /gateway/provisioning/status 401 0.622 ms - 108
+POST /gateway/provisioning/status 401 0.499 ms - 108
+POST /gateway/provisioning/status 401 0.644 ms - 108
+POST /gateway/provisioning/status 401 0.402 ms - 108
+POST /gateway/provisioning/status 401 0.242 ms - 108
+POST /gateway/provisioning/status 401 0.290 ms - 108
+POST /gateway/provisioning/status 401 0.290 ms - 108
+POST /gateway/provisioning/status 401 1.111 ms - 108
+POST /gateway/provisioning/status 401 0.490 ms - 108
+POST /gateway/provisioning/status 401 0.400 ms - 108
+POST /gateway/provisioning/status 401 0.396 ms - 108
+POST /gateway/provisioning/status 401 0.792 ms - 108
+POST /gateway/provisioning/status 401 0.260 ms - 108
+POST /gateway/provisioning/status 401 0.264 ms - 108
+POST /gateway/provisioning/status 401 0.877 ms - 108
+POST /gateway/provisioning/status 401 0.246 ms - 108
+POST /gateway/provisioning/status 401 0.786 ms - 108
+POST /gateway/provisioning/status 401 0.478 ms - 108
+POST /gateway/provisioning/status 401 0.539 ms - 108
+POST /gateway/provisioning/status 401 0.432 ms - 108
+POST /gateway/provisioning/status 401 0.414 ms - 108
+POST /gateway/provisioning/status 401 0.438 ms - 108
+POST /gateway/provisioning/status 401 0.264 ms - 108
+POST /gateway/provisioning/status 401 0.366 ms - 108
+POST /gateway/provisioning/status 401 0.339 ms - 108

@@ -130,6 +130,10 @@ const kpisHeader = [
         field: "dolares",
     },
     {
+        text: "Reposición de tarjeta",
+        field: "reposicion_tarjeta",
+    },
+    {
         text: "Promoción otorgada",
         field: "promocion",
     },
@@ -241,6 +245,7 @@ const renderKpisData = (data) => {
             currency.format(item.efectivo),
             currency.format(item.tarjeta),
             currency.format(item.dolares),
+            currency.format(item.reposicion_tarjeta ?? 0),
             currency.format(item.promocion),
             currency.format(item.pago),
             currency.format(item.pago_balance),

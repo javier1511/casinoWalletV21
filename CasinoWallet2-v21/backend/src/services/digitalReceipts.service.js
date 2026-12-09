@@ -3,9 +3,16 @@ import db from "../database/db.js";
 import reportDatabase from "../audit/auditReportContext.js";
 import { hasRole, ROLES } from "../config/roles.js";
 import { getSaleDeposit } from "../repositories/saleDeposit.repository.js";
+import { getWithdrawal } from "./withdrawalAccounting.service.js";
+import { getSaleWageringDeposit } from "./balanceWagering.service.js";
+import { mergeReceiptWagering } from "../repositories/balanceWagering.repository.js";
+import { mergeReceiptWithdrawal } from "../utils/receiptPaper.js";
+import { getSaleFiscalSnapshot } from "../fiscal/fiscalLedger.service.js";
+import { getActiveReceiptPresentations } from "../receipts/receiptTemplates.service.js";
+import { receiptForPresentationTarget, receiptPresentationKind } from "../utils/receiptPresentation.js";
 
 // Se conserva la fotografía de la venta registrada, no los valores del formulario.
-export function createReceipt(saleId) {
+export function createReceipt(saleId, { capturePresentation = false } = {}) {
     const existing = db
         .prepare(
             `
@@ -19,7 +26,7 @@ export function createReceipt(saleId) {
         )
         .get(saleId);
     if (existing) {
-        return JSON.parse(existing.snapshot_json);
+        return receiptForPresentationTarget(JSON.parse(existing.snapshot_json), "A");
     }
     const sale = db
         .prepare(
@@ -71,11 +78,24 @@ export function createReceipt(saleId) {
         notice: "Comprobante interno de operación. No es un CFDI ni una orden de pago.",
     };
     const deposit = getSaleDeposit(saleId);
+    const withdrawal = getWithdrawal(saleId);
+    const fiscal = getSaleFiscalSnapshot(saleId);
+    if (fiscal) {
+        receipt.fiscal = fiscal;
+        receipt.notice = "Comprobante interno de operación. No sustituye un CFDI ni constituye constancia fiscal.";
+    }
+    if (withdrawal) {
+        receipt.withdrawal = fiscal?.withdrawal
+            ? { ...withdrawal, fiscal: fiscal.withdrawal }
+            : withdrawal;
+    }
+    const wagering = getSaleWageringDeposit(saleId);
+    if (wagering) receipt.wagering = wagering;
     const replacementFee = Number(sale.reposicion_tarjeta) || 0;
     if (replacementFee > 0) {
         receipt.amounts.reposicion_tarjeta = replacementFee;
     }
-    if (deposit || replacementFee > 0) {
+    if (deposit || withdrawal || replacementFee > 0) {
         receipt.cashierSessionId = sale.cashier_session_id;
         receipt.cashierOpeningTime = sale.cashier_opening_time ?? null;
         receipt.transactionDate = sale.fecha_real;
@@ -84,6 +104,7 @@ export function createReceipt(saleId) {
             sale.card_uid?.length > 4 ? sale.card_uid.slice(-4) : null;
     }
     if (deposit) {
+        const structured = Boolean(deposit.commercialPolicyId != null || deposit.fiscalProfileId != null);
         receipt.deposit = {
             gross: deposit.grossCents / 100,
             base: deposit.baseCents / 100,
@@ -91,7 +112,19 @@ export function createReceipt(saleId) {
             custody: deposit.custodyCents / 100,
             credited: deposit.creditedCents / 100,
             ...(deposit.playOnlyCents != null ? { playOnly: deposit.playOnlyCents / 100 } : {}),
+            ...(structured || deposit.fiscalWithheldCents > 0 ? { fiscalWithheld: deposit.fiscalWithheldCents / 100 } : {}),
+            ...(structured ? { structured: true } : {}),
+            ...(deposit.commercialPolicy ? { commercialPolicy: deposit.commercialPolicy } : {}),
+            ...(deposit.fiscalProfile ? { fiscalProfile: deposit.fiscalProfile } : {}),
         };
+    }
+    // Únicamente la transacción de una venta nueva puede capturar plantillas.
+    // Al reconstruir un comprobante anterior nunca se aplican diseños vigentes
+    // hoy. Las dos fotografías se toman del mismo commit que todos los importes.
+    const kind = capturePresentation ? receiptPresentationKind(receipt) : null;
+    if (kind) {
+        const presentations = getActiveReceiptPresentations(kind, db);
+        if (presentations.A || presentations.B) receipt.presentations = presentations;
     }
     db.prepare(
         `
@@ -101,7 +134,7 @@ export function createReceipt(saleId) {
             (?, ?, ?, ?)
         `,
     ).run(saleId, folio, JSON.stringify(receipt), new Date().toISOString());
-    return receipt;
+    return receiptForPresentationTarget(receipt, "A");
 }
 export function saleRequestIdentity(req) {
     const key = req.get?.("idempotency-key");
@@ -180,15 +213,10 @@ export function visibleReceipt(user, saleId) {
     const sale = db
         .prepare(
             `
-        SELECT
-            id,
-            user_id,
-            status,
-            card_uid
-        FROM
-            sales
-        WHERE
-            id = ?
+        SELECT s.id, s.user_id, s.status, s.card_uid, s.cashier_session_id,
+            s.fecha_real, s.hora_real, c.opening_time AS cashier_opening_time
+        FROM sales s LEFT JOIN cashier_sessions c ON c.id = s.cashier_session_id
+        WHERE s.id = ?
         `,
         )
         .get(Number(saleId));
@@ -215,8 +243,15 @@ export function visibleReceipt(user, saleId) {
     const receipt = row
         ? JSON.parse(row.snapshot_json)
         : createReceipt(sale.id);
+    const withdrawal = mergeReceiptWithdrawal(receipt.withdrawal, getWithdrawal(sale.id));
+    const wagering = mergeReceiptWagering(receipt.wagering, getSaleWageringDeposit(sale.id));
     return {
-        ...receipt,
+        ...receiptForPresentationTarget(receipt, "A"),
+        ...(wagering ? { wagering } : {}),
+        ...(withdrawal ? { withdrawal, cashierSessionId: receipt.cashierSessionId ?? sale.cashier_session_id,
+            cashierOpeningTime: receipt.cashierOpeningTime ?? sale.cashier_opening_time,
+            transactionDate: receipt.transactionDate ?? sale.fecha_real,
+            transactionTime: receipt.transactionTime ?? sale.hora_real } : {}),
         cardUid: sale.card_uid,
         currentStatus: sale.status,
     };

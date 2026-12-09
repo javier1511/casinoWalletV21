@@ -70,6 +70,16 @@
     "file": "src/routes/ocr.routes.js"
   },
   {
+    "method": "POST",
+    "path": "/ocr/sessions",
+    "file": "src/routes/ocr.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/ocr/sessions/:sessionId/result",
+    "file": "src/routes/ocr.routes.js"
+  },
+  {
     "method": "GET",
     "path": "/rfid/:card_uid",
     "file": "src/routes/rfid.routes.js"
@@ -267,6 +277,26 @@
   {
     "method": "GET",
     "path": "/gateway/:id",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/gateway/:id/installation",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/gateway/:id/installation/probe",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/gateway/:id/reprovision/credentials",
+    "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/gateway/:id/reprovision/ssh",
     "file": "src/gateway/gateway.routes.js"
   },
   {
@@ -713,5 +743,125 @@
     "method": "GET",
     "path": "/gateway/player-display",
     "file": "src/gateway/gateway.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/receipt-templates",
+    "file": "src/receipts/receiptTemplates.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/receipt-templates/history",
+    "file": "src/receipts/receiptTemplates.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/receipt-templates/:id",
+    "file": "src/receipts/receiptTemplates.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/receipt-templates",
+    "file": "src/receipts/receiptTemplates.routes.js"
+  },
+  {
+    "method": "PUT",
+    "path": "/receipt-templates/:id",
+    "file": "src/receipts/receiptTemplates.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/receipt-templates/:id/activate",
+    "file": "src/receipts/receiptTemplates.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/receipt-templates/:id/archive",
+    "file": "src/receipts/receiptTemplates.routes.js"
+  },
+  {
+    "method": "DELETE",
+    "path": "/receipt-templates/:id",
+    "file": "src/receipts/receiptTemplates.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/receipt-templates/preview",
+    "file": "src/receipts/receiptTemplates.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/receipt-templates/preview/pdf",
+    "file": "src/receipts/receiptTemplates.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/sms/status",
+    "file": "src/routes/sms.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/sms/balance",
+    "file": "src/routes/sms.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/sms/send",
+    "file": "src/routes/sms.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/sms/messages/:id/send",
+    "file": "src/routes/sms.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/users",
+    "file": "src/routes/users.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/users/:id",
+    "file": "src/routes/users.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/users",
+    "file": "src/routes/users.routes.js"
+  },
+  {
+    "method": "PUT",
+    "path": "/users/:id",
+    "file": "src/routes/users.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/users/:id/password",
+    "file": "src/routes/users.routes.js"
+  },
+  {
+    "method": "PATCH",
+    "path": "/users/:id/status",
+    "file": "src/routes/users.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/users/:id/revoke-sessions",
+    "file": "src/routes/users.routes.js"
+  },
+  {
+    "method": "GET",
+    "path": "/permissions",
+    "file": "src/routes/permissions.routes.js"
+  },
+  {
+    "method": "PUT",
+    "path": "/permissions/:role",
+    "file": "src/routes/permissions.routes.js"
+  },
+  {
+    "method": "POST",
+    "path": "/permissions/reset",
+    "file": "src/routes/permissions.routes.js"
   }
 ]

@@ -163,6 +163,10 @@ class RecoveryPanel {
         this.batchTotal = 0;
         this.filters = {};
         renderMenu(document.querySelector(".menu-container"));
+        const compLink = document.querySelector('a[href="./reporteCompensacionesSas.html"]');
+        if (compLink && sessionUser()?.role !== "admin") {
+            compLink.closest("p")?.setAttribute("hidden", "hidden");
+        }
         for (const [key, id, label, type] of [
             ["sessionId", "session", "ID sesión", "number"],
             ["machineId", "machine", "ID máquina", "number"],

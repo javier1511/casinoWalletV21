@@ -109,7 +109,7 @@ loginButton.addEventListener("click", async (e) => {
         localStorage.setItem("role", data.user.role);
         localStorage.setItem("userId", data.user.id);
         localStorage.setItem("username", data.user.username);
-        window.location.href = homeForRole(data.user.role);
+        window.location.href = homeForRole(data.user.role, data.permissions);
     } catch (error) {
         console.error(error);
         loginAlertModal.open(error.message);

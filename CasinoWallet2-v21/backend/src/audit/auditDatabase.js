@@ -1,21 +1,20 @@
-import fs from "node:fs";
 import { randomUUID } from "node:crypto";
 import production from "../database/db.js";
 import { SCHEMA_VERSION } from "../database/initializeDatabase.js";
 import { auditError, openSnapshot, snapshotStatus } from "./auditSnapshot.js";
 import { publishReportProjection, stageReportProjection } from "./auditReportProjection.js";
 
-const archiveSchema = fs.readFileSync(new URL("./auditArchive.sql", import.meta.url), "utf8");
-
 export function hasAuditArchive() {
-    return Boolean(production.prepare(`
-        SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'audit_publication_queue'
-    `).get());
+    return production.prepare(`
+        SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN (
+            'audit_exclusion_batches','audit_exclusion_items','audit_exclusion_events','audit_publication_queue'
+        )
+    `).pluck().get() === 4;
 }
 
-export function initializeAuditArchive() {
+export function assertAuditArchive() {
     if (!hasAuditArchive()) {
-        production.transaction(() => production.exec(archiveSchema)).immediate();
+        throw auditError(503, "AUDIT_ARCHIVE_SCHEMA_UNAVAILABLE", "La base A no tiene el esquema de auditoría requerido.");
     }
 }
 

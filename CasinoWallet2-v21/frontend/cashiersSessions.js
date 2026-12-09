@@ -53,6 +53,7 @@ const sessionChangesModalInputValue = document.querySelector(
     "#sessionChangesModalInput",
 );
 sessionChangesModalInputValue.value = "open";
+sessionChangesModalClass.inputContainer.hidden = true;
 const cashierSessionsAlertModal = new Modal();
 let activeBusinessDay = null;
 const fetchFechaOperativa = async () => {
@@ -129,7 +130,8 @@ changesModalButton.addEventListener("click", async (e) => {
             cashierSessionsAlertModal.open(data.message);
             return;
         }
-        cashierSessionsAlertModal.open("Sesion abierta exitosamente");
+        sessionChangesModalClass.close();
+        cashierSessionsAlertModal.open("Sesión abierta exitosamente");
         await openSessions();
         await closedSessions();
         await cashierBalance();
@@ -174,7 +176,7 @@ closeSessionButton.addEventListener("click", async (e) => {
             cashierSessionsAlertModal.open(data.message);
             return;
         }
-        cashierSessionsAlertModal.open("Sesion cerrada exitosamente");
+        cashierSessionsAlertModal.open("Sesión cerrada exitosamente");
         await openSessions();
         await closedSessions();
         await cashierBalance();
@@ -235,7 +237,7 @@ const sessionSearchInput = document.querySelector("#starDate");
 const searchSessionsValidator = () => {
     const errors = [];
     if (sessionSearchInput.value === "") {
-        errors.push("La fecha no puede ir vacia");
+        errors.push("La fecha no puede ir vacía");
     }
     return errors;
 };
@@ -296,6 +298,7 @@ const openSessions = async () => {
         const data = await response.json();
         if (!response.ok) {
             cashierSessionsAlertModal.open(data.message);
+            return;
         }
         renderOpenSessions(data);
     } catch (error) {
@@ -310,7 +313,7 @@ const openSessionCardContainer = document.querySelector(
 const renderOpenSessions = (data) => {
     openSessionCardContainer.innerHTML = `
           <h3 class="dias__card-title">Sesiones abiertas</h3>
-        <p class="dias__card-value">${data.openSessions}</p>
+        <p class="dias__card-value">${escapeReportText(data.openSessions ?? "")}</p>
     `;
 };
 const closedSessions = async () => {
@@ -339,7 +342,7 @@ const closedSessionCardContainer = document.querySelector(
 const renderClosedSessions = (data) => {
     closedSessionCardContainer.innerHTML = `
       <h3 class="dias__card-title">Sesiones cerradas</h3>
-        <p class="dias__card-value">${data.closedSessions}</p>
+        <p class="dias__card-value">${escapeReportText(data.closedSessions ?? "")}</p>
     `;
 };
 const cashierBalance = async () => {
@@ -386,19 +389,19 @@ const reposicionSessionCardContainer = document.querySelector(
 const renderCashBalance = (data) => {
     enCajaSessionCardContainer.innerHTML = `
        <h3 class="dias__card-title">En caja</h3>
-        <p class="dias__card-value">${data.enCaja}</p>
+        <p class="dias__card-value">${escapeReportText(data.enCaja ?? "")}</p>
     `;
     fondoSessionCardContainer.innerHTML = `
        <h3 class="dias__card-title">Fondo</h3>
-        <p class="dias__card-value">${data.fondo}</p>
+        <p class="dias__card-value">${escapeReportText(data.fondo ?? "")}</p>
     `;
     tarjetaSessionCardContainer.innerHTML = `
        <h3 class="dias__card-title">Tarjetas</h3>
-        <p class="dias__card-value">${data.tarjeta}</p>
+        <p class="dias__card-value">${escapeReportText(data.tarjeta ?? "")}</p>
     `;
     dolaresSessionCardContainer.innerHTML = `
-       <h3 class="dias__card-title">Dolares</h3>
-        <p class="dias__card-value">${data.dolares}</p>
+       <h3 class="dias__card-title">Dólares</h3>
+        <p class="dias__card-value">${escapeReportText(data.dolares ?? "")}</p>
     `;
     reposicionSessionCardContainer.innerHTML = `
        <h3 class="dias__card-title">Reposición de tarjeta</h3>
@@ -406,10 +409,10 @@ const renderCashBalance = (data) => {
     `;
     efectivoSessionCardContainer.innerHTML = `
        <h3 class="dias__card-title">Efectivo</h3>
-        <p class="dias__card-value">${data.efectivo}</p>
+        <p class="dias__card-value">${escapeReportText(data.efectivo ?? "")}</p>
     `;
     netwinSessionCardContainer.innerHTML = `
        <h3 class="dias__card-title">Netwin</h3>
-        <p class="dias__card-value">${data.netwin}</p>
+        <p class="dias__card-value">${escapeReportText(data.netwin ?? "")}</p>
     `;
 };

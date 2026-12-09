@@ -1,5 +1,5 @@
 import db from "../database/db.js";
-import { gatewayProvisioningStatus, restoreGatewayProvisioning } from "./gatewayProvisioning.service.js";
+import { gatewayProvisioningStatus, restoreGatewayProvisioning, recordGatewayAftDiagnostic } from "./gatewayProvisioning.service.js";
 import { machineConfigurationStatus, gatewayWithMachineConfiguration } from "./gatewayMachineConfiguration.service.js";
 import { saveMachineTelemetry } from "../operations/telemetry.service.js";
 import gatewayRepository from "./gateway.repository.js";
@@ -284,11 +284,9 @@ const updateGatewayMachineStatus = (id, payload, userId = null) => {
     if (!allowedStatuses.includes(machineStatus)) {
         throw new Error("Estado de máquina inválido");
     }
-    machineRepository.updateConfiguration({
+    machineRepository.updateAdministrativeStatus({
         id: machine.id,
-        configuration: {
-            status: machineStatus,
-        },
+        status: machineStatus,
     });
     if (machine.status !== machineStatus) {
         gatewayEventsService.createGatewayEvent({
@@ -402,6 +400,7 @@ const heartbeatGateway = ({
 
     if (machine && sas) {
         saveMachineTelemetry(machine.id, sas);
+        recordGatewayAftDiagnostic(gateway.id, sas);
         machineRepository.updateSasStatus({
             id: machine.id,
             sas_online: sas.online === true,

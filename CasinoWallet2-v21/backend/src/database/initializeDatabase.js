@@ -1,151 +1,53 @@
-import fs from "node:fs";
 import { randomUUID } from "node:crypto";
+import { readSchema, readAuditSchema, schemaRevision } from "./schemaDefinition.js";
+import { migrateV20, needsV20Migration } from "./migrations/v20.js";
+
 export const SCHEMA_VERSION = 20;
+const schemaFamily = `CasinoWallet2/v${SCHEMA_VERSION}`;
 
-const createSaleDepositBreakdown = (database) => {
-    const schema = fs.readFileSync(
-        new URL("./saleDepositBreakdown.sql", import.meta.url),
-        "utf8",
-    );
-    database.exec(schema);
-};
-
-const createGatewayProvisioning = (database) => {
-    database.exec(fs.readFileSync(new URL("./gatewayProvisioning.sql", import.meta.url), "utf8"));
-    if (!database.pragma("table_info(gateway_provisioning)").some(({name})=>name==="recalibration_requested_at")) {
-        database.exec("ALTER TABLE gateway_provisioning ADD COLUMN recalibration_requested_at INTEGER");
-    }
-};
-
-const hasCardReplacementAmount = (database) => {
-    return database.pragma("table_info(sales)").some(({ name }) => name === "reposicion_tarjeta");
-};
-
-const hasDepositColumn = (database, column) => {
-    return database.pragma("table_info(sale_deposit_breakdown)").some(({ name }) => name === column);
-};
-
-/* Crea tablas, índices y disparadores en UNA transacción sobre una base vacía.
-   Una base existente de otra versión se rechaza antes de cualquier escritura.
-   Las bases v20 anteriores incorporan el desglose y la reposición sin recalcular ventas. */
+/* Una instalación nueva ejecuta exclusivamente el esquema definitivo.
+   Las bases anteriores de la misma familia reciben su compatibilidad histórica. */
 export const initializeDatabase = (database) => {
-    const version = database.pragma("user_version", {
-        simple: true,
-    });
-    const objectCount = database
-        .prepare(
-            `
-        SELECT
-            COUNT(*) AS total
-        FROM
-            sqlite_master
-        WHERE
-            name NOT LIKE 'sqlite_%'
-        `,
-        )
-        .get().total;
+    const schema = readSchema();
+    const revision = schemaRevision(schema);
+    const auditRevision = schemaRevision(readAuditSchema());
+    const version = database.pragma("user_version", { simple: true });
+    const objectCount = database.prepare(`
+        SELECT COUNT(*) AS total
+        FROM sqlite_master
+        WHERE name NOT LIKE 'sqlite_%'
+    `).get().total;
+
     if (objectCount > 0 || version !== 0) {
         if (version !== SCHEMA_VERSION) {
-            throw new Error(
-                "BASE_ANTERIOR_NO_COMPATIBLE: v20 necesita una base nueva. Ejecuta npm run setup:database. La base anterior no fue migrada.",
-            );
+            throw new Error(`BASE_ANTERIOR_NO_COMPATIBLE: v${SCHEMA_VERSION} necesita una base nueva. Ejecuta npm run setup:database. La base anterior no fue migrada.`);
         }
-        const signature = database
-            .prepare(
-                `
-        SELECT
-            value
-        FROM
-            security_metadata
-        WHERE
-            key = 'schema_family'
-        `,
-            )
-            .get();
-        if (signature?.value !== "CasinoWallet2/v20") {
-            throw new Error("BASE_V20_NO_RECONOCIDA");
+        const signature = database.prepare("SELECT value FROM security_metadata WHERE key = 'schema_family'").get();
+        if (signature?.value !== schemaFamily) throw new Error("BASE_V20_NO_RECONOCIDA");
+        const installedRevision = database.prepare("SELECT value FROM security_metadata WHERE key = 'schema_revision'").get()?.value;
+        const installedAuditRevision = database.prepare("SELECT value FROM security_metadata WHERE key = 'audit_schema_revision'").get()?.value;
+        if ((installedRevision && installedRevision !== revision) || (installedAuditRevision && installedAuditRevision !== auditRevision)) {
+            throw new Error("BASE_SCHEMA_REQUIERE_NUEVA_PAREJA: El esquema definitivo cambió. Ejecuta npm run setup:demo o prepara una migración explícita de versión.");
         }
-        const depositTable = database.prepare(`
-            SELECT 1
-            FROM sqlite_master
-            WHERE type = 'table' AND name = 'sale_deposit_breakdown'
-        `).get();
-        if (!depositTable || !hasDepositColumn(database, "credited_cents") ||
-            !hasDepositColumn(database, "play_only_cents") || !hasCardReplacementAmount(database)) {
-            database.transaction(() => {
-                if (!depositTable) {
-                    createSaleDepositBreakdown(database);
-                }
-                if (!hasDepositColumn(database, "credited_cents")) {
-                    database.exec(`
-                        ALTER TABLE sale_deposit_breakdown ADD COLUMN credited_cents INTEGER
-                        CHECK (credited_cents = gross_cents - reserve_cents)
-                    `);
-                }
-                if (!hasDepositColumn(database, "play_only_cents")) {
-                    database.exec(`
-                        ALTER TABLE sale_deposit_breakdown ADD COLUMN play_only_cents INTEGER
-                        CHECK (play_only_cents IS NULL OR (
-                            credited_cents IS NOT NULL AND play_only_cents = gross_cents - base_cents
-                        ))
-                    `);
-                }
-                if (!hasCardReplacementAmount(database)) {
-                    database.exec(`
-                        ALTER TABLE sales ADD COLUMN reposicion_tarjeta REAL NOT NULL DEFAULT 0
-                        CHECK (reposicion_tarjeta >= 0)
-                    `);
-                }
-            }).immediate();
+        if (installedRevision === revision && installedAuditRevision === auditRevision && !needsV20Migration(database)) {
+            return;
         }
-        createGatewayProvisioning(database);
+        database.transaction(() => {
+            migrateV20(database);
+            if (!installedRevision) database.prepare("INSERT INTO security_metadata(key, value) VALUES('schema_revision', ?)").run(revision);
+            if (!installedAuditRevision) database.prepare("INSERT INTO security_metadata(key, value) VALUES('audit_schema_revision', ?)").run(auditRevision);
+        }).immediate();
         return;
     }
-    const schema = fs.readFileSync(
-        new URL("./schema.sql", import.meta.url),
-        "utf8",
-    );
-    const activity = fs.readFileSync(
-        new URL("./promotionActivity.sql", import.meta.url),
-        "utf8",
-    );
-    database
-        .transaction(() => {
-            database.exec(schema);
-            database.exec(activity);
-            createSaleDepositBreakdown(database);
-            createGatewayProvisioning(database);
-            database
-                .prepare(
-                    `
-        INSERT INTO
-            security_metadata (key, value)
-        VALUES
-            (?, ?)
-        `,
-                )
-                .run("instance_id", randomUUID());
-            database
-                .prepare(
-                    `
-        INSERT INTO
-            security_metadata (key, value)
-        VALUES
-            (?, ?)
-        `,
-                )
-                .run("schema_family", "CasinoWallet2/v20");
-            database
-                .prepare(
-                    `
-        INSERT INTO
-            promotion_automation_state (id, last_client_id)
-        VALUES
-            (1, 0)
-        `,
-                )
-                .run();
-            database.pragma("user_version = 20");
-        })
-        .immediate();
+
+    database.transaction(() => {
+        database.exec(schema);
+        const metadata = database.prepare("INSERT INTO security_metadata (key, value) VALUES (?, ?)");
+        metadata.run("instance_id", randomUUID());
+        metadata.run("schema_family", schemaFamily);
+        metadata.run("schema_revision", revision);
+        metadata.run("audit_schema_revision", auditRevision);
+        database.prepare("INSERT INTO promotion_automation_state (id, last_client_id) VALUES (1, 0)").run();
+        database.pragma(`user_version = ${SCHEMA_VERSION}`);
+    }).immediate();
 };

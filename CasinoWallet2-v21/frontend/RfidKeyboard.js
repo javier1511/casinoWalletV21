@@ -173,12 +173,14 @@ class RfidKeyboard {
    LIMPIAR
   ===================================================== */
 
-    clear() {
+    clear({ focus = true } = {}) {
         clearTimeout(this.timer);
         this.rawValue = "";
         this.cardUid = null;
         this.input.value = "";
-        this.input.focus();
+        if (focus) {
+            this.input.focus();
+        }
     }
 
     /* =====================================================

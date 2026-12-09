@@ -1,4 +1,4 @@
--- CasinoWallet2 v17. Esquema inicial para una base NUEVA.
+-- CasinoWallet2 v20. Esquema canónico completo para una base NUEVA (A).
 -- No contiene ALTER, conversiones ni importación de datos anteriores.
 -- Los importes del movimiento promocional se guardan en centavos enteros.
 -- automatic_session_closures
@@ -167,7 +167,8 @@ CREATE TABLE clients (
     updated_date TEXT NOT NULL,
     updated_time TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    email TEXT
 );
 
 -- digital_receipts
@@ -968,7 +969,8 @@ CREATE TABLE rules (
     threshold_parameter TEXT,
     threshold_amount REAL,
     created_by INTEGER REFERENCES users (id),
-    created_business_date TEXT
+    created_business_date TEXT,
+    campaign_managed INTEGER NOT NULL DEFAULT 0 CHECK (campaign_managed IN (0, 1))
 );
 
 -- sale_requests
@@ -1089,6 +1091,68 @@ CREATE TABLE security_events (
 
 -- security_metadata
 CREATE TABLE security_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+
+-- Alertas de operación de sala. Cada episodio conserva su evidencia inicial
+-- y un historial de atención/resolución; nunca modifica movimientos de dinero.
+CREATE TABLE room_alerts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    condition_key TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'condition' CHECK (kind IN ('condition', 'event')),
+    machine_id INTEGER REFERENCES machines(id) ON DELETE SET NULL,
+    machine_name TEXT,
+    zone TEXT,
+    code TEXT NOT NULL,
+    severity TEXT NOT NULL CHECK (severity IN ('critical', 'high', 'medium', 'info')),
+    message TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('open', 'attended', 'resolved')),
+    first_detected_at TEXT NOT NULL,
+    last_detected_at TEXT NOT NULL,
+    details_json TEXT NOT NULL CHECK (json_valid(details_json) AND json_type(details_json) = 'object'),
+    attended_by_user_id INTEGER REFERENCES users(id),
+    attended_by TEXT,
+    attended_at TEXT,
+    note TEXT,
+    resolved_at TEXT,
+    CHECK (last_detected_at >= first_detected_at),
+    CHECK ((status = 'resolved') = (resolved_at IS NOT NULL)),
+    CHECK (status <> 'open' OR attended_at IS NULL),
+    CHECK (status <> 'attended' OR attended_at IS NOT NULL),
+    CHECK (kind <> 'event' OR status <> 'resolved'),
+    CHECK ((attended_by_user_id IS NULL AND attended_by IS NULL AND attended_at IS NULL AND note IS NULL)
+        OR (attended_by_user_id IS NOT NULL AND attended_by IS NOT NULL AND attended_at IS NOT NULL AND note IS NOT NULL))
+) STRICT;
+
+CREATE UNIQUE INDEX room_alerts_active_condition ON room_alerts(condition_key)
+    WHERE status IN ('open', 'attended');
+CREATE INDEX room_alerts_status_date ON room_alerts(status, last_detected_at);
+CREATE INDEX room_alerts_machine_status ON room_alerts(machine_id, status);
+CREATE INDEX room_alerts_kind_status ON room_alerts(kind, status);
+CREATE INDEX room_alert_security_events_created ON security_events(event_type, created_at);
+
+CREATE TABLE room_alert_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    alert_id INTEGER NOT NULL REFERENCES room_alerts(id),
+    event_type TEXT NOT NULL CHECK (event_type IN ('detected', 'attended', 'resolved')),
+    actor_user_id INTEGER REFERENCES users(id),
+    created_at TEXT NOT NULL,
+    details_json TEXT NOT NULL CHECK (json_valid(details_json) AND json_type(details_json) = 'object'),
+    note TEXT,
+    CHECK ((event_type = 'attended') = (actor_user_id IS NOT NULL)),
+    CHECK ((event_type = 'attended') = (note IS NOT NULL)),
+    UNIQUE (alert_id, event_type)
+) STRICT;
+CREATE INDEX room_alert_events_by_alert ON room_alert_events(alert_id, id);
+CREATE TRIGGER room_alert_events_no_update BEFORE UPDATE ON room_alert_events BEGIN
+    SELECT RAISE(ABORT, 'ROOM_ALERT_EVENT_IMMUTABLE');
+END;
+CREATE TRIGGER room_alert_events_no_delete BEFORE DELETE ON room_alert_events BEGIN
+    SELECT RAISE(ABORT, 'ROOM_ALERT_EVENT_IMMUTABLE');
+END;
+
+CREATE TABLE room_alert_scan_state (
+    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+    scanned_at TEXT NOT NULL
+) STRICT;
 
 -- session_cashout_snapshots
 CREATE TABLE session_cashout_snapshots (
@@ -1282,6 +1346,760 @@ CREATE TABLE web_sessions (
     revoked_at INTEGER
 );
 
+-- =========================================================
+-- Caja, depósitos, wagering y liquidaciones fiscales
+-- =========================================================
+-- Los comprobantes guardan los importes en centavos y el origen fiscal confirmado.
+-- El fondo de caja se conserva separado de las ventas de los clientes.
+-- sale_deposit_breakdown
+CREATE TABLE sale_deposit_breakdown (
+    sale_id INTEGER PRIMARY KEY REFERENCES sales (id) ON DELETE RESTRICT,
+    gross_cents INTEGER NOT NULL CHECK (gross_cents > 0),
+    base_cents INTEGER NOT NULL CHECK (base_cents BETWEEN 0 AND gross_cents),
+    reserve_cents INTEGER NOT NULL CHECK (reserve_cents BETWEEN 0 AND base_cents),
+    custody_cents INTEGER NOT NULL CHECK (custody_cents = base_cents - reserve_cents),
+    credited_cents INTEGER CHECK (credited_cents = gross_cents - reserve_cents - fiscal_withheld_cents),
+    play_only_cents INTEGER CHECK ( play_only_cents IS NULL OR ( credited_cents IS NOT NULL AND play_only_cents = gross_cents - base_cents ) ),
+    fiscal_withheld_cents INTEGER NOT NULL DEFAULT 0 CHECK (fiscal_withheld_cents >= 0 AND reserve_cents + fiscal_withheld_cents <= gross_cents),
+    fiscal_profile_id INTEGER REFERENCES fiscal_profiles (id) ON DELETE RESTRICT,
+    commercial_policy_id INTEGER REFERENCES commercial_deposit_policies (id) ON DELETE RESTRICT,
+    commercial_policy_version INTEGER CHECK (commercial_policy_version IS NULL OR commercial_policy_version >= 1)
+) STRICT;
+
+-- balance_wagering_rules
+CREATE TABLE balance_wagering_rules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+    multiplier_tenths INTEGER NOT NULL CHECK (multiplier_tenths BETWEEN 5 AND 30),
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    sales_cutoff_id INTEGER CHECK (sales_cutoff_id IS NULL OR sales_cutoff_id >= 0),
+    session_event_cutoff_id INTEGER CHECK (session_event_cutoff_id IS NULL OR session_event_cutoff_id >= 0),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+) STRICT;
+
+-- sale_balance_wagering
+CREATE TABLE sale_balance_wagering (
+    sale_id INTEGER PRIMARY KEY REFERENCES sales(id),
+    rule_id INTEGER NOT NULL REFERENCES balance_wagering_rules(id),
+    required_cents INTEGER NOT NULL CHECK (required_cents >= 0),
+    reset_cycle INTEGER NOT NULL CHECK (reset_cycle IN (0, 1)),
+    basis_cents INTEGER CHECK (basis_cents IS NULL OR basis_cents >= 0)
+) STRICT;
+
+-- sale_withdrawal_breakdown
+CREATE TABLE sale_withdrawal_breakdown (
+    sale_id INTEGER PRIMARY KEY REFERENCES sales(id),
+    full_withdrawal INTEGER NOT NULL CHECK (full_withdrawal IN (0, 1)),
+    gross_cents INTEGER NOT NULL CHECK (gross_cents > 0),
+    refund_cents INTEGER NOT NULL CHECK (refund_cents >= 0),
+    prize_cents INTEGER NOT NULL CHECK (prize_cents >= 0),
+    federal_cents INTEGER NOT NULL CHECK (federal_cents >= 0),
+    state_cents INTEGER NOT NULL CHECK (state_cents >= 0),
+    unclassified_cents INTEGER NOT NULL CHECK (unclassified_cents >= 0),
+    origin_gross_cents INTEGER CHECK (origin_gross_cents IS NULL OR origin_gross_cents >= 0),
+    origin_redeemable_cents INTEGER CHECK (origin_redeemable_cents IS NULL OR origin_redeemable_cents >= 0),
+    origin_deposits_json TEXT CHECK (origin_deposits_json IS NULL OR json_valid(origin_deposits_json)),
+    cycle_after_sale_id INTEGER REFERENCES sales(id),
+    balance_after_cents INTEGER CHECK (balance_after_cents IS NULL OR balance_after_cents >= 0),
+    withdrawal_kind TEXT CHECK (withdrawal_kind IS NULL OR withdrawal_kind IN ('full','prize_only')),
+    cycle_after_session_id INTEGER REFERENCES machine_sessions(id),
+    available_prize_cents INTEGER CHECK (available_prize_cents IS NULL OR available_prize_cents >= 0),
+    remaining_capital_cents INTEGER CHECK (remaining_capital_cents IS NULL OR remaining_capital_cents >= 0),
+    prior_refund_cents INTEGER CHECK (prior_refund_cents IS NULL OR prior_refund_cents >= 0),
+    prior_prize_cents INTEGER CHECK (prior_prize_cents IS NULL OR prior_prize_cents >= 0),
+    prior_federal_cents INTEGER CHECK (prior_federal_cents IS NULL OR prior_federal_cents >= 0),
+    prior_state_cents INTEGER CHECK (prior_state_cents IS NULL OR prior_state_cents >= 0),
+    prior_net_paid_cents INTEGER CHECK (prior_net_paid_cents IS NULL OR prior_net_paid_cents >= 0),
+    origin_reference_gross_cents INTEGER CHECK (origin_reference_gross_cents IS NULL OR origin_reference_gross_cents >= 0),
+    origin_reference_redeemable_cents INTEGER CHECK (origin_reference_redeemable_cents IS NULL OR origin_reference_redeemable_cents >= 0),
+    other_tax_cents INTEGER NOT NULL DEFAULT 0 CHECK (other_tax_cents >= 0),
+    assumed_tax_cents INTEGER NOT NULL DEFAULT 0 CHECK (assumed_tax_cents >= 0),
+    fiscal_profile_id INTEGER REFERENCES fiscal_profiles (id) ON DELETE RESTRICT,
+    CHECK (refund_cents + prize_cents + unclassified_cents = gross_cents),
+    CHECK (federal_cents + state_cents + other_tax_cents <= prize_cents)
+) STRICT;
+
+-- cashier_fund_movements
+CREATE TABLE cashier_fund_movements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    business_day_id INTEGER NOT NULL REFERENCES business_days(id),
+    cashier_session_id INTEGER NOT NULL REFERENCES cashier_sessions(id),
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    business_date TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+    request_key TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE (user_id, request_key)
+) STRICT;
+
+-- =========================================================
+-- Configuración fiscal centralizada y asientos fiscales reales
+-- =========================================================
+-- Conserva versiones inmutables de perfiles, conceptos de impuestos del
+-- participante y del operador, disminuciones legalmente documentadas y
+-- asientos fiscales reales (con compensaciones inmutables por anulación).
+-- fiscal_profiles
+CREATE TABLE fiscal_profiles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT NOT NULL,
+    name TEXT NOT NULL,
+    entity_code TEXT NOT NULL,
+    entity_name TEXT NOT NULL,
+    version INTEGER NOT NULL CHECK (version >= 1),
+    status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'active', 'archived')),
+    valid_from_date TEXT NOT NULL,
+    valid_until_date TEXT,
+    currency TEXT NOT NULL DEFAULT 'MXN' CHECK (currency = 'MXN'),
+    rounding_mode TEXT NOT NULL DEFAULT 'half_up_per_line' CHECK (rounding_mode IN ('half_up_per_line')),
+    withdrawal_rule_mode TEXT NOT NULL DEFAULT 'full_or_prize_only' CHECK (withdrawal_rule_mode IN ('full_only', 'full_or_prize_only')),
+    fiscal_validated INTEGER NOT NULL DEFAULT 0 CHECK (fiscal_validated IN (0, 1)),
+    validation_reference TEXT,
+    validation_notes TEXT,
+    approved_by INTEGER REFERENCES users (id),
+    approved_at TEXT,
+    approval_reason TEXT,
+    archived_by INTEGER REFERENCES users (id),
+    archived_at TEXT,
+    archive_reason TEXT,
+    created_by INTEGER NOT NULL REFERENCES users (id),
+    created_at TEXT NOT NULL,
+    updated_by INTEGER NOT NULL REFERENCES users (id),
+    updated_at TEXT NOT NULL,
+    UNIQUE (entity_code, version),
+    CHECK (valid_until_date IS NULL OR valid_until_date >= valid_from_date),
+    CHECK (status <> 'active' OR (fiscal_validated = 1 AND approved_by IS NOT NULL AND approved_at IS NOT NULL AND LENGTH(TRIM(COALESCE(approval_reason, ''))) > 0)),
+    CHECK (status <> 'archived' OR (archived_by IS NOT NULL AND archived_at IS NOT NULL AND LENGTH(TRIM(COALESCE(archive_reason, ''))) > 0))
+) STRICT;
+
+-- fiscal_tax_concepts
+CREATE TABLE fiscal_tax_concepts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    fiscal_profile_id INTEGER NOT NULL REFERENCES fiscal_profiles (id) ON DELETE CASCADE,
+    code TEXT NOT NULL,
+    name TEXT NOT NULL,
+    jurisdiction TEXT NOT NULL CHECK (jurisdiction IN ('federal', 'state', 'municipal')),
+    taxpayer_role TEXT NOT NULL CHECK (taxpayer_role IN ('participant', 'operator')),
+    event_type TEXT NOT NULL CHECK (event_type IN ('deposit', 'prize', 'period_operator')),
+    taxable_base_type TEXT NOT NULL CHECK (
+        taxable_base_type IN (
+            'gross_deposit',
+            'prize_amount',
+            'operator_gross_deposits',
+            'operator_net_gaming_revenue',
+            'operator_coin_in',
+            'operator_machine_win',
+            'operator_prizes_paid'
+        )
+    ),
+    rate_bps INTEGER NOT NULL CHECK (rate_bps BETWEEN 0 AND 10000),
+    settlement_mode TEXT NOT NULL CHECK (
+        settlement_mode IN ('withheld_from_client', 'assumed_by_operator', 'operator_obligation')
+    ),
+    causation_moment TEXT NOT NULL CHECK (
+        causation_moment IN ('deposit_receipt', 'prize_payment', 'period_close')
+    ),
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+    display_order INTEGER NOT NULL DEFAULT 0,
+    legal_reference TEXT NOT NULL DEFAULT '',
+    validation_note TEXT NOT NULL DEFAULT '',
+    UNIQUE (fiscal_profile_id, code),
+    CHECK (
+        (taxpayer_role = 'participant' AND event_type IN ('deposit', 'prize') AND settlement_mode IN ('withheld_from_client', 'assumed_by_operator'))
+        OR (taxpayer_role = 'operator' AND event_type = 'period_operator' AND settlement_mode = 'operator_obligation')
+    ),
+    CHECK (
+        (event_type = 'deposit' AND taxable_base_type = 'gross_deposit' AND causation_moment = 'deposit_receipt')
+        OR (event_type = 'prize' AND taxable_base_type = 'prize_amount' AND causation_moment = 'prize_payment')
+        OR (event_type = 'period_operator' AND taxable_base_type IN ('operator_gross_deposits', 'operator_net_gaming_revenue', 'operator_coin_in', 'operator_machine_win', 'operator_prizes_paid') AND causation_moment = 'period_close')
+    )
+) STRICT;
+
+-- fiscal_deductions
+CREATE TABLE fiscal_deductions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    fiscal_profile_id INTEGER NOT NULL REFERENCES fiscal_profiles (id) ON DELETE RESTRICT,
+    concept_code TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('acreditamiento', 'deduccion_autorizada', 'compensacion_legal')),
+    business_date TEXT NOT NULL,
+    period_start_date TEXT NOT NULL,
+    period_end_date TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+    applies_to TEXT NOT NULL CHECK (applies_to IN ('tax_base', 'tax_due')),
+    legal_basis TEXT NOT NULL CHECK (LENGTH(TRIM(legal_basis)) > 0),
+    document_reference TEXT NOT NULL CHECK (LENGTH(TRIM(document_reference)) > 0),
+    description TEXT NOT NULL CHECK (LENGTH(TRIM(description)) > 0),
+    status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'approved', 'revoked')),
+    created_by INTEGER NOT NULL REFERENCES users (id),
+    created_at TEXT NOT NULL,
+    approved_by INTEGER REFERENCES users (id),
+    approved_at TEXT,
+    approval_reason TEXT,
+    revoked_by INTEGER REFERENCES users (id),
+    revoked_at TEXT,
+    revocation_reason TEXT,
+    CHECK (period_end_date >= period_start_date),
+    CHECK (status <> 'approved' OR (approved_by IS NOT NULL AND approved_at IS NOT NULL AND LENGTH(TRIM(COALESCE(approval_reason, ''))) > 0)),
+    CHECK (status <> 'revoked' OR (revoked_by IS NOT NULL AND revoked_at IS NOT NULL AND LENGTH(TRIM(COALESCE(revocation_reason, ''))) > 0))
+) STRICT;
+
+-- commercial_deposit_policies
+-- Política comercial independiente de impuestos legales: configura la reserva
+-- comercial real aplicada a recargas (incluida reserva 0%) sin alterar impuestos.
+CREATE TABLE commercial_deposit_policies (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT NOT NULL,
+    name TEXT NOT NULL,
+    version INTEGER NOT NULL UNIQUE CHECK (version >= 1),
+    status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'active', 'archived')),
+    valid_from_date TEXT NOT NULL,
+    valid_until_date TEXT,
+    base_percent_bps INTEGER NOT NULL CHECK (base_percent_bps BETWEEN 0 AND 10000),
+    reserve_percent_bps INTEGER NOT NULL CHECK (reserve_percent_bps BETWEEN 0 AND 10000),
+    notes TEXT NOT NULL DEFAULT '',
+    approved_by INTEGER REFERENCES users (id),
+    approved_at TEXT,
+    approval_reason TEXT,
+    archived_by INTEGER REFERENCES users (id),
+    archived_at TEXT,
+    archive_reason TEXT,
+    created_by INTEGER NOT NULL REFERENCES users (id),
+    created_at TEXT NOT NULL,
+    updated_by INTEGER NOT NULL REFERENCES users (id),
+    updated_at TEXT NOT NULL,
+    CHECK (valid_until_date IS NULL OR valid_until_date >= valid_from_date),
+    CHECK (status <> 'active' OR (approved_by IS NOT NULL AND approved_at IS NOT NULL AND LENGTH(TRIM(COALESCE(approval_reason, ''))) > 0)),
+    CHECK (status <> 'archived' OR (archived_by IS NOT NULL AND archived_at IS NOT NULL AND LENGTH(TRIM(COALESCE(archive_reason, ''))) > 0))
+) STRICT;
+
+-- fiscal_configuration_audit
+CREATE TABLE fiscal_configuration_audit (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    entity_type TEXT NOT NULL CHECK (entity_type IN ('profile', 'deduction', 'commercial_policy')),
+    entity_id INTEGER NOT NULL,
+    action TEXT NOT NULL CHECK (
+        action IN (
+            'created',
+            'updated',
+            'validated',
+            'activated',
+            'validity_closed',
+            'archived',
+            'deleted_draft',
+            'deduction_created',
+            'deduction_updated',
+            'deduction_approved',
+            'deduction_revoked',
+            'deduction_deleted_draft',
+            'commercial_policy_created',
+            'commercial_policy_updated',
+            'commercial_policy_activated',
+            'commercial_policy_validity_closed',
+            'commercial_policy_archived',
+            'commercial_policy_deleted_draft'
+        )
+    ),
+    actor_id INTEGER NOT NULL REFERENCES users (id),
+    actor_name TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    valid_from_date TEXT,
+    valid_until_date TEXT,
+    previous_status TEXT,
+    new_status TEXT,
+    before_json TEXT CHECK (before_json IS NULL OR json_valid(before_json)),
+    after_json TEXT CHECK (after_json IS NULL OR json_valid(after_json)),
+    created_at TEXT NOT NULL
+) STRICT;
+
+-- sale_fiscal_assessments
+CREATE TABLE sale_fiscal_assessments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sale_id INTEGER NOT NULL REFERENCES sales (id) ON DELETE RESTRICT,
+    entry_kind TEXT NOT NULL CHECK (entry_kind IN ('original', 'cancellation_reversal')),
+    reverses_assessment_id INTEGER REFERENCES sale_fiscal_assessments (id) ON DELETE RESTRICT,
+    operation_type TEXT NOT NULL CHECK (operation_type IN ('deposit', 'withdrawal')),
+    business_date TEXT NOT NULL,
+    fiscal_profile_id INTEGER NOT NULL REFERENCES fiscal_profiles (id) ON DELETE RESTRICT,
+    fiscal_profile_version INTEGER NOT NULL CHECK (fiscal_profile_version >= 1),
+    fiscal_profile_name TEXT NOT NULL,
+    entity_code TEXT NOT NULL,
+    entity_name TEXT NOT NULL,
+    actor_id INTEGER NOT NULL REFERENCES users (id),
+    actor_name TEXT NOT NULL,
+    gross_cents INTEGER NOT NULL,
+    taxable_base_cents INTEGER NOT NULL,
+    refund_cents INTEGER NOT NULL DEFAULT 0,
+    prize_cents INTEGER NOT NULL DEFAULT 0,
+    caused_tax_cents INTEGER NOT NULL,
+    withheld_tax_cents INTEGER NOT NULL,
+    assumed_by_operator_cents INTEGER NOT NULL,
+    client_net_cents INTEGER NOT NULL,
+    payment_method_summary TEXT NOT NULL DEFAULT '',
+    reason TEXT,
+    created_at TEXT NOT NULL,
+    UNIQUE (sale_id, operation_type, entry_kind),
+    CHECK (
+        (entry_kind = 'original' AND reverses_assessment_id IS NULL AND gross_cents > 0 AND taxable_base_cents >= 0 AND caused_tax_cents >= 0 AND withheld_tax_cents >= 0 AND assumed_by_operator_cents >= 0 AND client_net_cents >= 0)
+        OR (entry_kind = 'cancellation_reversal' AND reverses_assessment_id IS NOT NULL AND gross_cents < 0 AND taxable_base_cents <= 0 AND caused_tax_cents <= 0 AND withheld_tax_cents <= 0 AND assumed_by_operator_cents <= 0 AND client_net_cents <= 0)
+    ),
+    CHECK (caused_tax_cents = withheld_tax_cents + assumed_by_operator_cents),
+    CHECK (client_net_cents = gross_cents - withheld_tax_cents)
+) STRICT;
+
+-- sale_fiscal_tax_lines
+CREATE TABLE sale_fiscal_tax_lines (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    assessment_id INTEGER NOT NULL REFERENCES sale_fiscal_assessments (id) ON DELETE RESTRICT,
+    sale_id INTEGER NOT NULL REFERENCES sales (id) ON DELETE RESTRICT,
+    entry_kind TEXT NOT NULL CHECK (entry_kind IN ('original', 'cancellation_reversal')),
+    concept_code TEXT NOT NULL,
+    concept_name TEXT NOT NULL,
+    jurisdiction TEXT NOT NULL CHECK (jurisdiction IN ('federal', 'state', 'municipal')),
+    taxpayer_role TEXT NOT NULL CHECK (taxpayer_role IN ('participant', 'operator')),
+    event_type TEXT NOT NULL CHECK (event_type IN ('deposit', 'prize')),
+    taxable_base_type TEXT NOT NULL,
+    causation_moment TEXT NOT NULL,
+    settlement_mode TEXT NOT NULL CHECK (settlement_mode IN ('withheld_from_client', 'assumed_by_operator')),
+    rate_bps INTEGER NOT NULL CHECK (rate_bps BETWEEN 0 AND 10000),
+    taxable_base_cents INTEGER NOT NULL,
+    caused_cents INTEGER NOT NULL,
+    withheld_cents INTEGER NOT NULL,
+    assumed_by_operator_cents INTEGER NOT NULL,
+    legal_reference TEXT NOT NULL DEFAULT '',
+    CHECK (caused_cents = withheld_cents + assumed_by_operator_cents)
+) STRICT;
+
+CREATE INDEX idx_fiscal_profiles_entity_status ON fiscal_profiles (entity_code, status, valid_from_date, valid_until_date);
+CREATE INDEX idx_fiscal_profiles_status_dates ON fiscal_profiles (status, valid_from_date, valid_until_date);
+CREATE INDEX idx_fiscal_tax_concepts_profile ON fiscal_tax_concepts (fiscal_profile_id, display_order, id);
+CREATE INDEX idx_fiscal_deductions_period ON fiscal_deductions (status, period_start_date, period_end_date, fiscal_profile_id);
+CREATE INDEX idx_commercial_deposit_policies_status_dates ON commercial_deposit_policies (status, valid_from_date, valid_until_date);
+CREATE INDEX idx_fiscal_config_audit_entity ON fiscal_configuration_audit (entity_type, entity_id, id);
+CREATE INDEX idx_sale_fiscal_assessments_date ON sale_fiscal_assessments (business_date, operation_type, entry_kind);
+CREATE INDEX idx_sale_fiscal_assessments_profile ON sale_fiscal_assessments (fiscal_profile_id, business_date);
+CREATE INDEX idx_sale_fiscal_assessments_sale ON sale_fiscal_assessments (sale_id, operation_type, entry_kind);
+CREATE INDEX idx_sale_fiscal_tax_lines_assessment ON sale_fiscal_tax_lines (assessment_id, id);
+CREATE INDEX idx_sale_fiscal_tax_lines_sale ON sale_fiscal_tax_lines (sale_id, concept_code);
+
+-- =========================================================
+-- Actividad promocional y administración de campañas
+-- =========================================================
+-- Movimientos reconocidos por día operativo, separados del saldo actual.
+-- Se generan en la MISMA transacción que modifica la asignación o reserva.
+-- Un reintento sin cambio de contador no crea un nuevo movimiento.
+-- Las diferencias se calculan entre centavos enteros, nunca sumando floats.
+-- promotion_activity
+CREATE TABLE promotion_activity (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_key TEXT UNIQUE,
+    promotion_id INTEGER NOT NULL REFERENCES promotions (id),
+    client_id INTEGER NOT NULL REFERENCES clients (id),
+    client_promotion_id INTEGER REFERENCES client_promotions (id),
+    rule_id INTEGER REFERENCES rules (id),
+    claim_id INTEGER REFERENCES rule_grant_claims (id),
+    business_date TEXT NOT NULL,
+    activity_type TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL,
+    before_cents INTEGER,
+    after_cents INTEGER,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+-- promotion_management_audit
+CREATE TABLE promotion_management_audit (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    promotion_id INTEGER NOT NULL,
+    administrator_id INTEGER NOT NULL,
+    action TEXT NOT NULL,
+    prior_json TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- =========================================================
+-- Marketing, segmentos CRM y lealtad
+-- =========================================================
+-- crm_segments
+CREATE TABLE crm_segments (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    created_by INTEGER NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+) STRICT;
+
+-- crm_segment_members
+CREATE TABLE crm_segment_members (
+    segment_id INTEGER NOT NULL REFERENCES crm_segments(id),
+    client_id INTEGER NOT NULL REFERENCES clients(id),
+    PRIMARY KEY (segment_id, client_id)
+) STRICT;
+
+-- marketing_campaigns
+CREATE TABLE marketing_campaigns (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    objective TEXT NOT NULL,
+    starts_on TEXT NOT NULL,
+    ends_on TEXT NOT NULL,
+    starts_time TEXT,
+    ends_time TEXT,
+    promotion_delivery_mode TEXT CHECK (promotion_delivery_mode IN ('rule_manual','rule_automatic')),
+    promotion_auto_activate INTEGER CHECK (promotion_auto_activate IN (0,1)),
+    promotion_forfeit_winnings INTEGER CHECK (promotion_forfeit_winnings IN (0,1)),
+    budget_cents INTEGER CHECK (budget_cents >= 0),
+    status TEXT NOT NULL CHECK (status IN ('draft','active','inactive')),
+    created_by INTEGER NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+) STRICT;
+
+-- marketing_campaign_segments
+CREATE TABLE marketing_campaign_segments (
+    campaign_id INTEGER NOT NULL REFERENCES marketing_campaigns(id),
+    segment_id INTEGER NOT NULL REFERENCES crm_segments(id),
+    PRIMARY KEY (campaign_id, segment_id)
+) STRICT;
+
+-- marketing_campaign_rules
+CREATE TABLE marketing_campaign_rules (
+    campaign_id INTEGER NOT NULL REFERENCES marketing_campaigns(id),
+    rule_id INTEGER NOT NULL REFERENCES rules(id),
+    PRIMARY KEY (campaign_id, rule_id)
+) STRICT;
+
+-- marketing_campaign_promotions
+CREATE TABLE marketing_campaign_promotions (
+    campaign_id INTEGER NOT NULL REFERENCES marketing_campaigns(id),
+    promotion_id INTEGER NOT NULL REFERENCES promotions(id),
+    PRIMARY KEY (campaign_id, promotion_id)
+) STRICT;
+
+-- Automatic raffle configuration and immutable issued tickets.
+CREATE TABLE campaign_raffles (
+    campaign_id INTEGER PRIMARY KEY REFERENCES marketing_campaigns(id),
+    rule_id INTEGER NOT NULL REFERENCES rules(id),
+    basis TEXT NOT NULL CHECK (basis IN ('coin_in','machine_win','total_deposits')),
+    threshold_cents INTEGER NOT NULL CHECK (threshold_cents > 0),
+    max_folios INTEGER CHECK (max_folios > 0),
+    claim_until TEXT NOT NULL,
+    configured_at TEXT NOT NULL,
+    terms TEXT NOT NULL DEFAULT '',
+    eligibility_text TEXT NOT NULL DEFAULT ''
+) STRICT;
+
+CREATE TABLE campaign_raffle_draws (
+    id INTEGER PRIMARY KEY,
+    campaign_id INTEGER NOT NULL REFERENCES campaign_raffles(campaign_id),
+    draw_at TEXT NOT NULL,
+    prize_cents INTEGER NOT NULL CHECK (prize_cents > 0),
+    UNIQUE (campaign_id, draw_at)
+) STRICT;
+
+CREATE TABLE campaign_raffle_events (
+    id INTEGER PRIMARY KEY,
+    campaign_id INTEGER NOT NULL REFERENCES campaign_raffles(campaign_id),
+    client_id INTEGER NOT NULL REFERENCES clients(id),
+    event_key TEXT NOT NULL,
+    subject_type TEXT NOT NULL CHECK (subject_type IN ('sale','machine_session')),
+    subject_id INTEGER NOT NULL,
+    business_date TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+    occurred_at TEXT NOT NULL,
+    reversed_at TEXT,
+    UNIQUE (campaign_id, event_key)
+) STRICT;
+
+CREATE TABLE campaign_raffle_tickets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    campaign_id INTEGER NOT NULL REFERENCES campaign_raffles(campaign_id),
+    client_id INTEGER NOT NULL REFERENCES clients(id),
+    raffle_event_id INTEGER NOT NULL REFERENCES campaign_raffle_events(id),
+    business_date TEXT NOT NULL,
+    issued_at TEXT NOT NULL,
+    snapshot_json TEXT NOT NULL CHECK (json_valid(snapshot_json))
+) STRICT;
+
+CREATE TABLE campaign_raffle_folios (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticket_id INTEGER NOT NULL REFERENCES campaign_raffle_tickets(id),
+    voided_at TEXT
+) STRICT;
+
+CREATE INDEX idx_raffle_events_client ON campaign_raffle_events(campaign_id,client_id);
+CREATE INDEX idx_raffle_events_subject ON campaign_raffle_events(subject_type,subject_id);
+CREATE INDEX idx_raffle_tickets_client ON campaign_raffle_tickets(campaign_id,client_id);
+CREATE INDEX idx_raffle_folios_ticket ON campaign_raffle_folios(ticket_id);
+
+-- marketing_messages
+CREATE TABLE marketing_messages (
+    id INTEGER PRIMARY KEY,
+    campaign_id INTEGER NOT NULL REFERENCES marketing_campaigns(id),
+    rule_id INTEGER REFERENCES rules(id),
+    channel TEXT NOT NULL CHECK (channel IN ('internal','sms','email')),
+    subject TEXT NOT NULL,
+    body TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','ready','archived')),
+    created_by INTEGER NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+) STRICT;
+
+-- marketing_activities
+CREATE TABLE marketing_activities (
+    id INTEGER PRIMARY KEY,
+    campaign_id INTEGER NOT NULL REFERENCES marketing_campaigns(id),
+    kind TEXT NOT NULL CHECK(kind IN ('event','raffle')),
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    scheduled_on TEXT NOT NULL,
+    active INTEGER NOT NULL CHECK(active IN (0,1)),
+    created_by INTEGER NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+) STRICT;
+
+-- marketing_activity_participants
+CREATE TABLE marketing_activity_participants (
+    activity_id INTEGER NOT NULL REFERENCES marketing_activities(id),
+    client_id INTEGER NOT NULL REFERENCES clients(id),
+    registered_by INTEGER NOT NULL REFERENCES users(id),
+    business_date TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY(activity_id,client_id)
+) STRICT;
+
+-- loyalty_settings
+CREATE TABLE loyalty_settings (
+    id INTEGER PRIMARY KEY,
+    allow_multiple INTEGER NOT NULL CHECK (allow_multiple IN (0,1)),
+    expiration_days INTEGER NOT NULL CHECK (expiration_days >= 0),
+    courtesy_enabled INTEGER NOT NULL CHECK(courtesy_enabled IN (0,1)),
+    courtesy_points INTEGER NOT NULL CHECK(courtesy_points > 0),
+    courtesy_cents INTEGER NOT NULL CHECK(courtesy_cents > 0),
+    created_by INTEGER NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+) STRICT;
+
+-- loyalty_accrual_rules
+CREATE TABLE loyalty_accrual_rules (
+    id INTEGER PRIMARY KEY,
+    setting_id INTEGER NOT NULL REFERENCES loyalty_settings(id),
+    source TEXT NOT NULL CHECK(source IN ('deposit','coin_in','coin_out','win','visit','registration','birthday','event','manual')),
+    enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),
+    amount_cents INTEGER NOT NULL CHECK(amount_cents > 0),
+    points INTEGER NOT NULL CHECK(points > 0),
+    start_event_id INTEGER NOT NULL,
+    UNIQUE(setting_id,source)
+) STRICT;
+
+-- loyalty_events
+CREATE TABLE loyalty_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_key TEXT NOT NULL UNIQUE,
+    kind TEXT NOT NULL CHECK(kind IN ('deposit','session','registration')),
+    subject_id INTEGER NOT NULL,
+    client_id INTEGER NOT NULL REFERENCES clients(id),
+    business_date TEXT NOT NULL,
+    deposit_gross_cents INTEGER CHECK(deposit_gross_cents IS NULL OR deposit_gross_cents > 0),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','processed')),
+    last_error TEXT,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt_ms INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+) STRICT;
+
+-- loyalty_movements
+CREATE TABLE loyalty_movements (
+    id INTEGER PRIMARY KEY,
+    client_id INTEGER NOT NULL REFERENCES clients(id),
+    event_key TEXT NOT NULL UNIQUE,
+    source TEXT NOT NULL,
+    points_units INTEGER NOT NULL CHECK(points_units <> 0),
+    remaining_units INTEGER NOT NULL DEFAULT 0 CHECK(remaining_units >= 0 AND remaining_units <= MAX(points_units,0)),
+    amount_cents INTEGER NOT NULL DEFAULT 0 CHECK(amount_cents >= 0),
+    campaign_id INTEGER REFERENCES marketing_campaigns(id),
+    rule_id INTEGER REFERENCES rules(id),
+    actor_id INTEGER REFERENCES users(id),
+    source_sale_id INTEGER REFERENCES sales(id),
+    business_date TEXT NOT NULL,
+    expires_on TEXT,
+    description TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+) STRICT;
+
+-- loyalty_rewards
+CREATE TABLE loyalty_rewards (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    image_data TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK(kind IN ('product','service')),
+    points INTEGER NOT NULL CHECK(points > 0),
+    stock INTEGER NOT NULL CHECK(stock >= 0),
+    starts_on TEXT,
+    ends_on TEXT,
+    active INTEGER NOT NULL CHECK(active IN (0,1)),
+    created_by INTEGER NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+) STRICT;
+
+-- loyalty_redemptions
+CREATE TABLE loyalty_redemptions (
+    id INTEGER PRIMARY KEY,
+    folio TEXT NOT NULL UNIQUE,
+    client_id INTEGER NOT NULL REFERENCES clients(id),
+    request_key TEXT NOT NULL,
+    reward_id INTEGER REFERENCES loyalty_rewards(id),
+    reward_name TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK(kind IN ('product','service','courtesy')),
+    points_units INTEGER NOT NULL CHECK(points_units > 0),
+    courtesy_cents INTEGER NOT NULL CHECK(courtesy_cents >= 0),
+    status TEXT NOT NULL CHECK(status IN ('pending','delivered')),
+    business_date TEXT NOT NULL,
+    gateway_id INTEGER REFERENCES gateways(id),
+    delivered_by INTEGER REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    delivered_at TEXT,
+    UNIQUE(client_id,request_key)
+) STRICT;
+
+-- loyalty_redemption_allocations
+CREATE TABLE loyalty_redemption_allocations (
+    redemption_id INTEGER NOT NULL REFERENCES loyalty_redemptions(id),
+    movement_id INTEGER NOT NULL REFERENCES loyalty_movements(id),
+    points_units INTEGER NOT NULL CHECK(points_units > 0),
+    PRIMARY KEY(redemption_id,movement_id)
+) STRICT;
+
+-- loyalty_player_access
+CREATE TABLE loyalty_player_access (
+    token_hash TEXT PRIMARY KEY,
+    gateway_id INTEGER NOT NULL REFERENCES gateways(id),
+    client_id INTEGER NOT NULL REFERENCES clients(id),
+    card_uid TEXT NOT NULL,
+    expires_ms INTEGER NOT NULL
+) STRICT;
+
+-- =========================================================
+-- Identidad y aprovisionamiento técnico de gateways
+-- =========================================================
+-- Registro técnico cifrado dentro de A; B sigue dedicada a auditoría.
+-- gateway_credentials
+CREATE TABLE gateway_credentials (
+    device_id TEXT PRIMARY KEY,
+    secret_encrypted TEXT NOT NULL,
+    assigned_ip TEXT NOT NULL UNIQUE,
+    assigned_port INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- gateway_provisioning
+CREATE TABLE gateway_provisioning (
+    gateway_id INTEGER PRIMARY KEY REFERENCES gateways (id),
+    secret_encrypted TEXT NOT NULL,
+    assigned_ip TEXT NOT NULL UNIQUE,
+    assigned_port INTEGER NOT NULL DEFAULT 3001,
+    report_json TEXT,
+    reported_at INTEGER,
+    diagnostic_requested_at INTEGER,
+    recalibration_requested_at INTEGER,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- gateway_provisioning_transfers
+CREATE TABLE gateway_provisioning_transfers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    gateway_id INTEGER NOT NULL REFERENCES gateways (id),
+    previous_binding_json TEXT NOT NULL,
+    target_serial TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    approved_by INTEGER REFERENCES users (id),
+    approved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    completed_at TEXT
+);
+
+-- =========================================================
+-- Auditoría de producción en A
+-- =========================================================
+-- La publicación a B conserva su cola y su autorización de exclusiones en A.
+-- audit_exclusion_batches
+CREATE TABLE audit_exclusion_batches (
+    id TEXT PRIMARY KEY,
+    source_instance_id TEXT NOT NULL,
+    actor_id INTEGER NOT NULL REFERENCES users (id),
+    actor_name TEXT NOT NULL,
+    client_ids_json TEXT NOT NULL CHECK (json_valid(client_ids_json)),
+    search_start_date TEXT NOT NULL,
+    search_end_date TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    closed_at TEXT
+) STRICT;
+
+-- audit_exclusion_items
+CREATE TABLE audit_exclusion_items (
+    batch_id TEXT NOT NULL REFERENCES audit_exclusion_batches (id),
+    record_type TEXT NOT NULL,
+    record_id TEXT NOT NULL,
+    client_id INTEGER NOT NULL,
+    client_name TEXT NOT NULL,
+    business_date TEXT NOT NULL,
+    record_status TEXT,
+    dependency_key TEXT NOT NULL,
+    snapshot_json TEXT NOT NULL CHECK (json_valid(snapshot_json)),
+    snapshot_hash TEXT NOT NULL,
+    archived_at TEXT NOT NULL,
+    archived_date TEXT NOT NULL,
+    source_generation TEXT NOT NULL,
+    restored_at TEXT,
+    PRIMARY KEY (batch_id, record_type, record_id)
+) STRICT;
+
+-- audit_exclusion_events
+CREATE TABLE audit_exclusion_events (
+    id INTEGER PRIMARY KEY,
+    batch_id TEXT NOT NULL REFERENCES audit_exclusion_batches (id),
+    operation TEXT NOT NULL CHECK (operation IN ('excluded', 'synchronized', 'restored')),
+    actor_id INTEGER NOT NULL REFERENCES users (id),
+    actor_name TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    details_json TEXT NOT NULL CHECK (json_valid(details_json)),
+    created_at TEXT NOT NULL
+) STRICT;
+
+-- audit_publication_queue
+CREATE TABLE audit_publication_queue (
+    id TEXT PRIMARY KEY,
+    operation TEXT NOT NULL CHECK (operation IN ('sync', 'exclude', 'restore')),
+    actor_id INTEGER REFERENCES users (id),
+    request_key TEXT NOT NULL,
+    request_hash TEXT NOT NULL,
+    batch_id TEXT REFERENCES audit_exclusion_batches (id),
+    base_generation TEXT,
+    source_instance_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    published_at TEXT,
+    CHECK (actor_id IS NOT NULL OR operation = 'sync'),
+    UNIQUE (operation, actor_id, request_key)
+) STRICT;
+
+-- audit_exclusion_permissions
+CREATE TABLE audit_exclusion_permissions (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id),
+    can_exclude INTEGER NOT NULL CHECK (can_exclude IN (0, 1)),
+    changed_by INTEGER NOT NULL REFERENCES users(id),
+    changed_at TEXT NOT NULL
+) STRICT;
+
+-- audit_permission_events
+CREATE TABLE audit_permission_events (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    can_exclude INTEGER NOT NULL CHECK (can_exclude IN (0, 1)),
+    changed_by INTEGER NOT NULL REFERENCES users(id),
+    changed_at TEXT NOT NULL
+) STRICT;
+
+-- =========================================================
+-- Índices de consulta e integridad
+-- =========================================================
 -- idx_authorizations_pending
 CREATE INDEX idx_authorizations_pending ON card_authorizations (client_id, machine_id, expires_at);
 
@@ -1560,6 +2378,35 @@ CREATE UNIQUE INDEX ux_wallet_fund_reference ON wallet_transactions (reference)
 WHERE
     reference GLOB 'FUND_LOAD:*';
 
+-- idx_promotion_activity_day
+CREATE INDEX idx_promotion_activity_day ON promotion_activity (business_date, promotion_id, activity_type);
+
+-- idx_promotion_activity_assignment
+CREATE INDEX idx_promotion_activity_assignment ON promotion_activity (client_promotion_id, id);
+
+-- cashier_fund_movements_business_user
+CREATE INDEX cashier_fund_movements_business_user ON cashier_fund_movements(business_date, user_id);
+
+-- cashier_fund_movements_session
+CREATE INDEX cashier_fund_movements_session ON cashier_fund_movements(cashier_session_id);
+
+-- loyalty_movements_client
+CREATE INDEX loyalty_movements_client ON loyalty_movements(client_id, expires_on, id);
+
+-- loyalty_event_status
+CREATE INDEX loyalty_event_status ON loyalty_events(status,id);
+
+-- audit_exclusion_items_scope
+CREATE INDEX audit_exclusion_items_scope
+ON audit_exclusion_items (client_id, business_date, record_type, record_id);
+
+-- audit_only_one_pending_publication
+CREATE UNIQUE INDEX audit_only_one_pending_publication
+ON audit_publication_queue ((1)) WHERE published_at IS NULL;
+
+-- =========================================================
+-- Disparadores operativos
+-- =========================================================
 -- recovery_incident_history
 CREATE TRIGGER recovery_incident_history AFTER INSERT ON financial_recovery_events WHEN NEW.event_type = 'attempt_blocked' BEGIN
 UPDATE machine_sessions
@@ -2568,4 +3415,683 @@ VALUES
     )
 ON CONFLICT (event_key) DO NOTHING;
 
+END;
+
+-- Actividad de promociones por asignación y reclamación
+-- Reservar, asignar y activar son etapas de un mismo beneficio: NO se suman.
+CREATE TRIGGER promotion_activity_reserved AFTER INSERT ON rule_grant_claims BEGIN
+INSERT INTO
+    promotion_activity (
+        event_key,
+        promotion_id,
+        client_id,
+        rule_id,
+        claim_id,
+        business_date,
+        activity_type,
+        amount_cents
+    )
+VALUES
+    (
+        'CLAIM:' || NEW.id,
+        NEW.promotion_id,
+        NEW.client_id,
+        NEW.rule_id,
+        NEW.id,
+        NEW.business_date,
+        'reserved',
+        CAST(ROUND(NEW.amount * 100) AS INTEGER)
+    );
+
+END;
+
+CREATE TRIGGER promotion_activity_assigned AFTER INSERT ON client_promotions BEGIN
+INSERT INTO
+    promotion_activity (
+        event_key,
+        promotion_id,
+        client_id,
+        client_promotion_id,
+        rule_id,
+        business_date,
+        activity_type,
+        amount_cents
+    )
+VALUES
+    (
+        'ASSIGN:' || NEW.id,
+        NEW.promotion_id,
+        NEW.client_id,
+        NEW.id,
+        NEW.grant_rule_id,
+        NEW.assigned_date,
+        'assigned',
+        CAST(ROUND(NEW.granted_amount * 100) AS INTEGER)
+    );
+
+END;
+
+CREATE TRIGGER promotion_activity_activated AFTER
+UPDATE OF activated_date ON client_promotions WHEN OLD.activated_date IS NULL
+AND NEW.activated_date IS NOT NULL BEGIN
+INSERT OR IGNORE INTO
+    promotion_activity (
+        event_key,
+        promotion_id,
+        client_id,
+        client_promotion_id,
+        rule_id,
+        business_date,
+        activity_type,
+        amount_cents
+    )
+VALUES
+    (
+        'ACTIVATE:' || NEW.id,
+        NEW.promotion_id,
+        NEW.client_id,
+        NEW.id,
+        NEW.grant_rule_id,
+        NEW.activated_date,
+        'activated',
+        CAST(ROUND(NEW.granted_amount * 100) AS INTEGER)
+    );
+
+END;
+
+-- wagered_amount: diferencia reconocida en el día operativo del movimiento.
+CREATE TRIGGER promotion_activity_wagered AFTER
+UPDATE OF wagered_amount ON client_promotions WHEN CAST(ROUND(NEW.wagered_amount * 100) AS INTEGER) != CAST(ROUND(OLD.wagered_amount * 100) AS INTEGER) BEGIN
+INSERT INTO
+    promotion_activity (
+        promotion_id,
+        client_id,
+        client_promotion_id,
+        rule_id,
+        business_date,
+        activity_type,
+        amount_cents,
+        before_cents,
+        after_cents
+    )
+VALUES
+    (
+        NEW.promotion_id,
+        NEW.client_id,
+        NEW.id,
+        NEW.grant_rule_id,
+        NEW.updated_date,
+        'wagered',
+        CAST(ROUND(NEW.wagered_amount * 100) AS INTEGER) - CAST(ROUND(OLD.wagered_amount * 100) AS INTEGER),
+        CAST(ROUND(OLD.wagered_amount * 100) AS INTEGER),
+        CAST(ROUND(NEW.wagered_amount * 100) AS INTEGER)
+    );
+
+END;
+
+-- replayed_winnings_amount: diferencia reconocida en el día operativo del movimiento.
+CREATE TRIGGER promotion_activity_replayed AFTER
+UPDATE OF replayed_winnings_amount ON client_promotions WHEN CAST(ROUND(NEW.replayed_winnings_amount * 100) AS INTEGER) != CAST(ROUND(OLD.replayed_winnings_amount * 100) AS INTEGER) BEGIN
+INSERT INTO
+    promotion_activity (
+        promotion_id,
+        client_id,
+        client_promotion_id,
+        rule_id,
+        business_date,
+        activity_type,
+        amount_cents,
+        before_cents,
+        after_cents
+    )
+VALUES
+    (
+        NEW.promotion_id,
+        NEW.client_id,
+        NEW.id,
+        NEW.grant_rule_id,
+        NEW.updated_date,
+        'replayed',
+        CAST(ROUND(NEW.replayed_winnings_amount * 100) AS INTEGER) - CAST(ROUND(OLD.replayed_winnings_amount * 100) AS INTEGER),
+        CAST(ROUND(OLD.replayed_winnings_amount * 100) AS INTEGER),
+        CAST(ROUND(NEW.replayed_winnings_amount * 100) AS INTEGER)
+    );
+
+END;
+
+-- gross_winnings_amount: diferencia reconocida en el día operativo del movimiento.
+CREATE TRIGGER promotion_activity_won AFTER
+UPDATE OF gross_winnings_amount ON client_promotions WHEN CAST(ROUND(NEW.gross_winnings_amount * 100) AS INTEGER) != CAST(ROUND(OLD.gross_winnings_amount * 100) AS INTEGER) BEGIN
+INSERT INTO
+    promotion_activity (
+        promotion_id,
+        client_id,
+        client_promotion_id,
+        rule_id,
+        business_date,
+        activity_type,
+        amount_cents,
+        before_cents,
+        after_cents
+    )
+VALUES
+    (
+        NEW.promotion_id,
+        NEW.client_id,
+        NEW.id,
+        NEW.grant_rule_id,
+        NEW.updated_date,
+        'won',
+        CAST(ROUND(NEW.gross_winnings_amount * 100) AS INTEGER) - CAST(ROUND(OLD.gross_winnings_amount * 100) AS INTEGER),
+        CAST(ROUND(OLD.gross_winnings_amount * 100) AS INTEGER),
+        CAST(ROUND(NEW.gross_winnings_amount * 100) AS INTEGER)
+    );
+
+END;
+
+-- released_winnings_amount: diferencia reconocida en el día operativo del movimiento.
+CREATE TRIGGER promotion_activity_released AFTER
+UPDATE OF released_winnings_amount ON client_promotions WHEN CAST(ROUND(NEW.released_winnings_amount * 100) AS INTEGER) != CAST(ROUND(OLD.released_winnings_amount * 100) AS INTEGER) BEGIN
+INSERT INTO
+    promotion_activity (
+        promotion_id,
+        client_id,
+        client_promotion_id,
+        rule_id,
+        business_date,
+        activity_type,
+        amount_cents,
+        before_cents,
+        after_cents
+    )
+VALUES
+    (
+        NEW.promotion_id,
+        NEW.client_id,
+        NEW.id,
+        NEW.grant_rule_id,
+        NEW.updated_date,
+        'released',
+        CAST(ROUND(NEW.released_winnings_amount * 100) AS INTEGER) - CAST(ROUND(OLD.released_winnings_amount * 100) AS INTEGER),
+        CAST(ROUND(OLD.released_winnings_amount * 100) AS INTEGER),
+        CAST(ROUND(NEW.released_winnings_amount * 100) AS INTEGER)
+    );
+
+END;
+
+-- expired_remaining_amount: diferencia reconocida en el día operativo del movimiento.
+CREATE TRIGGER promotion_activity_capital_expired AFTER
+UPDATE OF expired_remaining_amount ON client_promotions WHEN CAST(ROUND(NEW.expired_remaining_amount * 100) AS INTEGER) != CAST(ROUND(OLD.expired_remaining_amount * 100) AS INTEGER) BEGIN
+INSERT INTO
+    promotion_activity (
+        promotion_id,
+        client_id,
+        client_promotion_id,
+        rule_id,
+        business_date,
+        activity_type,
+        amount_cents,
+        before_cents,
+        after_cents
+    )
+VALUES
+    (
+        NEW.promotion_id,
+        NEW.client_id,
+        NEW.id,
+        NEW.grant_rule_id,
+        NEW.updated_date,
+        'capital_expired',
+        CAST(ROUND(NEW.expired_remaining_amount * 100) AS INTEGER) - CAST(ROUND(OLD.expired_remaining_amount * 100) AS INTEGER),
+        CAST(ROUND(OLD.expired_remaining_amount * 100) AS INTEGER),
+        CAST(ROUND(NEW.expired_remaining_amount * 100) AS INTEGER)
+    );
+
+END;
+
+-- expired_withdrawable_amount: diferencia reconocida en el día operativo del movimiento.
+CREATE TRIGGER promotion_activity_withdrawable_expired AFTER
+UPDATE OF expired_withdrawable_amount ON client_promotions WHEN CAST(
+    ROUND(NEW.expired_withdrawable_amount * 100) AS INTEGER
+) != CAST(
+    ROUND(OLD.expired_withdrawable_amount * 100) AS INTEGER
+) BEGIN
+INSERT INTO
+    promotion_activity (
+        promotion_id,
+        client_id,
+        client_promotion_id,
+        rule_id,
+        business_date,
+        activity_type,
+        amount_cents,
+        before_cents,
+        after_cents
+    )
+VALUES
+    (
+        NEW.promotion_id,
+        NEW.client_id,
+        NEW.id,
+        NEW.grant_rule_id,
+        NEW.updated_date,
+        'withdrawable_expired',
+        CAST(
+            ROUND(NEW.expired_withdrawable_amount * 100) AS INTEGER
+        ) - CAST(
+            ROUND(OLD.expired_withdrawable_amount * 100) AS INTEGER
+        ),
+        CAST(
+            ROUND(OLD.expired_withdrawable_amount * 100) AS INTEGER
+        ),
+        CAST(
+            ROUND(NEW.expired_withdrawable_amount * 100) AS INTEGER
+        )
+    );
+
+END;
+
+-- forfeited_winnings_amount: diferencia reconocida en el día operativo del movimiento.
+CREATE TRIGGER promotion_activity_winnings_forfeited AFTER
+UPDATE OF forfeited_winnings_amount ON client_promotions WHEN CAST(ROUND(NEW.forfeited_winnings_amount * 100) AS INTEGER) != CAST(ROUND(OLD.forfeited_winnings_amount * 100) AS INTEGER) BEGIN
+INSERT INTO
+    promotion_activity (
+        promotion_id,
+        client_id,
+        client_promotion_id,
+        rule_id,
+        business_date,
+        activity_type,
+        amount_cents,
+        before_cents,
+        after_cents
+    )
+VALUES
+    (
+        NEW.promotion_id,
+        NEW.client_id,
+        NEW.id,
+        NEW.grant_rule_id,
+        NEW.updated_date,
+        'winnings_forfeited',
+        CAST(ROUND(NEW.forfeited_winnings_amount * 100) AS INTEGER) - CAST(ROUND(OLD.forfeited_winnings_amount * 100) AS INTEGER),
+        CAST(ROUND(OLD.forfeited_winnings_amount * 100) AS INTEGER),
+        CAST(ROUND(NEW.forfeited_winnings_amount * 100) AS INTEGER)
+    );
+
+END;
+
+-- Cancelación administrativa: conserva el principal que se retiró,
+-- aunque la asignación todavía no hubiera sido activada.
+CREATE TRIGGER promotion_activity_cancelled AFTER
+UPDATE OF status ON client_promotions WHEN NEW.status = 'cancelled'
+AND OLD.status != 'cancelled' BEGIN
+INSERT INTO
+    promotion_activity (
+        event_key,
+        promotion_id,
+        client_id,
+        client_promotion_id,
+        rule_id,
+        business_date,
+        activity_type,
+        amount_cents
+    )
+VALUES
+    (
+        'CANCEL:' || NEW.id,
+        NEW.promotion_id,
+        NEW.client_id,
+        NEW.id,
+        NEW.grant_rule_id,
+        NEW.updated_date,
+        'cancelled',
+        CAST(ROUND(OLD.remaining_amount * 100) AS INTEGER)
+    );
+
+END;
+
+-- Lealtad: eventos persistidos con el depósito bruto original
+-- loyalty_event_session
+CREATE TRIGGER loyalty_event_session AFTER UPDATE OF status ON machine_sessions WHEN OLD.status='active' AND NEW.status='completed' BEGIN
+    INSERT OR IGNORE INTO loyalty_events(event_key,kind,subject_id,client_id,business_date)
+        VALUES('session:'||NEW.id,'session',NEW.id,NEW.client_id,NEW.business_date);
+END;
+
+-- loyalty_event_registration
+CREATE TRIGGER loyalty_event_registration AFTER INSERT ON clients BEGIN
+    INSERT OR IGNORE INTO loyalty_events(event_key,kind,subject_id,client_id,business_date)
+        VALUES('registration:'||NEW.id,'registration',NEW.id,NEW.id,NEW.registro);
+END;
+
+-- loyalty_event_deposit
+CREATE TRIGGER loyalty_event_deposit AFTER INSERT ON sales
+WHEN NEW.status='active' AND NEW.efectivo+NEW.tarjeta+NEW.dolares>0 BEGIN
+    INSERT OR IGNORE INTO loyalty_events(event_key,kind,subject_id,client_id,business_date,deposit_gross_cents)
+        VALUES('deposit:'||NEW.id,'deposit',NEW.id,NEW.client_id,NEW.business_date,
+            CAST(ROUND(NEW.efectivo*100) AS INTEGER) + CAST(ROUND(NEW.tarjeta*100) AS INTEGER) + CAST(ROUND(NEW.dolares*100) AS INTEGER));
+END;
+
+-- Protege las nuevas altas y ediciones incluso fuera de Gateways. No elimina
+-- ni renombra registros históricos si una base anterior contiene duplicados.
+CREATE TRIGGER machines_unique_identity_insert
+BEFORE INSERT ON machines
+BEGIN
+    SELECT RAISE(ABORT, 'MACHINE_NAME_DUPLICATE') WHERE NEW.name IS NOT NULL AND TRIM(NEW.name) <> ''
+      AND EXISTS (SELECT 1 FROM machines WHERE TRIM(name) = TRIM(NEW.name) COLLATE NOCASE);
+    SELECT RAISE(ABORT, 'MACHINE_SERIAL_DUPLICATE') WHERE NEW.serial_number IS NOT NULL AND TRIM(NEW.serial_number) <> ''
+      AND EXISTS (SELECT 1 FROM machines WHERE TRIM(serial_number) = TRIM(NEW.serial_number) COLLATE NOCASE);
+END;
+
+CREATE TRIGGER machines_unique_identity_update
+BEFORE UPDATE OF name, serial_number ON machines
+BEGIN
+    SELECT RAISE(ABORT, 'MACHINE_NAME_DUPLICATE') WHERE NEW.name IS NOT NULL AND TRIM(NEW.name) <> ''
+      AND COALESCE(TRIM(OLD.name), '') <> TRIM(NEW.name) COLLATE NOCASE
+      AND EXISTS (SELECT 1 FROM machines WHERE id <> OLD.id AND TRIM(name) = TRIM(NEW.name) COLLATE NOCASE);
+    SELECT RAISE(ABORT, 'MACHINE_SERIAL_DUPLICATE') WHERE NEW.serial_number IS NOT NULL AND TRIM(NEW.serial_number) <> ''
+      AND COALESCE(TRIM(OLD.serial_number), '') <> TRIM(NEW.serial_number) COLLATE NOCASE
+      AND EXISTS (SELECT 1 FROM machines WHERE id <> OLD.id AND TRIM(serial_number) = TRIM(NEW.serial_number) COLLATE NOCASE);
+END;
+
+-- Integridad e inmutabilidad del módulo de configuración fiscal.
+CREATE TRIGGER fiscal_profiles_no_overlap_active_insert
+BEFORE INSERT ON fiscal_profiles
+WHEN NEW.status = 'active'
+BEGIN
+    SELECT RAISE(ABORT, 'FISCAL_PROFILE_OVERLAP_ACTIVE')
+    WHERE EXISTS (
+        SELECT 1 FROM fiscal_profiles p
+        WHERE p.status = 'active'
+          AND p.entity_code = NEW.entity_code
+          AND (NEW.valid_until_date IS NULL OR p.valid_from_date <= NEW.valid_until_date)
+          AND (p.valid_until_date IS NULL OR NEW.valid_from_date <= p.valid_until_date)
+    );
+END;
+
+CREATE TRIGGER fiscal_profiles_no_overlap_active_update
+BEFORE UPDATE OF status, entity_code, valid_from_date, valid_until_date ON fiscal_profiles
+WHEN NEW.status = 'active'
+BEGIN
+    SELECT RAISE(ABORT, 'FISCAL_PROFILE_OVERLAP_ACTIVE')
+    WHERE EXISTS (
+        SELECT 1 FROM fiscal_profiles p
+        WHERE p.id <> NEW.id
+          AND p.status = 'active'
+          AND p.entity_code = NEW.entity_code
+          AND (NEW.valid_until_date IS NULL OR p.valid_from_date <= NEW.valid_until_date)
+          AND (p.valid_until_date IS NULL OR NEW.valid_from_date <= p.valid_until_date)
+    );
+END;
+
+CREATE TRIGGER fiscal_profiles_freeze_non_draft_update
+BEFORE UPDATE ON fiscal_profiles
+WHEN OLD.status <> 'draft'
+BEGIN
+    SELECT RAISE(ABORT, 'FISCAL_PROFILE_ARCHIVED_IMMUTABLE')
+    WHERE OLD.status = 'archived';
+    SELECT RAISE(ABORT, 'FISCAL_PROFILE_ACTIVE_IMMUTABLE')
+    WHERE OLD.status = 'active'
+      AND (
+          NEW.status NOT IN ('active', 'archived')
+          OR NEW.code <> OLD.code
+          OR NEW.name <> OLD.name
+          OR NEW.entity_code <> OLD.entity_code
+          OR NEW.entity_name <> OLD.entity_name
+          OR NEW.version <> OLD.version
+          OR NEW.valid_from_date <> OLD.valid_from_date
+          OR NEW.currency <> OLD.currency
+          OR NEW.rounding_mode <> OLD.rounding_mode
+          OR NEW.withdrawal_rule_mode <> OLD.withdrawal_rule_mode
+          OR NEW.fiscal_validated <> OLD.fiscal_validated
+          OR COALESCE(NEW.approved_by, -1) <> COALESCE(OLD.approved_by, -1)
+          OR COALESCE(NEW.approved_at, '') <> COALESCE(OLD.approved_at, '')
+          OR COALESCE(NEW.approval_reason, '') <> COALESCE(OLD.approval_reason, '')
+      );
+END;
+
+CREATE TRIGGER fiscal_profiles_delete_only_unused_draft
+BEFORE DELETE ON fiscal_profiles
+BEGIN
+    SELECT RAISE(ABORT, 'FISCAL_PROFILE_NOT_DELETABLE')
+    WHERE OLD.status <> 'draft'
+       OR EXISTS (SELECT 1 FROM sale_fiscal_assessments WHERE fiscal_profile_id = OLD.id)
+       OR EXISTS (SELECT 1 FROM fiscal_deductions WHERE fiscal_profile_id = OLD.id);
+END;
+
+CREATE TRIGGER fiscal_tax_concepts_freeze_non_draft_insert
+BEFORE INSERT ON fiscal_tax_concepts
+BEGIN
+    SELECT RAISE(ABORT, 'FISCAL_PROFILE_CONCEPTS_IMMUTABLE')
+    WHERE EXISTS (SELECT 1 FROM fiscal_profiles WHERE id = NEW.fiscal_profile_id AND status <> 'draft');
+END;
+
+CREATE TRIGGER fiscal_tax_concepts_freeze_non_draft_update
+BEFORE UPDATE ON fiscal_tax_concepts
+BEGIN
+    SELECT RAISE(ABORT, 'FISCAL_PROFILE_CONCEPTS_IMMUTABLE')
+    WHERE EXISTS (SELECT 1 FROM fiscal_profiles WHERE id = OLD.fiscal_profile_id AND status <> 'draft')
+       OR EXISTS (SELECT 1 FROM fiscal_profiles WHERE id = NEW.fiscal_profile_id AND status <> 'draft');
+END;
+
+CREATE TRIGGER fiscal_tax_concepts_freeze_non_draft_delete
+BEFORE DELETE ON fiscal_tax_concepts
+BEGIN
+    SELECT RAISE(ABORT, 'FISCAL_PROFILE_CONCEPTS_IMMUTABLE')
+    WHERE EXISTS (SELECT 1 FROM fiscal_profiles WHERE id = OLD.fiscal_profile_id AND status <> 'draft');
+END;
+
+CREATE TRIGGER fiscal_deductions_freeze_non_draft_update
+BEFORE UPDATE ON fiscal_deductions
+WHEN OLD.status <> 'draft'
+BEGIN
+    SELECT RAISE(ABORT, 'FISCAL_DEDUCTION_IMMUTABLE')
+    WHERE OLD.status = 'revoked'
+       OR (
+           OLD.status = 'approved'
+           AND (
+               NEW.status <> 'revoked'
+               OR NEW.fiscal_profile_id <> OLD.fiscal_profile_id
+               OR NEW.concept_code <> OLD.concept_code
+               OR NEW.kind <> OLD.kind
+               OR NEW.business_date <> OLD.business_date
+               OR NEW.period_start_date <> OLD.period_start_date
+               OR NEW.period_end_date <> OLD.period_end_date
+               OR NEW.amount_cents <> OLD.amount_cents
+               OR NEW.applies_to <> OLD.applies_to
+               OR NEW.legal_basis <> OLD.legal_basis
+               OR NEW.document_reference <> OLD.document_reference
+               OR NEW.description <> OLD.description
+               OR COALESCE(NEW.approved_by, -1) <> COALESCE(OLD.approved_by, -1)
+               OR COALESCE(NEW.approved_at, '') <> COALESCE(OLD.approved_at, '')
+               OR COALESCE(NEW.approval_reason, '') <> COALESCE(OLD.approval_reason, '')
+           )
+       );
+END;
+
+CREATE TRIGGER fiscal_deductions_delete_only_draft
+BEFORE DELETE ON fiscal_deductions
+BEGIN
+    SELECT RAISE(ABORT, 'FISCAL_DEDUCTION_NOT_DELETABLE')
+    WHERE OLD.status <> 'draft';
+END;
+
+CREATE TRIGGER fiscal_configuration_audit_no_update
+BEFORE UPDATE ON fiscal_configuration_audit
+BEGIN
+    SELECT RAISE(ABORT, 'FISCAL_AUDIT_IMMUTABLE');
+END;
+
+CREATE TRIGGER fiscal_configuration_audit_no_delete
+BEFORE DELETE ON fiscal_configuration_audit
+BEGIN
+    SELECT RAISE(ABORT, 'FISCAL_AUDIT_IMMUTABLE');
+END;
+
+CREATE TRIGGER sale_fiscal_assessments_no_update
+BEFORE UPDATE ON sale_fiscal_assessments
+BEGIN
+    SELECT RAISE(ABORT, 'SALE_FISCAL_ASSESSMENT_IMMUTABLE');
+END;
+
+CREATE TRIGGER sale_fiscal_assessments_no_delete
+BEFORE DELETE ON sale_fiscal_assessments
+BEGIN
+    SELECT RAISE(ABORT, 'SALE_FISCAL_ASSESSMENT_IMMUTABLE');
+END;
+
+CREATE TRIGGER sale_fiscal_tax_lines_no_update
+BEFORE UPDATE ON sale_fiscal_tax_lines
+BEGIN
+    SELECT RAISE(ABORT, 'SALE_FISCAL_TAX_LINE_IMMUTABLE');
+END;
+
+CREATE TRIGGER sale_fiscal_tax_lines_no_delete
+BEFORE DELETE ON sale_fiscal_tax_lines
+BEGIN
+    SELECT RAISE(ABORT, 'SALE_FISCAL_TAX_LINE_IMMUTABLE');
+END;
+
+CREATE TRIGGER commercial_deposit_policies_no_overlap_active_insert
+BEFORE INSERT ON commercial_deposit_policies
+WHEN NEW.status = 'active'
+BEGIN
+    SELECT RAISE(ABORT, 'COMMERCIAL_POLICY_OVERLAP_ACTIVE')
+    WHERE EXISTS (
+        SELECT 1 FROM commercial_deposit_policies p
+        WHERE p.status = 'active'
+          AND (NEW.valid_until_date IS NULL OR p.valid_from_date <= NEW.valid_until_date)
+          AND (p.valid_until_date IS NULL OR NEW.valid_from_date <= p.valid_until_date)
+    );
+END;
+
+CREATE TRIGGER commercial_deposit_policies_no_overlap_active_update
+BEFORE UPDATE OF status, valid_from_date, valid_until_date ON commercial_deposit_policies
+WHEN NEW.status = 'active'
+BEGIN
+    SELECT RAISE(ABORT, 'COMMERCIAL_POLICY_OVERLAP_ACTIVE')
+    WHERE EXISTS (
+        SELECT 1 FROM commercial_deposit_policies p
+        WHERE p.id <> NEW.id
+          AND p.status = 'active'
+          AND (NEW.valid_until_date IS NULL OR p.valid_from_date <= NEW.valid_until_date)
+          AND (p.valid_until_date IS NULL OR NEW.valid_from_date <= p.valid_until_date)
+    );
+END;
+
+CREATE TRIGGER commercial_deposit_policies_freeze_non_draft_update
+BEFORE UPDATE ON commercial_deposit_policies
+WHEN OLD.status <> 'draft'
+BEGIN
+    SELECT RAISE(ABORT, 'COMMERCIAL_POLICY_ARCHIVED_IMMUTABLE')
+    WHERE OLD.status = 'archived';
+    SELECT RAISE(ABORT, 'COMMERCIAL_POLICY_ACTIVE_IMMUTABLE')
+    WHERE OLD.status = 'active'
+      AND (
+          NEW.status NOT IN ('active', 'archived')
+          OR NEW.code <> OLD.code
+          OR NEW.name <> OLD.name
+          OR NEW.version <> OLD.version
+          OR NEW.valid_from_date <> OLD.valid_from_date
+          OR NEW.base_percent_bps <> OLD.base_percent_bps
+          OR NEW.reserve_percent_bps <> OLD.reserve_percent_bps
+          OR COALESCE(NEW.approved_by, -1) <> COALESCE(OLD.approved_by, -1)
+          OR COALESCE(NEW.approved_at, '') <> COALESCE(OLD.approved_at, '')
+          OR COALESCE(NEW.approval_reason, '') <> COALESCE(OLD.approval_reason, '')
+      );
+END;
+
+CREATE TRIGGER commercial_deposit_policies_delete_only_unused_draft
+BEFORE DELETE ON commercial_deposit_policies
+BEGIN
+    SELECT RAISE(ABORT, 'COMMERCIAL_POLICY_NOT_DELETABLE')
+    WHERE OLD.status <> 'draft';
+END;
+
+-- Editor versionado de comprobantes; revisi?n 2026-12-03.
+-- Las plantillas describen únicamente la presentación de textos complementarios.
+CREATE TABLE receipt_template_versions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    target TEXT NOT NULL CHECK (target IN ('A', 'B')),
+    kind TEXT NOT NULL CHECK (kind IN ('deposit', 'refund', 'prize')),
+    version INTEGER NOT NULL CHECK (version > 0),
+    status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'active', 'archived')),
+    layout_json TEXT NOT NULL CHECK (json_valid(layout_json) AND json_type(layout_json) = 'object'),
+    created_by INTEGER NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL,
+    updated_by INTEGER NOT NULL REFERENCES users(id),
+    updated_at TEXT NOT NULL,
+    activated_by INTEGER REFERENCES users(id),
+    activated_at TEXT,
+    archived_by INTEGER REFERENCES users(id),
+    archived_at TEXT,
+    UNIQUE (target, kind, version),
+    CHECK (
+        (status = 'draft' AND activated_by IS NULL AND activated_at IS NULL AND archived_by IS NULL AND archived_at IS NULL)
+        OR (status = 'active' AND activated_by IS NOT NULL AND activated_at IS NOT NULL AND archived_by IS NULL AND archived_at IS NULL)
+        OR (status = 'archived' AND activated_by IS NOT NULL AND activated_at IS NOT NULL AND archived_by IS NOT NULL AND archived_at IS NOT NULL)
+    )
+);
+
+CREATE UNIQUE INDEX ux_receipt_template_active ON receipt_template_versions(target, kind) WHERE status = 'active';
+
+CREATE TABLE receipt_template_audit (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    template_id INTEGER NOT NULL CHECK (template_id > 0),
+    target TEXT NOT NULL CHECK (target IN ('A', 'B')),
+    kind TEXT NOT NULL CHECK (kind IN ('deposit', 'refund', 'prize')),
+    version INTEGER NOT NULL CHECK (version > 0),
+    action TEXT NOT NULL CHECK (action IN ('create', 'update', 'delete', 'activate', 'archive')),
+    actor_id INTEGER NOT NULL REFERENCES users(id),
+    actor_username TEXT NOT NULL,
+    reason TEXT NOT NULL CHECK (length(trim(reason)) BETWEEN 1 AND 240),
+    before_json TEXT CHECK (before_json IS NULL OR json_valid(before_json)),
+    after_json TEXT CHECK (after_json IS NULL OR json_valid(after_json)),
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX ix_receipt_template_audit_target_kind ON receipt_template_audit(target, kind, id DESC);
+
+CREATE TRIGGER receipt_template_identity_immutable
+BEFORE UPDATE ON receipt_template_versions
+WHEN NEW.id IS NOT OLD.id OR NEW.target IS NOT OLD.target
+    OR NEW.kind IS NOT OLD.kind OR NEW.version IS NOT OLD.version
+    OR NEW.created_by IS NOT OLD.created_by OR NEW.created_at IS NOT OLD.created_at
+BEGIN
+    SELECT RAISE(ABORT, 'RECEIPT_TEMPLATE_IDENTITY_IMMUTABLE');
+END;
+
+CREATE TRIGGER receipt_template_draft_transition_only
+BEFORE UPDATE ON receipt_template_versions
+WHEN OLD.status = 'draft' AND NEW.status NOT IN ('draft', 'active')
+BEGIN
+    SELECT RAISE(ABORT, 'RECEIPT_TEMPLATE_STATUS_INVALID');
+END;
+
+CREATE TRIGGER receipt_template_freeze_non_draft
+BEFORE UPDATE ON receipt_template_versions
+WHEN OLD.status = 'archived' OR (OLD.status = 'active' AND (
+    NEW.status <> 'archived' OR NEW.layout_json IS NOT OLD.layout_json
+    OR NEW.activated_by IS NOT OLD.activated_by OR NEW.activated_at IS NOT OLD.activated_at
+))
+BEGIN
+    SELECT RAISE(ABORT, 'RECEIPT_TEMPLATE_IMMUTABLE');
+END;
+
+CREATE TRIGGER receipt_template_delete_only_draft
+BEFORE DELETE ON receipt_template_versions WHEN OLD.status <> 'draft'
+BEGIN
+    SELECT RAISE(ABORT, 'RECEIPT_TEMPLATE_IMMUTABLE');
+END;
+
+CREATE TRIGGER receipt_template_audit_no_update
+BEFORE UPDATE ON receipt_template_audit
+BEGIN
+    SELECT RAISE(ABORT, 'RECEIPT_TEMPLATE_AUDIT_IMMUTABLE');
+END;
+
+CREATE TRIGGER receipt_template_audit_no_delete
+BEFORE DELETE ON receipt_template_audit
+BEGIN
+    SELECT RAISE(ABORT, 'RECEIPT_TEMPLATE_AUDIT_IMMUTABLE');
 END;

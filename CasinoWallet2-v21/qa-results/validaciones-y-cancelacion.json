@@ -1,0 +1,36 @@
+{
+  "name": "validaciones-y-cancelacion",
+  "cases": 12,
+  "passed": 12,
+  "failed": 0,
+  "groups": {
+    "cancelacion": {
+      "cases": 4,
+      "passed": 4,
+      "failed": 0
+    },
+    "condiciones-invalidas": {
+      "cases": 5,
+      "passed": 5,
+      "failed": 0
+    },
+    "sin-dia-operativo": {
+      "cases": 1,
+      "passed": 1,
+      "failed": 0
+    },
+    "identidad-activacion": {
+      "cases": 1,
+      "passed": 1,
+      "failed": 0
+    },
+    "sms-pendiente": {
+      "cases": 1,
+      "passed": 1,
+      "failed": 0
+    }
+  },
+  "failures": [],
+  "startedAt": "2026-12-08T02:01:48.375Z",
+  "finishedAt": "2026-12-08T02:01:48.508Z"
+}

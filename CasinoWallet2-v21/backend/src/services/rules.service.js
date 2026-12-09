@@ -11,6 +11,14 @@ import rulesRepository from "../repositories/rules.repository.js";
 import clientRuleProfileService from "./clientRuleProfile.service.js";
 import { evaluateRule, evaluateCondition } from "../rules/ruleEvaluator.js";
 import { autoAssignPromotions } from "../promotions/promotionAssignment.service.js";
+import { eligibleCampaigns, eligibleCampaignTargets, awardRulePoints } from "../loyalty/campaigns.service.js";
+import { issueRaffleFolios } from "../loyalty/campaignRaffle.service.js";
+import {
+    isSmsConfigured,
+    normalizeMexicoPhone,
+    renderSmsMessage,
+    validateSmsMessage,
+} from "./sms.service.js";
 /* =========================================================
    APLICAR EL CAMBIO DE CATEGORÍA
    Recibe clientId, category y strict. Valida la categoría y compara el valor
@@ -123,6 +131,7 @@ const executeAssignPromotion = ({
     sourceEvent,
     window,
     simulation,
+    marketingCampaignId = null,
 }) => {
     const latest = clientRuleProfileService.getClientRuleProfile({
         clientId,
@@ -196,6 +205,7 @@ const executeAssignPromotion = ({
         sourceEvent,
         window,
         simulation,
+        marketingCampaignId,
     });
 };
 /* =========================================================
@@ -215,6 +225,7 @@ const executeAction = ({
     strict = false,
     simulation = false,
     window = null,
+    campaignId = undefined,
 }) => {
     if (simulation && action.action_type !== "assign_promotion") {
         return {
@@ -222,6 +233,9 @@ const executeAction = ({
             action_type: action.action_type,
             action_value: action.action_value,
         };
+    }
+    if (action.action_type === "award_points") {
+        return awardRulePoints({ action, clientId, rule, context, sourceEvent, window, campaignId });
     }
     if (action.action_type === "set_category") {
         /* Los eventos category_changed derivados no deben formar A→B→A.
@@ -275,22 +289,81 @@ const executeAction = ({
         });
     }
     if (action.action_type === "send_sms") {
-        /*
-    El proveedor SMS todavía no está conectado.
-    action_value puede guardar:
-    - ID de plantilla
-    - texto
-    - clave de campaña
-    Cuando integremos el proveedor,
-    esta acción llamará al sms.service.js.
-    */
+        if (!isSmsConfigured()) {
+            return {
+                executed: false,
+                pending: true,
+                action_type: "send_sms",
+                action_value: action.action_value,
+                reason: "SMS_PROVIDER_NOT_CONNECTED",
+            };
+        }
 
+        const client = db
+            .prepare(
+                `SELECT id, nombre, primer_apellido, segundo_apellido, celular
+                 FROM clients
+                 WHERE id = ?`,
+            )
+            .get(clientId);
+        const phone = normalizeMexicoPhone(client?.celular);
+        if (!phone) {
+            return {
+                executed: false,
+                action_type: "send_sms",
+                action_value: action.action_value,
+                reason: "CLIENT_PHONE_INVALID",
+            };
+        }
+
+        let rawTemplate = String(action.action_value ?? "").trim();
+        if (/^\d+$/.test(rawTemplate)) {
+            const savedMsg = db
+                .prepare(
+                    `SELECT body FROM marketing_messages WHERE id = ? AND channel = 'sms'`,
+                )
+                .get(Number(rawTemplate));
+            if (savedMsg?.body) rawTemplate = savedMsg.body;
+        }
+        const rendered = renderSmsMessage(rawTemplate, client);
+        const msgCheck = validateSmsMessage(rendered);
+        if (!msgCheck.valid) {
+            return {
+                executed: false,
+                action_type: "send_sms",
+                action_value: action.action_value,
+                reason: "SMS_MESSAGE_INVALID",
+            };
+        }
+
+        if (simulation) {
+            return {
+                executed: false,
+                simulated: true,
+                provider: "contacta",
+                action_type: "send_sms",
+                action_value: action.action_value,
+                preview: {
+                    phone,
+                    msg: msgCheck.msg,
+                },
+            };
+        }
+
+        const eventRef = sourceEvent?.id || Date.now();
         return {
-            executed: false,
-            pending: true,
+            executed: true,
+            queued: true,
+            provider: "contacta",
             action_type: "send_sms",
             action_value: action.action_value,
-            reason: "SMS_PROVIDER_NOT_CONNECTED",
+            sms_job: {
+                clientId,
+                ruleId: rule?.id ?? null,
+                phone,
+                msg: msgCheck.msg,
+                externalId: `cw-r${rule?.id || 0}-c${clientId}-e${eventRef}`,
+            },
         };
     }
     return {
@@ -313,8 +386,9 @@ const getEvaluationProfile = ({
     context,
     sourceEvent,
     simulation = false,
+    target = null,
 }) => {
-    if (!simulation && sourceEvent?.event_key) {
+    if (!target && !simulation && sourceEvent?.event_key) {
         const saved = db
             .prepare(
                 `
@@ -336,10 +410,10 @@ const getEvaluationProfile = ({
             };
         }
     }
-    const campaignAction = rule.actions.find((action) => {
+    const campaignAction = !target && rule.actions.find((action) => {
         return action.action_type === "assign_promotion";
     });
-    const campaign = campaignAction
+    const promotion = target ? target.promotion : campaignAction
         ? db
               .prepare(
                   `
@@ -360,7 +434,7 @@ const getEvaluationProfile = ({
     const window = getRuleWindow({
         rule,
         businessDate,
-        campaign,
+        campaign: target?.campaign || promotion,
     });
     const profile = clientRuleProfileService.getClientRuleProfile({
         clientId,
@@ -368,7 +442,7 @@ const getEvaluationProfile = ({
         businessDate,
         window,
         cutoff: sourceEvent?.occurred_at || context.occurred_at || null,
-        campaignId: campaign?.id || null,
+        campaignId: promotion?.id || null,
         eventId: sourceEvent?.id || null,
     });
     return {
@@ -376,6 +450,33 @@ const getEvaluationProfile = ({
         window,
     };
 };
+
+// Por cada destino se calcula su propio periodo y contador. Así una misma
+// condición puede reutilizarse en campañas con fechas o promociones distintas.
+const getCampaignEvaluations = ({ rule, clientId, context, sourceEvent, simulation = false }) => {
+    const businessDate = sourceEvent?.business_date || context.business_date || getOpenBusinessDate(db);
+    const targets = eligibleCampaignTargets(rule.id, clientId, businessDate, sourceEvent?.occurred_at || null)
+        .filter(target => target.campaign !== null);
+    const keys = new Set(targets.map(target => `${target.campaign.id}:${target.promotion?.id ?? 0}`));
+    if (!simulation && sourceEvent?.event_key) {
+        const saved = db.prepare("SELECT profile_json FROM rule_evaluation_snapshots WHERE event_key=? AND rule_id=?")
+            .get(sourceEvent.event_key, rule.id);
+        if (saved) {
+            const previous = JSON.parse(saved.profile_json);
+            // Un destino retirado o un cliente que ya no participa no obtiene fondos.
+            // Las evaluaciones históricas sin destinos conservan su evidencia y no
+            // generan promociones nuevas por una configuración posterior.
+            return (previous.campaignEvaluations || []).filter(item => keys.has(`${item.campaignId}:${item.promotionId ?? 0}`));
+        }
+    }
+    return targets.map(target => ({
+        campaignId: target.campaign.id,
+        promotionId: target.promotion?.id ?? null,
+        ...getEvaluationProfile({ rule, clientId, context, sourceEvent, simulation, target }),
+    }));
+};
+
+const hasMarketingCampaign = rule => Boolean(rule.campaign_managed || db.prepare("SELECT 1 FROM marketing_campaign_rules WHERE rule_id=? LIMIT 1").get(rule.id));
 
 /* Se confirma antes de intentar las acciones: un rollback de asignación
    no permite que un reintento use nuevas apuestas o depósitos. */
@@ -392,12 +493,12 @@ export const prepareRuleEventProfiles = (event) => {
         if (!ids.has(rule.id)) {
             continue;
         }
-        const evaluation = getEvaluationProfile({
-            rule,
-            clientId: event.client_id,
-            context,
-            sourceEvent: event,
-        });
+        const input = { rule, clientId: event.client_id, context, sourceEvent: event };
+        const evaluation = hasMarketingCampaign(rule)
+            ? { profile: { campaignEvaluations: getCampaignEvaluations(input) }, window: {} }
+            : rule.analysis_scope === "campaign" && !rule.actions.some(action => action.action_type === "assign_promotion")
+                ? { profile: null, window: {} }
+                : getEvaluationProfile(input);
         db.prepare(
             `
         INSERT INTO
@@ -449,13 +550,43 @@ const processEvent = ({
     // prioridad no puede revertir el resultado de una de mayor prioridad.
     let categoryHandled = false;
     for (const rule of rules) {
-        const { profile, window } = getEvaluationProfile({
+        const linked = hasMarketingCampaign(rule);
+        const eventDate = sourceEvent?.business_date || context.business_date || getOpenBusinessDate(db);
+        if (!eligibleCampaigns(rule.id, clientId, eventDate, sourceEvent?.occurred_at || null).length) {
+            results.push({rule_id:rule.id,rule_name:rule.name,matched:false,reason:"CAMPAIGN_AUDIENCE_OR_PERIOD"});
+            continue;
+        }
+        const evaluationInput = {
             rule,
             clientId,
             context,
             sourceEvent,
             simulation,
-        });
+        };
+        if (!linked && rule.analysis_scope === "campaign" && !rule.actions.some(action => action.action_type === "assign_promotion")) {
+            results.push({ rule_id: rule.id, rule_name: rule.name, matched: false, reason: "RULE_CAMPAIGN_REQUIRED" });
+            continue;
+        }
+        const evaluated = linked ? getCampaignEvaluations(evaluationInput) : [getEvaluationProfile(evaluationInput)];
+        if (!evaluated.length) {
+            results.push({ rule_id: rule.id, rule_name: rule.name, matched: false, reason: "CAMPAIGN_CONFIGURATION_CHANGED" });
+            continue;
+        }
+        const raffleActions = [];
+        if (linked && sourceEvent) {
+            const visited = new Set();
+            for (const item of evaluated) {
+                if (!item.profile || visited.has(item.campaignId)) continue;
+                visited.add(item.campaignId);
+                const conditions = rule.conditions.filter(condition => !(rule.recurrence === "per_threshold" &&
+                    condition.parameter === rule.threshold_parameter && condition.operator === ">=" && Number(condition.value) === Number(rule.threshold_amount)));
+                if (!evaluateRule({conditions,profile:item.profile}) && conditions.length) continue;
+                const raffle = issueRaffleFolios({campaignId:item.campaignId,rule,event:sourceEvent,simulation});
+                if (raffle) raffleActions.push(raffle);
+            }
+        }
+        const matchedEvaluations = evaluated.filter(item => item.profile && evaluateRule({ conditions: rule.conditions, profile: item.profile }));
+        const { profile, window, campaignId } = matchedEvaluations[0] || evaluated[0];
         if (!profile) {
             results.push({
                 rule_id: rule.id,
@@ -480,21 +611,21 @@ const processEvent = ({
                 }),
             };
         });
-        const matched = evaluateRule({
-            conditions: rule.conditions,
-            profile,
-        });
+        const matched = matchedEvaluations.length > 0;
         if (!matched) {
             results.push({
                 rule_id: rule.id,
                 matched: false,
                 window,
                 conditions,
+                ...(raffleActions.length ? {actions:raffleActions} : {}),
+                ...(linked ? { marketing_campaign_ids: [], marketing_campaign_evaluated_ids: [...new Set(evaluated.map(item => item.campaignId))] } : {}),
             });
             continue;
         }
-        const actions = [];
+        const actions = [...raffleActions];
         for (const action of rule.actions) {
+            if (linked && action.action_type === "assign_promotion") continue;
             if (action.action_type === "set_category" && categoryHandled) {
                 actions.push({
                     executed: false,
@@ -513,6 +644,7 @@ const processEvent = ({
                 strict,
                 window,
                 simulation,
+                campaignId,
             });
             actions.push(result);
             if (
@@ -527,12 +659,27 @@ const processEvent = ({
                 categoryHandled = true;
             }
         }
+        if (linked) {
+            for (const item of matchedEvaluations) {
+                if (item.promotionId === null) continue;
+                const result = executeAssignPromotion({
+                    action: { action_type: "assign_promotion", action_value: item.promotionId },
+                    clientId, rule, profile: item.profile, context, sourceEvent, window: item.window, simulation,
+                    marketingCampaignId: item.campaignId,
+                });
+                actions.push({ ...result, promotion_id: item.promotionId, marketing_campaign_id: item.campaignId });
+            }
+        }
         results.push({
             rule_id: rule.id,
             rule_name: rule.name,
             window,
             conditions,
             matched: true,
+            ...(linked ? {
+                marketing_campaign_ids: [...new Set(matchedEvaluations.map(item => item.campaignId))],
+                marketing_campaign_evaluated_ids: [...new Set(evaluated.map(item => item.campaignId))],
+            } : {}),
             actions,
         });
     }

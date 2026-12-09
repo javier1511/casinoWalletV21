@@ -1,12 +1,13 @@
+import { confirmOperation } from "./ConfirmationDialog.js";
 import { calculateSaleDeposit } from "../backend/src/services/saleDeposit.service.js";
 import { hasRole } from "./RoleHome.js";
 import PromotionWagerSummary from "./PromotionWagerSummary.js";
 import PromotionDetails from "./PromotionDetails.js";
 import DetailsModal from "./DetailsModal.js";
 import { formatDate } from "./DateFormat.js";
-import { initializeSaleLayout, updateCustomerSummary } from "./SaleLayout.js";
+import { initializeSaleLayout, updateCustomerSummary, resetCustomerSummary } from "./SaleLayout.js";
 import "./PageSession.js";
-import { apiFetch as fetch } from "./ApiFetch.js";
+import { apiFetch as fetch, hasPermission } from "./ApiFetch.js";
 import renderMenu from "./menuItems.js";
 import Title from "./Title.js";
 import TextContent from "./Text.js";
@@ -14,10 +15,13 @@ import Time from "./Time.js";
 import Inputs from "./Inputs.js";
 import Modal from "./AlertModal.js";
 import Ticket from "./Ticket.js";
+import WithdrawalPreview from "./WithdrawalPreview.js";
+import BalanceWageringDetails from "./BalanceWageringDetails.js";
 import Auth from "./Auth.js";
 import { API_URL } from "./config.js";
 import Popup from "./Popup.js";
 import Calculator from "./Calculator.js";
+import { configureMoneyInput, parseMoneyInput, moneyInputAmount, sumMoneyInputs } from "./MoneyInput.js";
 import RfidKeyboard from "./RfidKeyboard.js";
 import CurrencyFormatter from "./CurrencyFormatter.js";
 import ChangesModal from "./ChangesModal.js";
@@ -81,13 +85,14 @@ const clientVentasInputContainer = document.querySelector(
     ".ventas__client-input-container",
 );
 const clientVentasInputClass = new Inputs({
-    type: "text",
+    type: "password",
     placeholder: "Buscar cliente por tarjeta",
     id: "clientVentasInput",
     className: "client__ventas-input",
 });
 clientVentasInputClass.render(clientVentasInputContainer);
 const clientVentasInputValue = document.querySelector("#clientVentasInput");
+clientVentasInputValue.setAttribute("autocomplete", "off");
 const rfid = new RfidKeyboard({
     input: clientVentasInputValue,
     onRead: ({ cardUid }) => {},
@@ -96,8 +101,10 @@ const clientVentasButton = document.querySelector(".ventas__client-button");
 const ventasAlertModal = new Modal();
 const clientVentasSearchValidator = () => {
     const errors = [];
-    if (clientVentasInputValue.value === "") {
-        errors.push("No puede ir vacio buscar cliente por tarjeta");
+    if (!clientVentasInputValue.value.trim()) {
+        errors.push("Acerca la tarjeta del cliente al lector antes de buscar.");
+    } else if (rfid.timer && clientVentasInputValue.value === "Cargando...") {
+        errors.push("Espera a que termine la lectura de la tarjeta.");
     }
     return errors;
 };
@@ -255,13 +262,18 @@ const renderAvailablePromotions = ({
         return addPromotion(promotion, false);
     });
 };
+let clientSearchInFlight = false;
 clientVentasButton.addEventListener("click", async (e) => {
     e.preventDefault();
+    if (clientSearchInFlight) return;
     const errors = clientVentasSearchValidator();
     if (errors.length > 0) {
         ventasAlertModal.open(errors[0]);
         return;
     }
+    clientSearchInFlight = true;
+    clientVentasButton.disabled = true;
+    clientVentasButton.textContent = "Buscando…";
     try {
         const cardUid = clientVentasInputValue.value.trim().toUpperCase();
         const response = await fetch(
@@ -283,6 +295,10 @@ clientVentasButton.addEventListener("click", async (e) => {
     } catch (error) {
         console.error(error);
         ventasAlertModal.open(error.message);
+    } finally {
+        clientSearchInFlight = false;
+        clientVentasButton.disabled = false;
+        clientVentasButton.textContent = "Buscar";
     }
 });
 
@@ -294,6 +310,7 @@ const clientVentasDataContainer = document.querySelector(
     ".ventas__client-fetch-container",
 );
 const clientVentasRender = (client) => {
+    const changedClient = !selectedClient || Number(selectedClient.id) !== Number(client.id);
     if (
         selectedClient &&
         (Number(selectedClient.id) !== Number(client.id) ||
@@ -339,6 +356,7 @@ const clientVentasRender = (client) => {
     detail.className = "sales-customer-card__details";
     for (const [title, field] of [
         ["Celular", client.celular],
+        ["Correo", client.email],
         ["CURP", client.curp],
         ["Género", client.genero],
         ["Nacimiento", formatDate(client.nacimiento)],
@@ -354,6 +372,9 @@ const clientVentasRender = (client) => {
         detail.append(pair);
     }
     container.append(heading, meta, wallets);
+    if (client.balance_wagering && (client.balance_wagering.enabled || client.balance_wagering.deposits?.length)) {
+        new BalanceWageringDetails(client.balance_wagering).render(container);
+    }
     if (Number(client.deposit_play_only_balance) > 0) {
         const gameCreditNotice = document.createElement("p");
         gameCreditNotice.className = "sales-customer-card__meta";
@@ -364,6 +385,8 @@ const clientVentasRender = (client) => {
     clientVentasDataContainer.append(container);
     selectedClient = client;
     clientId = client.id;
+    if (changedClient) withdrawalPreview.kind.value = "full";
+    withdrawalPreview.clear();
 };
 
 /* =========================================================
@@ -423,10 +446,15 @@ const fondoInputClass = new Inputs({
     placeholder: "0.00",
     className: "ventas__amounts-inputs",
     id: "fondoInput",
-    labelTextContent: "Fondo",
-    readOnly: true,
+    labelTextContent: "Fondo de caja (sin cliente)",
+    readOnly: false,
 });
 fondoInputClass.render(ventasAmountsInputsFondoContainer);
+const registerFundButton = document.createElement("button");
+registerFundButton.type = "button";
+registerFundButton.textContent = "Registrar fondo";
+registerFundButton.className = "cashier-fund-button";
+ventasAmountsInputsFondoContainer.appendChild(registerFundButton);
 
 /* =========================================================
    EFECTIVO
@@ -480,13 +508,12 @@ const reposicionTarjetaField = new Inputs({
 });
 reposicionTarjetaField.render(reposicionTarjetaContainer);
 const reposicionTarjetaInput = reposicionTarjetaField.input;
-reposicionTarjetaInput.dataset.calculatorDecimal = "true";
 const replacementStatus = document.createElement("small");
 replacementStatus.id = "reposicionTarjetaStatus";
 replacementStatus.setAttribute("role", "status");
 reposicionTarjetaContainer.append(replacementStatus);
 reposicionTarjetaInput.setAttribute("aria-describedby", replacementStatus.id);
-const canReplaceCard = hasRole(role, ["admin", "moderator"]);
+const canReplaceCard = hasPermission("cards_security");
 const replacementHint = canReplaceCard
     ? "Captura el importe para abrir el lector de la tarjeta nueva."
     : "Requiere una cuenta de administrador o moderador.";
@@ -621,7 +648,7 @@ const ventasOperationalUserTitleContainer = document.querySelector(
     ".ventas__operational-user-title-container",
 );
 const ventasOperationalUserTitle = new Title({
-    text: "Informacion del usuario",
+    text: "Información del usuario",
     className: "ventas__operational-user-title",
 });
 ventasOperationalUserTitle.render(ventasOperationalUserTitleContainer);
@@ -638,25 +665,25 @@ const ventasOperationalUserInputClass = new Inputs({
 ventasOperationalUserInputClass.render(ventasOperationalUserInputContainer);
 const ventasOperationalUserIdInputClass = new Inputs({
     type: "text",
-    placeholder: "Usuario Id",
+    placeholder: "ID de usuario",
     id: "ventasOperationalUserId",
-    labelTextContent: "Usuario Id",
+    labelTextContent: "ID de usuario",
     readOnly: true,
 });
 ventasOperationalUserIdInputClass.render(ventasOperationalUserInputContainer);
 const ventasOperationalSessionInputClass = new Inputs({
     type: "text",
-    placeholder: "Sesion",
+    placeholder: "Sesión",
     id: "ventasOperationalCashierSessionId",
-    labelTextContent: "Sesion",
+    labelTextContent: "Sesión",
     readOnly: true,
 });
 ventasOperationalSessionInputClass.render(ventasOperationalUserInputContainer);
 const ventasOperationalBusinessDayIdInputClass = new Inputs({
     type: "text",
-    placeholder: "Dia operativo id",
+    placeholder: "ID de día operativo",
     id: "ventasOperationalBusinessDayId",
-    labelTextContent: "Dia operativo id",
+    labelTextContent: "ID de día operativo",
     readOnly: true,
 });
 ventasOperationalBusinessDayIdInputClass.render(
@@ -711,6 +738,76 @@ const pagoPromotionWithdrawableInput = document.querySelector(
 );
 const pagoCourtesyInput = document.querySelector("#pagoCourtesyInput");
 const jackpotInput = document.querySelector("#jackpotInput");
+const monetaryInputs = [fondoInput, efectivoInput, tarjetaInput, dolaresInput, reposicionTarjetaInput, promocionInput, cortesiaInput, pagoInput, pagoPromotionWithdrawableInput, pagoCourtesyInput, jackpotInput];
+monetaryInputs.forEach(configureMoneyInput);
+
+/* =========================================================
+   DESGLOSE FISCAL DEL RETIRO
+========================================================= */
+let withdrawalPreviewInFlight = false;
+const withdrawalPreview = new WithdrawalPreview(async () => {
+    const errors = salesValidator();
+    if (errors.length) return ventasAlertModal.open(errors[0]);
+    if (!hasWithdrawalAmount()) return ventasAlertModal.open("Captura el importe que deseas retirar.");
+    try {
+        await requestWithdrawalPreview();
+    } catch (error) {
+        ventasAlertModal.open(error.message);
+    }
+});
+withdrawalPreview.render(document.querySelector("#withdrawal-preview"));
+
+const withdrawalInputs = [pagoInput, pagoPromotionWithdrawableInput, pagoCourtesyInput, jackpotInput];
+const hasWithdrawalAmount = () => withdrawalInputs.some(input => moneyInputAmount(input) > 0);
+function withdrawalAmounts() {
+    const [pago_balance, pago_promotion_withdrawable, pago_courtesy, jackpot] = withdrawalInputs.map(moneyInputAmount);
+    return {
+        withdrawal_kind: withdrawalPreview.kind.value,
+        efectivo: moneyInputAmount(efectivoInput),
+        tarjeta: moneyInputAmount(tarjetaInput),
+        dolares: moneyInputAmount(dolaresInput),
+        cortesia: moneyInputAmount(cortesiaInput),
+        pago: sumMoneyInputs(withdrawalInputs.slice(0, 3)),
+        pago_balance,
+        pago_promotion_withdrawable,
+        pago_courtesy,
+        jackpot,
+    };
+}
+for (const input of [...withdrawalInputs, efectivoInput, tarjetaInput, dolaresInput, cortesiaInput]) {
+    for (const event of ["input", "change"]) input.addEventListener(event, () => withdrawalPreview.clear());
+}
+async function requestWithdrawalPreview() {
+    if (withdrawalPreviewInFlight || saleInFlight) throw new Error("Hay una consulta de retiro en curso.");
+    const selectedId = clientId;
+    const amounts = withdrawalAmounts();
+    const expectedAmounts = JSON.stringify(amounts);
+    const submitWasDisabled = ventasAmountsButton.disabled;
+    withdrawalPreviewInFlight = true;
+    withdrawalPreview.button.disabled = true;
+    withdrawalPreview.kind.disabled = true;
+    ventasAmountsButton.disabled = true;
+    try {
+        const response = await fetch(`${API_URL}/sales/withdrawal-preview/${selectedId}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: expectedAmounts,
+        });
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.message || "No fue posible consultar el retiro.");
+        if (Number(clientId) !== Number(selectedId) || JSON.stringify(withdrawalAmounts()) !== expectedAmounts) {
+            withdrawalPreview.clear("Los importes o el cliente cambiaron. Calcula el retiro nuevamente.");
+            throw new Error("Los importes o el cliente cambiaron durante la consulta.");
+        }
+        withdrawalPreview.show(data);
+        return data;
+    } finally {
+        withdrawalPreviewInFlight = false;
+        withdrawalPreview.button.disabled = false;
+        withdrawalPreview.kind.disabled = false;
+        ventasAmountsButton.disabled = submitWasDisabled;
+    }
+}
 
 /* =========================================================
    REPOSICIÓN DE TARJETA
@@ -737,17 +834,18 @@ replacementModal.inputContainer.append(replacementError);
 
 let replacementClient = null;
 let replacementCard = null;
-const amountPattern = /^(?:0|[1-9]\d*)(?:[.,]\d{1,2})?$/;
-const readSaleAmount = (input) => {
-    const raw = input.value.trim();
-    const amount = Number(raw.replace(",", "."));
-    return amountPattern.test(raw) && Number.isSafeInteger(Math.round(amount * 100)) ? amount : 0;
-};
+const readSaleAmount = moneyInputAmount;
 const currentReplacementAmount = () => readSaleAmount(reposicionTarjetaInput);
 const amountSummaryTitle = document.querySelector("#sales-amount-summary-title");
 const amountSummary = amountSummaryTitle.nextElementSibling;
+const amountSummaryPolicyNote = document.createElement("p");
+amountSummaryPolicyNote.className = "sales-amount-summary__policy";
+amountSummaryPolicyNote.hidden = true;
+amountSummaryTitle.after(amountSummaryPolicyNote);
+
 for (const [after, field, label] of [
     ["base", "component", "Componente del 25%"],
+    ["reserve", "fiscalWithheld", "Impuestos retenidos en recarga"],
     ["custody", "credited", "Abono a Balance"],
     ["credited", "withdrawable", "Abono retirable"],
     ["withdrawable", "playOnly", "Crédito para juego (no retirable)"],
@@ -760,52 +858,172 @@ for (const [after, field, label] of [
     row.append(term, value);
     amountSummary.querySelector(`[data-sale-amount="${after}"]`).parentElement.after(row);
 }
+const amountSummaryFiscalLines = document.createElement("ul");
+amountSummaryFiscalLines.className = "sales-amount-summary__fiscal-lines";
+amountSummaryFiscalLines.hidden = true;
+amountSummary.after(amountSummaryFiscalLines);
+
 const amountSummaryCells = document.querySelectorAll("[data-sale-amount]");
 const creditedLabel = amountSummary.querySelector('[data-sale-amount="credited"]').previousElementSibling;
+const reserveLabel = amountSummary.querySelector('[data-sale-amount="reserve"]').previousElementSibling;
+let activeDepositState = null;
+let latestDepositPreview = null;
+let depositPreviewBlockedMessage = "";
+let depositPreviewTimer = null;
+let depositPreviewSequence = 0;
 
-const renderSaleAmounts = (title, deposit = {}, replacement = 0) => {
+function formatRateBpsShort(bps) {
+    const pct = Number(bps || 0) / 100;
+    return Number.isInteger(pct) ? `${pct}%` : `${pct.toFixed(2).replace(/0$/, "")}%`;
+}
+
+const renderSaleAmounts = (title, deposit = {}, replacement = 0, meta = null) => {
     amountSummaryTitle.textContent = title;
     const hasPlayCredit = deposit?.playOnly > 0;
+    const isStructured = Boolean(deposit?.structured);
+    const commercial = meta?.commercialPolicy ?? deposit?.commercialPolicy ?? activeDepositState?.commercialPolicy ?? null;
+    const fiscalProfile = meta?.fiscalProfile ?? deposit?.fiscalProfile ?? activeDepositState?.fiscalProfile ?? null;
+    const fiscalLines = meta?.fiscalLines ?? deposit?.fiscalLines ?? [];
+    const hasFiscalDeposit = Boolean(
+        (Array.isArray(fiscalLines) && fiscalLines.length > 0) ||
+        Number(deposit?.fiscalWithheld) > 0 ||
+        Number(deposit?.fiscalAssumed) > 0,
+    );
+
     creditedLabel.textContent = hasPlayCredit ? "Abono total en tarjeta" : "Abono a Balance";
+    if (isStructured) {
+        const effRate = commercial ? formatRateBpsShort(commercial.effectiveReservePercentBps ?? commercial.effective_reserve_bps ?? 0) : "0%";
+        reserveLabel.textContent = `Reserva comercial (${effRate})`;
+    } else {
+        reserveLabel.textContent = "Reserva";
+    }
+
+    const policyNotes = [];
+    if (depositPreviewBlockedMessage && !meta?.deposit) {
+        policyNotes.push(depositPreviewBlockedMessage);
+    } else {
+        if (commercial && (commercial.id != null || isStructured)) {
+            const effRate = formatRateBpsShort(commercial.effectiveReservePercentBps ?? commercial.effective_reserve_bps ?? 0);
+            policyNotes.push(`Política comercial: ${commercial.name} (${effRate})`);
+        }
+        if (fiscalProfile?.name) {
+            policyNotes.push(`Perfil fiscal activo: ${fiscalProfile.name}${fiscalProfile.version ? ` v${fiscalProfile.version}` : ""}`);
+        }
+    }
+    amountSummaryPolicyNote.textContent = policyNotes.join(" · ");
+    amountSummaryPolicyNote.hidden = policyNotes.length === 0;
+
     for (const cell of amountSummaryCells) {
         const field = cell.dataset.saleAmount;
         if (field === "withdrawable" || field === "playOnly") {
             cell.parentElement.hidden = !hasPlayCredit;
+        } else if (field === "fiscalWithheld") {
+            cell.parentElement.hidden = !hasFiscalDeposit;
+        } else if (field === "base" || field === "component" || field === "custody") {
+            cell.parentElement.hidden = isStructured;
         }
         const value = field === "replacement"
             ? replacement
             : deposit?.[field];
         cell.textContent = value == null ? "—" : currency.format(value);
     }
+
+    amountSummaryFiscalLines.replaceChildren();
+    if (Array.isArray(fiscalLines) && fiscalLines.length > 0) {
+        for (const line of fiscalLines) {
+            const li = document.createElement("li");
+            const rate = line.rateLabel || formatRateBpsShort(line.rateBps);
+            li.textContent = line.settlementMode === "assumed_by_operator"
+                ? `${line.conceptName} (${rate} · asumido por el operador): cliente $0.00 / operador ${currency.format(line.assumedByOperator)}`
+                : `${line.conceptName} (${rate} · retenido en recarga): ${currency.format(line.withheld)}`;
+            amountSummaryFiscalLines.append(li);
+        }
+        amountSummaryFiscalLines.hidden = false;
+    } else {
+        amountSummaryFiscalLines.hidden = true;
+    }
 };
+
+async function requestAuthorizedDepositPreview({ silent = false } = {}) {
+    const seq = ++depositPreviewSequence;
+    const payload = {
+        efectivo: readSaleAmount(efectivoInput),
+        tarjeta: readSaleAmount(tarjetaInput),
+        dolares: readSaleAmount(dolaresInput),
+        ...(activeBusinessDay?.business_date ? { business_date: activeBusinessDay.business_date } : {}),
+    };
+    const response = await fetch(`${API_URL}/sales/deposit-preview`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    if (!response.ok || !data.ok) {
+        if (response.status === 409 && data.code === "OPERATION_CONFIGURATION_REQUIRED") {
+            depositPreviewBlockedMessage = data.message || "Completa la configuración de Wagering de Balance antes de calcular depósitos.";
+            activeDepositState = null;
+            latestDepositPreview = null;
+            const gross = Math.round((payload.efectivo + payload.tarjeta + payload.dolares) * 100) / 100;
+            renderSaleAmounts(
+                "Vista previa del depósito y reposición",
+                { gross, reserve: null, fiscalWithheld: null, credited: null, structured: true },
+                currentReplacementAmount(),
+                null,
+            );
+        }
+        if (!silent) throw new Error(data.message || "No fue posible calcular el desglose del depósito.");
+        return null;
+    }
+    if (seq !== depositPreviewSequence) return data;
+    depositPreviewBlockedMessage = "";
+    latestDepositPreview = data;
+    activeDepositState = {
+        commercialPolicy: data.commercialPolicy,
+        fiscalProfile: data.fiscalProfile,
+    };
+    renderSaleAmounts(
+        "Vista previa del depósito y reposición",
+        data.deposit,
+        currentReplacementAmount(),
+        data,
+    );
+    return data;
+}
 
 const previewSaleAmounts = () => {
     let deposit;
     try {
-        const { grossCents, baseCents, reserveCents, custodyCents, componentCents, creditedCents } = calculateSaleDeposit({
-            cash: readSaleAmount(efectivoInput),
-            card: readSaleAmount(tarjetaInput),
-            dollars: readSaleAmount(dolaresInput),
-        });
+        const cash = readSaleAmount(efectivoInput);
+        const card = readSaleAmount(tarjetaInput);
+        const dollars = readSaleAmount(dolaresInput);
+        const gross = Math.round((cash + card + dollars) * 100) / 100;
         deposit = {
-            gross: grossCents / 100,
-            base: baseCents / 100,
-            reserve: reserveCents / 100,
-            custody: custodyCents / 100,
-            component: componentCents / 100,
-            credited: creditedCents / 100,
+            gross,
+            reserve: null,
+            fiscalWithheld: null,
+            credited: null,
+            structured: true,
         };
     } catch (error) {
         if (error.message !== "SALE_DEPOSIT_OUT_OF_RANGE") {
             throw error;
         }
     }
+    latestDepositPreview = null;
     renderSaleAmounts(
         "Vista previa del depósito y reposición",
         deposit,
         currentReplacementAmount(),
+        activeDepositState,
     );
+    clearTimeout(depositPreviewTimer);
+    depositPreviewTimer = setTimeout(() => {
+        requestAuthorizedDepositPreview({ silent: true }).catch(() => {});
+    }, 120);
 };
+document.addEventListener("operation-configuration-changed", () => {
+    requestAuthorizedDepositPreview({ silent: true }).catch(() => {});
+});
 for (const input of [efectivoInput, tarjetaInput, dolaresInput, reposicionTarjetaInput]) {
     input.addEventListener("input", previewSaleAmounts);
     input.addEventListener("change", previewSaleAmounts);
@@ -826,7 +1044,7 @@ const openCardReplacement = () => {
         return;
     }
     const raw = reposicionTarjetaInput.value.trim();
-    if (raw && !amountPattern.test(raw)) {
+    if (!parseMoneyInput(raw)) {
         clearCardReplacement();
         ventasAlertModal.open("Ingresa un importe de reposición válido.");
         return;
@@ -857,6 +1075,8 @@ const openCardReplacement = () => {
         customer.segundo_apellido,
     ].filter(Boolean).join(" ");
     replacementClient = { id: customer.id, oldUid: customer.card_uid };
+    replacementModal.input.type = "password";
+    replacementModal.input.setAttribute("autocomplete", "off");
     replacementModal.input.value = replacementCard?.newUid ?? "";
     replacementCard = null;
     replacementStatus.textContent = replacementHint;
@@ -936,46 +1156,38 @@ replacementModal.modal.addEventListener("keydown", (event) => {
 
 const salesValidator = () => {
     const errors = [];
-    for (const input of [
-        fondoInput,
-        efectivoInput,
-        tarjetaInput,
-        dolaresInput,
-        reposicionTarjetaInput,
-        promocionInput,
-        cortesiaInput,
-        pagoInput,
-        pagoPromotionWithdrawableInput,
-        pagoCourtesyInput,
-        jackpotInput,
-    ]) {
-        const raw = input.value.trim();
-        if (raw && !amountPattern.test(raw)) {
+    for (const input of monetaryInputs) {
+        const parsed = parseMoneyInput(input.value);
+        if (!parsed) {
             errors.push(
-                "Los importes deben ser positivos y tener hasta dos decimales, sin separadores de miles.",
+                "Los importes deben ser positivos y tener hasta dos decimales, sin separadores de miles ni importes fuera de rango.",
             );
         } else {
-            input.value = raw.replace(",", ".");
+            input.value = parsed.normalized;
         }
     }
+    try { sumMoneyInputs(withdrawalInputs.slice(0,3)); } catch (error) { errors.push(error.message); }
     if (errors.length) {
         return errors;
     }
     if (!clientId || !selectedClient) {
         errors.push("Primero debes buscar y seleccionar un cliente");
     }
-    const fondo = Number(fondoInput.value) || 0;
-    const efectivo = Number(efectivoInput.value) || 0;
-    const tarjeta = Number(tarjetaInput.value) || 0;
-    const dolares = Number(dolaresInput.value) || 0;
+    const fondo = moneyInputAmount(fondoInput);
+    if (fondo > 0) {
+        errors.push("El fondo de caja se registra con el botón Registrar fondo, sin seleccionar cliente.");
+    }
+    const efectivo = moneyInputAmount(efectivoInput);
+    const tarjeta = moneyInputAmount(tarjetaInput);
+    const dolares = moneyInputAmount(dolaresInput);
     const reposicionTarjeta = currentReplacementAmount();
-    const promocion = Number(promocionInput.value) || 0;
-    const cortesia = Number(cortesiaInput.value) || 0;
-    const pago = Number(pagoInput.value) || 0;
+    const promocion = moneyInputAmount(promocionInput);
+    const cortesia = moneyInputAmount(cortesiaInput);
+    const pago = moneyInputAmount(pagoInput);
     const pagoPromotionWithdrawable =
-        Number(pagoPromotionWithdrawableInput.value) || 0;
-    const pagoCourtesy = Number(pagoCourtesyInput.value) || 0;
-    const jackpot = Number(jackpotInput.value) || 0;
+        moneyInputAmount(pagoPromotionWithdrawableInput);
+    const pagoCourtesy = moneyInputAmount(pagoCourtesyInput);
+    const jackpot = moneyInputAmount(jackpotInput);
     if (
         fondo < 0 ||
         efectivo < 0 ||
@@ -1146,6 +1358,7 @@ const initializeSalesPage = async () => {
     if (currentCashierSession && activeBusinessDay) {
         ventasAmountsButton.disabled = false;
     }
+    await requestAuthorizedDepositPreview({ silent: true }).catch(() => {});
 };
 initializeSalesPage();
 
@@ -1160,6 +1373,61 @@ function newRequestKey() {
         return value.toString(16).padStart(2, "0");
     }).join("");
 }
+let fundInFlight = false;
+registerFundButton.addEventListener("click", async () => {
+    if (fundInFlight || saleInFlight) return;
+    let pendingFund;
+    try {
+        pendingFund = JSON.parse(sessionStorage.getItem("pendingCashierFund") || "null");
+    } catch {
+        ventasAlertModal.open("Hay una solicitud de fondo pendiente que requiere revisión.");
+        return;
+    }
+    if (pendingFund && pendingFund.userId !== Number(userId)) {
+        ventasAlertModal.open("El fondo pendiente pertenece a otro usuario. Inicia su sesión para verificarlo.");
+        return;
+    }
+    if (!pendingFund) {
+        const parsed = parseMoneyInput(fondoInput.value);
+        const amountCents = parsed?.cents ?? 0;
+        if (!parsed || amountCents <= 0) {
+            ventasAlertModal.open("Ingresa un importe de fondo de caja mayor a cero.");
+            return;
+        }
+        if (currentCashierSession?.status !== "open" || !activeBusinessDay || currentCashierSession.business_day_id !== activeBusinessDay.id) {
+            ventasAlertModal.open("Abre tu sesión de caja y el día operativo antes de registrar un fondo.");
+            return;
+        }
+        fondoInput.value = parsed.normalized;
+        if (!(await confirmOperation(`Registrar ${currency.format(amountCents / 100)} de fondo de caja. No se acredita el saldo de ningún cliente.`))) return;
+        pendingFund = { userId: Number(userId), payload: { cashierSessionId: currentCashierSession.id, amountCents, requestKey: newRequestKey() } };
+        sessionStorage.setItem("pendingCashierFund", JSON.stringify(pendingFund));
+    }
+    fundInFlight = true;
+    registerFundButton.disabled = true;
+    try {
+        const response = await fetch(`${API_URL}/cashier/funds`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(pendingFund.payload),
+        });
+        const data = await response.json();
+        if (!response.ok || data.ok !== true) {
+            if (response.status === 400 || response.status === 403 || response.status === 409 || response.status === 404) {
+                sessionStorage.removeItem("pendingCashierFund");
+            }
+            throw new Error(data.message || "No fue posible confirmar el fondo.");
+        }
+        sessionStorage.removeItem("pendingCashierFund");
+        fondoInput.value = "";
+        ventasAlertModal.open(`Fondo de caja #${data.data.id} registrado: ${currency.format(data.data.amount_cents / 100)}.`);
+    } catch (error) {
+        ventasAlertModal.open(`${error.message}${sessionStorage.getItem("pendingCashierFund") ? " Vuelve a pulsar Registrar fondo para consultar la misma solicitud." : ""}`);
+    } finally {
+        fundInFlight = false;
+        registerFundButton.disabled = false;
+    }
+});
 const pendingNotice = document.createElement("p");
 pendingNotice.className = "pending-sale-notice";
 ventasAmountsButton.parentElement.append(pendingNotice);
@@ -1171,6 +1439,7 @@ ventasAmountsButton.addEventListener("click", async (e) => {
     e.preventDefault();
     if (
         saleInFlight ||
+        withdrawalPreviewInFlight ||
         replacementModal.modal.classList.contains("changesModal--active")
     ) {
         return;
@@ -1180,7 +1449,7 @@ ventasAmountsButton.addEventListener("click", async (e) => {
         pending = JSON.parse(sessionStorage.getItem("pendingSale") || "null");
     } catch {
         ventasAlertModal.open(
-            "El registro local de la venta pendiente es ilegible. Consulta Comprobantes antes de continuar; no se enviará otra venta.",
+            "El registro local de la venta pendiente es ilegible. Consulta Transacciones (o solicita a Superadministración revisar Comprobantes) antes de continuar; no se enviará otra venta.",
         );
         return;
     }
@@ -1191,16 +1460,45 @@ ventasAmountsButton.addEventListener("click", async (e) => {
             return;
         }
         const hasDeposit = [efectivoInput, tarjetaInput, dolaresInput].some(
-            (input) => Number(input.value) > 0,
+            (input) => moneyInputAmount(input) > 0,
         );
         const replacementAmount = currentReplacementAmount();
+        const hasWithdrawal = hasWithdrawalAmount();
+        let depositPreview = null;
+        if (hasDeposit) {
+            try {
+                depositPreview = await requestAuthorizedDepositPreview();
+            } catch (error) {
+                ventasAlertModal.open(error.message);
+                return;
+            }
+        }
+        let fiscalPreview = null;
+        if (hasWithdrawal) {
+            try {
+                fiscalPreview = await requestWithdrawalPreview();
+                if (!fiscalPreview.eligible || !fiscalPreview.fingerprint) {
+                    ventasAlertModal.open(withdrawalPreview.message(fiscalPreview));
+                    return;
+                }
+            } catch (error) {
+                ventasAlertModal.open(error.message);
+                return;
+            }
+        }
+        const depositDetails = depositPreview?.deposit?.structured
+            ? ` Recibido: ${currency.format(depositPreview.deposit.gross)}. Reserva comercial: ${currency.format(depositPreview.deposit.reserve)}.${depositPreview.deposit.fiscalWithheld > 0 ? ` Impuestos retenidos: ${currency.format(depositPreview.deposit.fiscalWithheld)}.` : ""} Saldo acreditado a Balance: ${currency.format(depositPreview.deposit.credited)}.`
+            : "";
         const confirmation = hasDeposit
-            ? "¿Confirmas el depósito? Se abona a Balance todo lo recibido menos la reserva. La custodia se muestra en el comprobante."
+            ? `¿Confirmas el depósito?${depositDetails}`
             : "¿Confirmas registrar esta venta y emitir su comprobante digital?";
         const replacementConfirmation = replacementAmount
             ? ` Se cobrará ${currency.format(replacementAmount)} por la reposición de la tarjeta.`
             : "";
-        if (!confirm(confirmation + replacementConfirmation)) {
+        const fiscalConfirmation = fiscalPreview
+            ? ` ${withdrawalPreview.kind.value === "prize_only" ? "Retiro de premio." : "Retiro total."} Devolución: ${currency.format(fiscalPreview.withdrawal.refund)}. Premio: ${currency.format(fiscalPreview.withdrawal.prize)}. Retención federal: ${currency.format(fiscalPreview.withdrawal.federal)}. Retención estatal: ${currency.format(fiscalPreview.withdrawal.state)}. Total a entregar: ${currency.format(fiscalPreview.withdrawal.net)}. Saldo que permanece: ${currency.format(fiscalPreview.withdrawal.balanceAfter)}.`
+            : "";
+        if (!await confirmOperation(confirmation + replacementConfirmation + fiscalConfirmation)) {
             return;
         }
         const { today, currentTime } = time.getDateTime();
@@ -1224,25 +1522,24 @@ ventasAmountsButton.addEventListener("click", async (e) => {
                 fecha_real: today,
                 hora_real: currentTime,
                 hora_transaccion: currentTime,
-                fondo: Number(fondoInput.value) || 0,
-                efectivo: Number(efectivoInput.value) || 0,
-                tarjeta: Number(tarjetaInput.value) || 0,
-                dolares: Number(dolaresInput.value) || 0,
+                fondo: moneyInputAmount(fondoInput),
+                efectivo: moneyInputAmount(efectivoInput),
+                tarjeta: moneyInputAmount(tarjetaInput),
+                dolares: moneyInputAmount(dolaresInput),
+                ...(depositPreview?.fingerprint && { deposit_expected: depositPreview.fingerprint }),
                 ...(replacementAmount > 0 && {
                     reposicion_tarjeta: replacementAmount,
                     replacement_card_uid: replacementCard.newUid,
                 }),
-                promocion: Number(promocionInput.value) || 0,
-                cortesia: Number(cortesiaInput.value) || 0,
-                pago:
-                    (Number(pagoInput.value) || 0) +
-                    (Number(pagoPromotionWithdrawableInput.value) || 0) +
-                    (Number(pagoCourtesyInput.value) || 0),
-                pago_balance: Number(pagoInput.value) || 0,
+                promocion: moneyInputAmount(promocionInput),
+                cortesia: moneyInputAmount(cortesiaInput),
+                pago: sumMoneyInputs(withdrawalInputs.slice(0,3)),
+                pago_balance: moneyInputAmount(pagoInput),
                 pago_promotion_withdrawable:
-                    Number(pagoPromotionWithdrawableInput.value) || 0,
-                pago_courtesy: Number(pagoCourtesyInput.value) || 0,
-                jackpot: Number(jackpotInput.value) || 0,
+                    moneyInputAmount(pagoPromotionWithdrawableInput),
+                pago_courtesy: moneyInputAmount(pagoCourtesyInput),
+                jackpot: moneyInputAmount(jackpotInput),
+                ...(fiscalPreview && { withdrawal_expected: fiscalPreview.fingerprint, withdrawal_kind: withdrawalPreview.kind.value }),
                 usuario: ventasOperationalUserValue.value,
             },
         };
@@ -1289,10 +1586,17 @@ ventasAmountsButton.addEventListener("click", async (e) => {
             ) {
                 sessionStorage.removeItem("pendingSale");
             }
+            if (data?.code === "DEPOSIT_PREVIEW_CHANGED") {
+                requestAuthorizedDepositPreview({ silent: true }).catch(() => {});
+            }
             throw new Error(data.message || "No se pudo registrar la venta");
         }
         sessionStorage.removeItem("pendingSale");
         const confirmationDetails = [`Venta ${data.id} registrada.`];
+        if (data.receipt?.withdrawal) {
+            confirmationDetails.push(`Total a entregar: ${currency.format(data.receipt.withdrawal.net)}.`);
+            if (data.receipt.withdrawal.unclassified > 0) confirmationDetails.push("Retiro pendiente de clasificación fiscal.");
+        }
         const deposit = data.receipt?.deposit;
         if (deposit) {
             const credited = deposit.credited ?? deposit.custody;
@@ -1306,7 +1610,14 @@ ventasAmountsButton.addEventListener("click", async (e) => {
             } else {
                 confirmationDetails.push(`Abono a Balance: ${currency.format(credited)}.`);
             }
-            confirmationDetails.push(`Reserva: ${currency.format(deposit.reserve)}.`);
+            if (deposit.structured) {
+                confirmationDetails.push(`Reserva comercial: ${currency.format(deposit.reserve)}.`);
+                if (Number(deposit.fiscalWithheld) > 0) {
+                    confirmationDetails.push(`Impuestos retenidos: ${currency.format(deposit.fiscalWithheld)}.`);
+                }
+            } else {
+                confirmationDetails.push(`Reserva: ${currency.format(deposit.reserve)}.`);
+            }
         }
         if (isReplacement) {
             confirmationDetails.push(
@@ -1315,12 +1626,13 @@ ventasAmountsButton.addEventListener("click", async (e) => {
         }
         confirmationDetails.push("Disponible en Comprobantes.");
         pendingNotice.textContent = confirmationDetails.join(" ");
-        if (selectedClient && Number(selectedClient.id) === Number(data.client?.id)) {
-            clientVentasRender({ ...selectedClient, ...data.client });
-            if (isReplacement && data.client.card_uid) {
-                clientVentasInputValue.value = data.client.card_uid;
-            }
-        }
+        // Limpiar el RFID y deseleccionar el cliente tras cada venta o pago para evitar operaciones cruzadas.
+        rfid.clear({ focus: false });
+        selectedClient = null;
+        clientId = null;
+        clientVentasDataContainer.replaceChildren();
+        promotionsAvailableContainer.replaceChildren();
+        resetCustomerSummary();
         for (const input of [
             fondoInput,
             efectivoInput,
@@ -1333,9 +1645,11 @@ ventasAmountsButton.addEventListener("click", async (e) => {
             pagoCourtesyInput,
             jackpotInput,
         ]) {
-            input.value = "0";
+            input.value = "0.00";
         }
         clearCardReplacement();
+        if (data.receipt?.withdrawal) withdrawalPreview.show({ eligible: true, withdrawal: data.receipt.withdrawal }, true);
+        else withdrawalPreview.clear();
         if (data.receipt) {
             renderSaleAmounts(
                 `Importes registrados en la venta ${data.id}`,
@@ -1346,6 +1660,11 @@ ventasAmountsButton.addEventListener("click", async (e) => {
                     withdrawable: (deposit.credited ?? deposit.custody) - (deposit.playOnly ?? 0),
                 },
                 data.receipt.amounts?.reposicion_tarjeta ?? 0,
+                deposit && {
+                    commercialPolicy: deposit.commercialPolicy,
+                    fiscalProfile: deposit.fiscalProfile,
+                    fiscalLines: data.receipt.fiscal?.deposit?.lines || [],
+                },
             );
             new Ticket(data.receipt).show();
         } else {

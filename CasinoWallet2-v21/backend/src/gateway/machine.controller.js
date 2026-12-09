@@ -1,6 +1,7 @@
 import { machineConfigurationStatus } from "./gatewayMachineConfiguration.service.js";
 import gatewayRepository from "./gateway.repository.js";
 import machineRepository from "./machine.repository.js";
+import { gatewayProvisioningStatus } from "./gatewayProvisioning.service.js";
 
 /* =========================================================
    GET ALL MACHINES
@@ -10,7 +11,9 @@ import machineRepository from "./machine.repository.js";
 
 export const getMachines = (req, res) => {
     try {
-        const machines = machineRepository.findAll();
+        const machines = req.gateway
+            ? [machineRepository.findByGatewayId(req.gateway.id)].filter(Boolean)
+            : machineRepository.findAll();
         return res.status(200).json({
             ok: true,
             total: machines.length,
@@ -227,7 +230,11 @@ export const updateMachine = (req, res) => {
                 message: "No se enviaron campos para actualizar",
             });
         }
-        if (machine.gateway_id && gatewayRepository.findById(machine.gateway_id)?.authorization_status === "authorized") {
+        const gateway=machine.gateway_id?gatewayRepository.findById(machine.gateway_id):null;
+        if(gateway && gatewayProvisioningStatus(gateway,machine) && (("name" in configuration && configuration.name!==machine.name) || ("serial_number" in configuration && configuration.serial_number!==machine.serial_number))) {
+            return res.status(409).json({ok:false,message:"Nombre y serie de la máquina administrada son automáticos. Usa Gateways para completar sus datos."});
+        }
+        if (gateway?.authorization_status === "authorized") {
             const status = machineConfigurationStatus({...machine, ...configuration});
             if (!status.complete) return res.status(409).json({ok:false,
                 message:"No puedes vaciar los datos obligatorios de una máquina con gateway autorizado.",
@@ -251,6 +258,9 @@ export const updateMachine = (req, res) => {
          * que no hayamos atrapado previamente.
          */
 
+        if(error.message === "MACHINE_NAME_DUPLICATE" || error.message === "MACHINE_SERIAL_DUPLICATE") {
+            return res.status(409).json({ok:false,message:error.message==="MACHINE_NAME_DUPLICATE"?"Ya existe una máquina con ese nombre.":"Ya existe una máquina con esa serie."});
+        }
         if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
             return res.status(409).json({
                 ok: false,

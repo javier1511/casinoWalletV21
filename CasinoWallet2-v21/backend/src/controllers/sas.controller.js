@@ -65,8 +65,10 @@ export const getSasStatus = (req, res) => {
                     name: machine.name,
                     sasAddress: machine.sas_address,
                     sasOnline,
-                    lastSasEvent: machine.last_sas_event ?? null,
-                    lastSasSeenAt: machine.last_sas_seen_at ?? null,
+                    lastSasEvent: machine.sas_last_event_name ?? null,
+                    lastSasEventCode: machine.sas_last_event_code ?? null,
+                    lastSasEventAt: machine.sas_last_event_at ?? null,
+                    lastSasSeenAt: machine.sas_last_seen_at ?? null,
                 },
                 gateway: gateway
                     ? {

@@ -3,6 +3,7 @@ import promotionsRepository from "./promotions.repository.js";
 import { assignPromotion } from "./promotionAssignment.service.js";
 import { dispatchPendingRuleEvents } from "../rules/ruleEvents.service.js";
 import reportDatabase from "../audit/auditReportContext.js";
+import { sendOperationConfigurationError } from "../services/operationReadiness.service.js";
 
 /* =========================================================
    CREATE PROMOTION
@@ -10,7 +11,11 @@ import reportDatabase from "../audit/auditReportContext.js";
 
 const createPromotion = (req, res) => {
     try {
-        const validation = validatePromotion(req.body);
+        const input = req.body.template_only === true ? {
+            name:req.body.name,description:req.body.description,amount:req.body.amount,
+            valid_from_date:"9999-12-31",valid_until_date:"9999-12-31",status:"draft",delivery_mode:"rule_manual"
+        } : req.body;
+        const validation = validatePromotion(input);
         if (!validation.valid) {
             return res.status(400).json({
                 ok: false,
@@ -100,6 +105,7 @@ const assignPromotionToClient = (req, res) => {
             rules: rulesResult,
         });
     } catch (error) {
+        if (sendOperationConfigurationError(error, res)) return;
         console.error("Error asignando promoción:", error);
         const message = error.message ?? "PROMOTION_ASSIGN_FAILED";
         let status = 400;

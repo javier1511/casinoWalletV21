@@ -1,3 +1,4 @@
+import { campaignEventClock } from "../loyalty/campaignPolicy.service.js";
 import db from "../database/db.js";
 import { runWriteTransaction } from "../database/writeTransaction.js";
 import { assignPromotion } from "../promotions/promotionAssignment.service.js";
@@ -5,6 +6,23 @@ import {
     getCampaignState,
     campaignAllowsNewFunds,
 } from "../promotions/promotionCampaign.service.js";
+
+// Una campaña de marketing puede tener una ventana más corta que la promoción.
+// También se verifica la configuración actual antes de confirmar una reserva.
+const marketingCampaignAllowsGrant = (marketingCampaignId, promotionId, ruleId, eventDate, clientId, occurredAt = null) => {
+    if (marketingCampaignId == null) return true;
+    const day = db.prepare("SELECT business_date FROM business_days WHERE status='open' ORDER BY id DESC LIMIT 1").pluck().get();
+    const campaign = day && db.prepare(`SELECT c.* FROM marketing_campaigns c
+        JOIN marketing_campaign_promotions p ON p.campaign_id=c.id
+        JOIN marketing_campaign_rules r ON r.campaign_id=c.id
+        WHERE c.id=? AND p.promotion_id=? AND r.rule_id=? AND c.status='active'
+          AND ? BETWEEN c.starts_on AND c.ends_on AND ? BETWEEN c.starts_on AND c.ends_on
+          AND (NOT EXISTS(SELECT 1 FROM marketing_campaign_segments s WHERE s.campaign_id=c.id)
+            OR EXISTS(SELECT 1 FROM marketing_campaign_segments s JOIN crm_segment_members m ON m.segment_id=s.segment_id WHERE s.campaign_id=c.id AND m.client_id=?))`)
+        .get(marketingCampaignId, promotionId, ruleId, eventDate, day, clientId);
+    if (!campaign) return false;
+    return occurredAt ? campaignEventClock(campaign, eventDate, occurredAt) : campaignEventClock(campaign, day);
+};
 
 /* Cuenta beneficios ya concedidos y solicitudes reservadas.
    El alcance siempre es cliente/campaña, nunca todas las promociones del cliente.
@@ -143,6 +161,7 @@ export const grantPromotionFromRule = ({
     sourceEvent,
     window,
     simulation = false,
+    marketingCampaignId = null,
 }) => {
     const campaignId = Number(action.action_value);
     const campaign = db
@@ -169,7 +188,8 @@ export const grantPromotionFromRule = ({
         `,
         )
         .get(campaignId);
-    if (!campaign || !campaignAllowsNewFunds(campaign)) {
+    if (!campaign || !campaignAllowsNewFunds(campaign) || window.endDate < campaign.valid_from_date || window.endDate > campaign.valid_until_date ||
+        !marketingCampaignAllowsGrant(marketingCampaignId, campaignId, rule.id, window.endDate, clientId, sourceEvent?.occurred_at || null)) {
         return {
             executed: false,
             reason: "CAMPAIGN_NOT_AVAILABLE",
@@ -315,6 +335,7 @@ export const grantPromotionFromRule = ({
                         rule,
                         profile,
                         window,
+                        marketingCampaignId,
                         sourceEventKey: sourceEvent.event_key,
                         promotionChain: [...chain, campaignId],
                     }),
@@ -589,6 +610,10 @@ export const pendingGrantReason = (claim) => {
         return "La campaña no está disponible para nuevas entregas en esta jornada.";
     }
     const evidence = JSON.parse(claim.evidence_json);
+    if (!marketingCampaignAllowsGrant(evidence.marketingCampaignId, claim.promotion_id, claim.rule_id, claim.business_date, claim.client_id) ||
+        claim.business_date < campaign.valid_from_date || claim.business_date > campaign.valid_until_date) {
+        return "La campaña vinculada ya no está vigente o cambió su configuración. La reserva se conserva para auditoría.";
+    }
     const source = db
         .prepare(
             `

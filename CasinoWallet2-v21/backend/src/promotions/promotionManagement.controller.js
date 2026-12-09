@@ -7,17 +7,6 @@ import { getCurrentDateTime } from "../utils/dateTime.js";
    Registrar cada transición del catálogo. No altera saldos,
    asignaciones de clientes ni el historial financiero.
 ========================================================= */
-db.exec(`
-    CREATE TABLE IF NOT EXISTS promotion_management_audit (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        promotion_id INTEGER NOT NULL,
-        administrator_id INTEGER NOT NULL,
-        action TEXT NOT NULL,
-        prior_json TEXT NOT NULL,
-        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-    )
-`);
-
 /* =========================================================
    VALIDAR IDENTIFICADOR DE CAMPAÑA
 ========================================================= */
@@ -87,6 +76,9 @@ export const changePromotionCatalogStatus = (req, res) => {
                     throw Object.assign(new Error("Promoción no encontrada"), {
                         status: 404,
                     });
+                }
+                if (db.prepare("SELECT 1 FROM marketing_campaign_promotions l JOIN marketing_campaigns c ON c.id=l.campaign_id WHERE l.promotion_id=? AND c.promotion_delivery_mode IS NOT NULL").get(id) || prior.valid_from_date === "9999-12-31") {
+                    throw Object.assign(new Error("Configura el estado desde Campanas."),{status:409});
                 }
                 if (status === "inactive" && countPendingAssignments(id)) {
                     throw Object.assign(

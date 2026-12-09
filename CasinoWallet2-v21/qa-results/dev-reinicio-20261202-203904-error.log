@@ -1,0 +1,9 @@
+<i> [webpack-dev-server] [HPM] Proxy created: /api  -> http://127.0.0.1:5000
+<i> [webpack-dev-server] Project is running at:
+<i> [webpack-dev-server] Loopback: http://localhost:8081/, http://[::1]:8081/
+<i> [webpack-dev-server] On Your Network (IPv4): http://192.168.1.66:8081/
+<i> [webpack-dev-server] Content not from webpack is served from 'C:\Users\javie\Downloads\codigos\backend\casinoWalletV21\CasinoWallet2-v21\frontend\public' directory
+<i> [webpack-dev-middleware] wait until bundle finished: /
+(node:2308) [DEP0060] DeprecationWarning: The `util._extend` API is deprecated. Please use Object.assign() instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+frontend se detuvo. Código: 4294967295

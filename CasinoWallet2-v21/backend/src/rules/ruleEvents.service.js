@@ -3,6 +3,47 @@ import { runWriteTransaction } from "../database/writeTransaction.js";
 import rulesService, {
     prepareRuleEventProfiles,
 } from "../services/rules.service.js";
+import { sendSms } from "../services/sms.service.js";
+
+export const extractQueuedRuleSmsJobs = (outcome) => {
+    const jobs = [];
+    const ruleResults = outcome?.result?.results;
+    if (!Array.isArray(ruleResults)) return jobs;
+    for (const ruleResult of ruleResults) {
+        if (!Array.isArray(ruleResult?.actions)) continue;
+        for (const action of ruleResult.actions) {
+            if (action?.action_type === "send_sms" && action?.queued && action?.sms_job?.phone && action?.sms_job?.msg) {
+                jobs.push(action.sms_job);
+            }
+        }
+    }
+    return jobs;
+};
+
+export const dispatchQueuedRuleSms = async (outcome, { env = process.env, fetchImpl = fetch } = {}) => {
+    const jobs = extractQueuedRuleSmsJobs(outcome);
+    if (jobs.length === 0) return [];
+    const settled = await Promise.allSettled(
+        jobs.map((job) =>
+            sendSms({
+                phone: job.phone,
+                msg: job.msg,
+                id: job.externalId,
+                env,
+                fetchImpl,
+            }),
+        ),
+    );
+    return settled.map((item, idx) => {
+        if (item.status === "fulfilled") {
+            return { ok: true, job: jobs[idx], result: item.value };
+        }
+        console.error(
+            `[RULE SMS CONTACTA] Falló envío para cliente ${jobs[idx].clientId}: ${item.reason?.message || item.reason}`,
+        );
+        return { ok: false, job: jobs[idx], error: item.reason?.message || String(item.reason) };
+    });
+};
 let timer = null;
 let running = false;
 
@@ -223,6 +264,9 @@ export const dispatchPendingRuleEvents = ({
                 });
                 if (outcome) {
                     results.push(outcome);
+                    if (extractQueuedRuleSmsJobs(outcome).length > 0) {
+                        void dispatchQueuedRuleSms(outcome);
+                    }
                 }
             } catch (error) {
                 // Esta escritura ocurre después del rollback del intento.

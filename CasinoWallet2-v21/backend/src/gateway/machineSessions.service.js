@@ -1,4 +1,8 @@
 import {
+    acquireClientOperationLock,
+    recordRfidPresentation,
+} from "../security/securityCoordination.service.js";
+import {
     withSessionClosing,
     assertSessionClosing,
     assertAutomaticClosureAllowed,
@@ -61,22 +65,11 @@ import clientPromotionsRepository from "../promotions/clientPromotions.repositor
 import { refreshClientPromotions } from "../promotions/promotionExpiration.service.js";
 import { autoAssignPromotions } from "../promotions/promotionAssignment.service.js";
 import db from "../database/db.js";
+import { assertOperationReady } from "../services/operationReadiness.service.js";
 
 /* Registro durable de intentos HTTP de cashout. La reserva sola no
  * demuestra que se haya enviado AFT; dispatch_unknown tampoco prueba envío.
  * Sólo reintenta el preflight con prueba negativa durable y medidores iguales. */
-const ensureCashoutDispatchAudit = () => {
-    db.exec(`CREATE TABLE IF NOT EXISTS sas_cashout_dispatch_audit (
-        transaction_id TEXT PRIMARY KEY,
-        machine_session_id INTEGER NOT NULL,
-        machine_id INTEGER NOT NULL,
-        state TEXT NOT NULL,
-        response_json TEXT,
-        error_message TEXT,
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-    )`);
-};
 const auditCashout = ({
     transactionId,
     sessionId,
@@ -85,7 +78,6 @@ const auditCashout = ({
     response = null,
     error = null,
 }) => {
-    ensureCashoutDispatchAudit();
     const now = new Date().toISOString();
     if (state === "dispatch_unknown") {
         const previous = db
@@ -143,7 +135,6 @@ const auditCashout = ({
 // Consultar la evidencia antes de decidir cómo recuperar un retiro reservado.
 // Una reserva anterior a esta auditoría no prueba envío ni no-envío SAS.
 const getCashoutDispatchAudit = (transactionId) => {
-    ensureCashoutDispatchAudit();
     return (
         db
             .prepare(
@@ -968,6 +959,7 @@ const refreshMachineMeters = async (machineId) => {
 ========================================================= */
 
 const openSession = async ({ machineId, clientId = null, cardUid = null }) => {
+    assertOperationReady();
     assertMachineNotRetained(Number(machineId));
     assertMachineNotRecovering(machineId);
     assertNoUnsettledMachineHistory(machineId);
@@ -1056,6 +1048,9 @@ const openSession = async ({ machineId, clientId = null, cardUid = null }) => {
 
     const opening = await readSessionCredit(machine.id);
     if (opening.credit.totalCents !== 0) throw new Error("MACHINE_PREEXISTING_CREDIT");
+    // Una configuración pudo perder vigencia durante la lectura del gateway.
+    // Las asignaciones/promociones posteriores tampoco deben iniciar crédito nuevo.
+    assertOperationReady();
 
     /* =====================================================
      PROMOTION REFRESH
@@ -1226,6 +1221,8 @@ const openSession = async ({ machineId, clientId = null, cardUid = null }) => {
     const accounting = await refreshMachineAccounting(machine.id);
     if (opening.unit !== accounting.value || !sameMeters(meters, opening.meters))
         throw new Error("SESSION_CREDIT_METERS_CHANGED");
+    // Revalidar después de consultas async antes del INSERT de una sesión nueva.
+    assertOperationReady();
     const result = machineSessionsRepository.createSession({
         machine_id: machine.id,
         client_id: client.id,
@@ -3120,11 +3117,41 @@ const processMachineRfid = async (input) => {
     const machineId = normalizeId(input.machineId, "ID de máquina inválido");
     if (rfidOperations.has(machineId))
         throw new Error("MACHINE_RFID_OPERATION_IN_PROGRESS");
+    const cleanUid = String(input.cardUid || "").trim().toUpperCase();
+    const matchedClient = cleanUid
+        ? db
+              .prepare("SELECT id FROM clients WHERE UPPER(TRIM(card_uid)) = ? LIMIT 1")
+              .get(cleanUid)
+        : null;
+    const source = `machine:${machineId}`;
+    let releaseClientLock = () => {};
+    if (matchedClient?.id) {
+        releaseClientLock = acquireClientOperationLock({
+            clientId: matchedClient.id,
+            cardUid: cleanUid,
+            source,
+            machineId,
+            kind: "machine",
+        });
+        try {
+            recordRfidPresentation({
+                clientId: matchedClient.id,
+                cardUid: cleanUid,
+                source,
+                machineId,
+                readOnly: false,
+            });
+        } catch (error) {
+            releaseClientLock();
+            throw error;
+        }
+    }
     rfidOperations.add(machineId);
     try {
         return await processMachineRfidUnlocked(input);
     } finally {
         rfidOperations.delete(machineId);
+        releaseClientLock();
     }
 };
 

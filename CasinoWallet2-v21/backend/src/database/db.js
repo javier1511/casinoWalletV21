@@ -9,10 +9,13 @@ const db = new Database(databasePath, {
     fileMustExist: !allowDatabaseCreation,
 });
 try {
-    initializeDatabase(db);
-    initializeGatewayRegistry(db);
     db.pragma("busy_timeout = 5000");
     db.pragma("foreign_keys = ON");
+    if (databasePath !== ":memory:") {
+        db.pragma("journal_mode = WAL");
+    }
+    initializeDatabase(db);
+    initializeGatewayRegistry(db);
 } catch (error) {
     db.close();
     throw error;

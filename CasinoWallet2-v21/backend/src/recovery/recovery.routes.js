@@ -28,6 +28,7 @@ import {
     reauthenticate,
     limitRequests,
 } from "../security/sessionAuth.js";
+import { requirePermission } from "../security/rolePermissions.service.js";
 import {
     listRecoveries,
     recoveryDetail,
@@ -38,7 +39,7 @@ import {
     executeBatch,
 } from "./recovery.service.js";
 const router = Router();
-router.use(verifyToken, allowRoles("admin", "moderator"));
+router.use(verifyToken, requirePermission("sas_recovery"));
 const handler = (fn) => {
     return async (req, res) => {
         try {

@@ -13,6 +13,7 @@ const paleGold = "#f4e8ca";
 const line = "#e7d9bf";
 const logo = fileURLToPath(new URL("../assets/diamante.png", import.meta.url));
 const money = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" });
+const number = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 0 });
 const sections = new Map(dailyReportSections.map((section) => [section.key, section]));
 
 function displayDate(value) {
@@ -47,9 +48,10 @@ function writeColumn(doc, keys, row, x, y, width) {
         for (const field of section.fields) {
             const label = dailyReportTitles[field];
             doc.font("Helvetica").fontSize(8.5).fillColor(ink);
-            const height = Math.max(18, doc.heightOfString(label, { width: labelWidth }) + 8);
+            const height = Math.max(16, doc.heightOfString(label, { width: labelWidth }) + 5);
             doc.text(label, x + 7, y + 4, { width: labelWidth });
-            doc.font("Helvetica-Bold").text(money.format(row[field]), x + width - amountWidth - 7, y + 4, {
+            const value = field === "withdrawal_origin_unknown_count" ? number.format(row[field] ?? 0) : money.format(row[field] ?? 0);
+            doc.font("Helvetica-Bold").text(value, x + width - amountWidth - 7, y + 4, {
                 width: amountWidth, align: "right",
             });
             y += height;
@@ -94,7 +96,7 @@ function writeDailyPage(doc, row, range, issued, page, count, empty) {
     const heading = empty ? "Periodo sin movimientos"
         : row.business_date === "TOTAL" ? "Total del periodo" : `Día operativo ${displayDate(row.business_date)}`;
     doc.font("Helvetica-Bold").fontSize(13).fillColor(ink).text(heading, margin, 157, { width });
-    const cash = writeColumn(doc, ["income", "payout"], row, margin, 183, columnWidth);
+    const cash = writeColumn(doc, ["income", "payout", "withdrawal"], row, margin, 183, columnWidth);
     const activity = writeColumn(doc, ["deposit", "benefits", "games"], row, margin + columnWidth + gutter, 183, columnWidth);
     writeWallets(doc, row, Math.max(cash, activity), width);
     doc.font("Helvetica").fontSize(8).fillColor(ink).text(

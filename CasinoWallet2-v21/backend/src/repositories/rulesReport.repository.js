@@ -11,10 +11,13 @@ export const findCreatedRules = (filters) => {
             (@status = 'archived' AND r.deleted_at IS NOT NULL) OR
             (@status != 'archived' AND r.deleted_at IS NULL AND r.status = @status))
         AND (@campaignId IS NULL OR EXISTS (
+            SELECT 1 FROM marketing_campaign_rules mr JOIN marketing_campaign_promotions mp ON mp.campaign_id=mr.campaign_id
+            WHERE mr.rule_id=r.id AND mp.promotion_id=@campaignId
+        ) OR (r.campaign_managed=0 AND EXISTS (
             SELECT 1 FROM rule_actions a
             WHERE a.rule_id = r.id AND a.action_type = 'assign_promotion'
                 AND CAST(a.action_value AS INTEGER) = @campaignId
-        ))
+        )))
     `;
     const total = db
         .prepare(
@@ -93,19 +96,17 @@ export const findRuleReportDetails = (ruleId) => {
             promotions p
         WHERE
             p.id IN (
-                SELECT
-                    CAST(action_value AS INTEGER)
-                FROM
-                    rule_actions
-                WHERE
-                    rule_id = ?
-                    AND action_type = 'assign_promotion'
+                SELECT mp.promotion_id FROM marketing_campaign_rules mr JOIN marketing_campaign_promotions mp ON mp.campaign_id=mr.campaign_id WHERE mr.rule_id=@ruleId
+                UNION
+                SELECT CAST(action_value AS INTEGER) FROM rule_actions
+                WHERE rule_id=@ruleId AND action_type='assign_promotion' AND @managed=0
             )
         ORDER BY
             p.id
         `,
         )
-        .all(ruleId);
+        .all({ ruleId, managed: rule.campaign_managed });
+    rule.marketingCampaigns = db.prepare(`SELECT c.id,c.name,c.status,c.starts_on,c.ends_on FROM marketing_campaigns c JOIN marketing_campaign_rules r ON r.campaign_id=c.id WHERE r.rule_id=? ORDER BY c.id`).all(ruleId);
     return rule;
 };
 

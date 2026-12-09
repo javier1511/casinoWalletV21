@@ -7,6 +7,14 @@ const money = (value) => {
         currency: "MXN",
     });
 };
+export function resetCustomerSummary() {
+    if (!customerSummary) {
+        return;
+    }
+    customerSummary.replaceChildren();
+    customerSummary.textContent =
+        "Busca al cliente antes de registrar la venta.";
+}
 export function updateCustomerSummary(client) {
     if (!customerSummary) {
         return;
@@ -23,6 +31,11 @@ export function updateCustomerSummary(client) {
     const balance = document.createElement("p");
     balance.textContent = `Saldo en cartera: ${money(client.balance)}`;
     customerSummary.append(name, balance);
+    if (client.balance_wagering?.enabled) {
+        const pending = document.createElement("p");
+        pending.textContent = `Wagering pendiente: ${money(client.balance_wagering.pendingCents / 100)}`;
+        customerSummary.append(pending);
+    }
 }
 export function initializeSaleLayout() {
     const sales = document.querySelector(".ventas");
@@ -69,7 +82,7 @@ export function initializeSaleLayout() {
     const updateEntryMode = () => {
         for (const input of amounts.querySelectorAll("input")) {
             input.inputMode = "decimal";
-            input.readOnly = !nativeEntry.matches;
+            input.readOnly = input.id === "promocionInput" || (input.id !== "fondoInput" && !nativeEntry.matches);
             input.autocomplete = "off";
         }
     };

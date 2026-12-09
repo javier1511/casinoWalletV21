@@ -40,6 +40,13 @@ export function renderPromotionReplayPanel(container, data, promotion) {
         return;
     }
     new PromotionWagerSummary(promotion).render(container);
+    if (!data) {
+        const notice = document.createElement("p");
+        notice.textContent =
+            "Esta asignación no utiliza la política de reutilización de ganancias bloqueadas (replay v1).";
+        container.appendChild(notice);
+        return;
+    }
     const balance = data.balance;
     const balances = document.createElement("section");
     balances.innerHTML = `

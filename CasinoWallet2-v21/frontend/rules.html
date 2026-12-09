@@ -11,9 +11,10 @@
             <main class="rules">
                 <div class="report__text-container"></div>
                 <p class="rules__intro-text">
-                    Elige cuándo evaluar, qué datos consultar y qué beneficio
-                    entregar. Usa los botones ? para ver ejemplos.
+                    Define cuándo evaluar y qué condiciones debe cumplir el cliente.
+                    Las promociones se vinculan desde el menú Campañas.
                 </p>
+                <p id="ruleBusinessDate" class="loyalty-campaign-notice" role="status"></p>
                 <section class="rules__form-container" id="ruleEditor">
                     <h2>Configurar regla</h2>
                     <div
@@ -33,7 +34,9 @@
                     >
                         Agregar condición
                     </button>
-                    <h3>Acciones</h3>
+                    <h3>Acciones adicionales (opcional)</h3>
+                    <p>Deja esta sección vacía si la regla sólo servirá para decidir cuándo una campaña entrega sus promociones.</p>
+                    <p id="ruleCopyNotice" hidden></p>
                     <div id="ruleActionsContainer"></div>
                     <button
                         id="addActionButton"

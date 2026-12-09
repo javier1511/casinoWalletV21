@@ -1,0 +1,84 @@
+{
+  "saludSala": {
+    "loadMs": 187,
+    "kpis": [
+      "330MáquinasInventario registrado",
+      "155DisponiblesOperativas y sin sesión",
+      "90OcupadasCon sesión activa, incluso con alerta",
+      "28Sin conexiónSin comunicación reciente",
+      "12Fuera de servicioDeshabilitadas o mantenimiento",
+      "79Incidencias16 críticas · 79 alertas vigentes"
+    ],
+    "layouts": {
+      "390": {
+        "vw": 390,
+        "docW": 390,
+        "overflow": false
+      },
+      "960": {
+        "vw": 960,
+        "docW": 960,
+        "overflow": false
+      },
+      "1440": {
+        "vw": 1440,
+        "docW": 1440,
+        "overflow": false
+      }
+    }
+  },
+  "reporteZonas": {
+    "loadMs": 108,
+    "zonasCountText": "330 de 330 máquinas · 90 con sesión abierta",
+    "zonasPageText": "Página 1 de 14",
+    "layouts": {
+      "390": {
+        "vw": 390,
+        "docW": 390,
+        "overflow": false
+      },
+      "960": {
+        "vw": 960,
+        "docW": 960,
+        "overflow": false
+      },
+      "1440": {
+        "vw": 1440,
+        "docW": 1440,
+        "overflow": false
+      }
+    }
+  },
+  "reporteClienteMaquinas": {
+    "loadMs": 133,
+    "kpisStableAcrossPages": true,
+    "kpiCount": 19,
+    "kpisSample": [
+      "Pares cliente/máquina660Combinaciones distintas en todo el filtro",
+      "Clientes únicos330Sin duplicar clientes entre máquinas",
+      "Máquinas con sesiones330En todo el filtro",
+      "Días operativos del filtro1Días distintos con sesiones registradas",
+      "Sesiones750En todo el filtro",
+      "Sesiones activas del filtro90Con estado activo; no confirma presencia en sala"
+    ],
+    "layouts": {
+      "390": {
+        "vw": 390,
+        "docW": 390,
+        "overflow": false
+      },
+      "960": {
+        "vw": 960,
+        "docW": 960,
+        "overflow": false
+      },
+      "1440": {
+        "vw": 1440,
+        "docW": 1440,
+        "overflow": false
+      }
+    }
+  },
+  "pageErrors": [],
+  "consoleErrors": []
+}

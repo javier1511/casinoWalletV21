@@ -17,8 +17,8 @@
     "method": "POST",
     "route": "/auth/signup",
     "authenticated": false,
-    "status": 401,
-    "message": "Inicia sesión para continuar"
+    "status": 400,
+    "message": "El usuario es requerido"
   },
   {
     "method": "GET",
@@ -100,6 +100,20 @@
   {
     "method": "POST",
     "route": "/ocr",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/ocr/sessions",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/ocr/sessions/1/result",
     "authenticated": false,
     "status": 401,
     "message": "Inicia sesión para continuar"
@@ -380,6 +394,34 @@
   {
     "method": "GET",
     "route": "/gateway/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/gateway/1/installation",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/gateway/1/installation/probe",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/gateway/1/reprovision/credentials",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/gateway/1/reprovision/ssh",
     "authenticated": false,
     "status": 401,
     "message": "Inicia sesión para continuar"
@@ -1009,6 +1051,174 @@
   },
   {
     "method": "GET",
+    "route": "/receipt-templates",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/receipt-templates/history",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/receipt-templates/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/receipt-templates",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "PUT",
+    "route": "/receipt-templates/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/receipt-templates/1/activate",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/receipt-templates/1/archive",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "DELETE",
+    "route": "/receipt-templates/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/receipt-templates/preview",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/receipt-templates/preview/pdf",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/sms/status",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/sms/balance",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/sms/send",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/sms/messages/1/send",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/users",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/users/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/users",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "PUT",
+    "route": "/users/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/users/1/password",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "PATCH",
+    "route": "/users/1/status",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/users/1/revoke-sessions",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
+    "route": "/permissions",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "PUT",
+    "route": "/permissions/1",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "POST",
+    "route": "/permissions/reset",
+    "authenticated": false,
+    "status": 401,
+    "message": "Inicia sesión para continuar"
+  },
+  {
+    "method": "GET",
     "route": "/auth/session?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
     "authenticated": true,
     "status": 200,
@@ -1048,6 +1258,13 @@
     "authenticated": true,
     "status": 200,
     "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/ocr/sessions/1/result?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 400,
+    "message": "El identificador de sesión de IdentiFlow no es válido."
   },
   {
     "method": "GET",
@@ -1209,6 +1426,13 @@
     "authenticated": true,
     "status": 200,
     "message": "Gateway obtenido correctamente"
+  },
+  {
+    "method": "GET",
+    "route": "/gateway/1/installation?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": "Estado de instalación obtenido."
   },
   {
     "method": "GET",
@@ -1524,6 +1748,62 @@
     "authenticated": true,
     "status": 401,
     "message": "La firma o la fecha de la solicitud no son válidas."
+  },
+  {
+    "method": "GET",
+    "route": "/receipt-templates?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/receipt-templates/history?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/receipt-templates/1?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 404,
+    "message": "No se encontró la plantilla."
+  },
+  {
+    "method": "GET",
+    "route": "/sms/status?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/sms/balance?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 503,
+    "message": "Proveedor SMS Contacta.mx no configurado."
+  },
+  {
+    "method": "GET",
+    "route": "/users?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/users/1?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
+  },
+  {
+    "method": "GET",
+    "route": "/permissions?startDate=2026-10-29&endDate=2026-10-29&business_date=2026-10-29&date=2026-10-29&year=2026&month=10&clientId=1&gatewayId=1&machineId=1&card_uid=AABBCCDD",
+    "authenticated": true,
+    "status": 200,
+    "message": null
   },
   {
     "method": "GET",

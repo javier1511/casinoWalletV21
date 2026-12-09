@@ -31,6 +31,7 @@ let server;
         viewport: { width: 1440, height: 1000 },
         acceptDownloads: true,
     });
+    context.setDefaultTimeout(10000);
     await context.route("https://fonts.googleapis.com/**", (r) => r.abort());
     const auth = await context.request.post(
         "http://127.0.0.1:4013/api/auth/signin",
@@ -40,6 +41,14 @@ let server;
     );
     assert.equal(auth.status(), 200);
     const results = [];
+    const todayMexico = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Mexico_City" });
+    // Campañas se inicializa con la jornada operativa del fixture. El reporte de
+    // puntos ofrece explícitamente el día de hoy; los demás filtros comienzan vacíos.
+    const initialDates = {
+        "campanas.html": { starts_on: "2026-10-20", ends_on: "2026-10-20", activityDate: "2026-10-20" },
+        "reporteFiscal.html": { startDate: todayMexico, endDate: todayMexico },
+        "reportePuntos.html": { startDate: todayMexico, endDate: todayMexico },
+    };
     for (const filename of fs
         .readdirSync("frontend")
         .filter((n) => n.endsWith(".html"))) {
@@ -48,12 +57,18 @@ let server;
         page.on("pageerror", (e) => errors.push(e.message));
         await page.goto("http://127.0.0.1:4013/" + filename);
         await page.waitForTimeout(100);
+        if (initialDates[filename]) {
+            await page.waitForFunction(defaults => Object.entries(defaults).every(([name, value]) =>
+                (name
+                    ? document.querySelector(`input[type=date][name="${name}"]`)?.value
+                    : [...document.querySelectorAll("input[type=date]")].find(n => !n.name && n.value)?.value) === value), initialDates[filename]);
+        }
         const dates = await page
             .locator("input[type=date]")
             .evaluateAll((nodes) =>
                 nodes
                     .filter((n) => n.value)
-                    .map((n) => ({ id: n.id, value: n.value })),
+                    .map((n) => ({ id: n.id, name: n.name, value: n.value })),
             );
         results.push({ filename, errors, dates });
         await page.close();
@@ -63,10 +78,11 @@ let server;
         JSON.stringify(results, null, 2),
     );
     console.log("PAGES", results.length);
-    assert.deepEqual(
-        results.filter((r) => r.errors.length || r.dates.length),
-        [],
-    );
+    for (const result of results) {
+        assert.deepEqual(result.errors, [], `${result.filename}: errores del navegador`);
+        assert.deepEqual(result.dates.map(({ name, value }) => [name, value]).sort(),
+            Object.entries(initialDates[result.filename] || {}).sort(), `${result.filename}: fechas iniciales`);
+    }
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -184,12 +200,19 @@ let server;
     await open("createPromotion");
     await page.locator("[name=name]").fill("Promoción prueba v11");
     await page.locator("[name=amount]").fill("100");
-    await page.locator("[name=valid_from_date]").fill("2026-10-20");
-    await page.locator("[name=valid_until_date]").fill("2026-12-31");
+    await page.locator("[name=description]").fill("Plantilla para vincular en Campañas");
+    assert.equal(await page.locator("[name=valid_from_date], [name=valid_until_date]").count(), 0);
+    const promotionSaved = page.waitForResponse(response => new URL(response.url()).pathname === "/api/promotions" && response.request().method() === "POST");
     await page.locator("#submit").click();
-    await page.waitForTimeout(400);
-    assert.equal(await page.locator(".modal--active").count(), 1);
-    console.log("PROMOTION POPUP OK");
+    const savedResponse = await promotionSaved;
+    assert.equal(savedResponse.status(), 201);
+    const savedPromotion = (await savedResponse.json()).data.promotion;
+    assert.equal(savedPromotion.status, "draft");
+    assert.equal(savedPromotion.valid_from_date, "9999-12-31");
+    assert.equal(savedPromotion.valid_until_date, "9999-12-31");
+    await page.locator(".modal--active").waitFor();
+    assert.match(await page.locator(".modal--active").textContent(), /plantilla en borrador/);
+    console.log("PROMOTION TEMPLATE POPUP OK");
     await open("rules");
     await page.locator("#ruleName").fill("Prueba de ayuda y simulación");
     await page.locator("#ruleEvent").selectOption("deposit_created");
@@ -198,15 +221,17 @@ let server;
         .selectOption("deposit_amount");
     await page.locator(".rules__condition-operator").selectOption(">=");
     await page.locator(".rules__condition-value").fill("100");
+    await page.locator("#addActionButton").click();
+    assert.equal(await page.locator('.rules__action-type option[value="assign_promotion"]').count(), 0);
     await page.locator(".rules__action-type").selectOption("set_category");
     await page.locator(".rules__action-value").fill("2");
     await page
-        .getByRole("button", { name: "Ayuda: Periodo consultado", exact: true })
+        .getByRole("button", { name: "Ayuda: Periodo de acumulación", exact: true })
         .click();
     await page.locator("dialog[open]").waitFor();
     assert.match(
         await page.locator("dialog[open]").innerText(),
-        /movimientos anteriores/,
+        /movimientos posteriores a su creación/,
     );
     await page.keyboard.press("Escape");
     await page.locator("#demoClientId").fill("1");
@@ -225,7 +250,7 @@ let server;
     await page.locator(".createdPromotions__search-button").click();
     await page.waitForTimeout(200);
     await page
-        .getByRole("button", { name: "Ver detalles de la campaña" })
+        .getByRole("button", { name: "Ver detalles de la promoción" })
         .first()
         .click();
     await page.waitForSelector("dialog[open]");
@@ -270,6 +295,22 @@ let server;
         "ventas",
     ]) {
         await open(name);
+        if (name === "sasEvents") {
+            await dates("2026-10-20", "2026-10-20");
+            await page.locator(".sasEvents__all-button").click();
+            await page.locator(".sasEvents__data-row").waitFor();
+            const geometry = await page.evaluate(() => {
+                const table = document.querySelector(".sasEvents__table-container");
+                const filters = [...document.querySelectorAll(".gatewaysEvents__search-container input:not(.date-input-picker), .gatewaysEvents__search-container button")];
+                const controlsFit = filters.every(control => {
+                    const rect = control.getBoundingClientRect();
+                    return rect.left >= 0 && rect.right <= innerWidth + 1;
+                });
+                table.scrollLeft = table.scrollWidth;
+                return { controlsFit, containedScroll: table.scrollWidth > table.clientWidth && table.scrollLeft > 0 };
+            });
+            assert.deepEqual(geometry, { controlsFit: true, containedScroll: true });
+        }
         mobile.push({
             name,
             overflow: await page.evaluate(
@@ -278,6 +319,7 @@ let server;
         });
     }
     console.log("MOBILE", mobile);
+    assert.deepEqual(mobile.filter(item => item.overflow), [], "El desborde horizontal debe quedar dentro de cada reporte.");
     console.log("INTERACTION ERRORS", errors);
     assert.equal(errors.length, 0);
     fs.writeFileSync(

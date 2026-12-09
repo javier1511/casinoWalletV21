@@ -1,6 +1,7 @@
 import { appendSessionEvent } from "../operations/telemetry.service.js";
 import { dispatchPendingRuleEvents } from "../rules/ruleEvents.service.js";
 import machineSessionsService from "./machineSessions.service.js";
+import { sendOperationConfigurationError } from "../services/operationReadiness.service.js";
 import {
     diagnoseSession,
     savedDiagnosis,
@@ -264,6 +265,7 @@ export const openMachineSession = async (req, res) => {
             data: result,
         });
     } catch (error) {
+        if (sendOperationConfigurationError(error, res)) return;
         console.error("Error iniciando sesión de máquina:", error);
         const mapped = getErrorResponse(error);
         return res.status(mapped.status).json({
@@ -484,6 +486,7 @@ export const processMachineRfid = async (req, res) => {
             data: result,
         });
     } catch (error) {
+        if (sendOperationConfigurationError(error, res)) return;
         appendSessionEvent(error.sessionId, "rfid_failed", {
             code: error.message,
             causeCode: error.causeCode,

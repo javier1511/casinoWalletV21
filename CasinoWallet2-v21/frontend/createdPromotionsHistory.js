@@ -1,3 +1,5 @@
+import { confirmOperation } from "./ConfirmationDialog.js";
+import { formatDate } from "./DateFormat.js";
 import DetailsModal from "./DetailsModal.js";
 import { formatReportValue } from "./ReportFields.js";
 import "./PageSession.js";
@@ -85,8 +87,8 @@ const formatValue = (key, value) => {
         return (
             {
                 operator: "Por operador",
-                rule_manual: "Por regla con confirmación",
-                rule_automatic: "Automática por regla",
+                rule_manual: "Por campaña con confirmación",
+                rule_automatic: "Automática por campaña",
             }[value] || value
         );
     }
@@ -120,7 +122,7 @@ async function manageCampaign(promotion, action) {
             : promotion.status === "active"
               ? "Desactivar campaña"
               : "Activar campaña";
-    if (!window.confirm(`${message}: ${promotion.name} (#${promotion.id})?`)) {
+    if (!await confirmOperation(`${message}: ${promotion.name} (#${promotion.id})?`)) {
         return;
     }
     if (!(await authorizeAdministrator())) {
@@ -179,10 +181,13 @@ function renderReportData(promotions) {
         status.textContent = formatReportValue("status", promotion.status);
         head.append(title, status);
         const synopsis = document.createElement("p");
-        synopsis.textContent = `${money.format(Number(promotion.amount ?? 0))} · ${promotion.valid_from_date ?? ""} a ${promotion.valid_until_date ?? ""}`;
+        const template = promotion.valid_from_date === "9999-12-31";
+        synopsis.textContent = template
+            ? `${money.format(Number(promotion.amount ?? 0))} · Plantilla en borrador (adquiere vigencia y estado al guardarse en Campañas)`
+            : `${money.format(Number(promotion.amount ?? 0))} · ${formatDate(promotion.valid_from_date)} a ${formatDate(promotion.valid_until_date)}${promotion.managed_campaign_id ? " · Administrada por Campaña #"+promotion.managed_campaign_id : ""}`;
         const detail = document.createElement("button");
         detail.type = "button";
-        detail.textContent = "Ver detalles de la campaña";
+        detail.textContent = "Ver detalles de la promoción";
         const list = document.createElement("dl");
         list.className = "promotion-catalog-card__fields";
         for (const [label, key] of fields) {
@@ -190,21 +195,27 @@ function renderReportData(promotions) {
             const dt = document.createElement("dt");
             const dd = document.createElement("dd");
             dt.textContent = label;
-            dd.textContent = formatValue(key, promotion[key]);
+            dd.textContent = template && ["valid_from_date","valid_until_date","delivery_mode","auto_activate","forfeit_winnings_on_expiration"].includes(key) ? "Se asigna al guardar la campaña" : formatValue(key, promotion[key]);
             item.append(dt, dd);
             list.append(item);
         }
         detail.addEventListener("click", () => {
             campaignDetailsModal.open(
-                `Campaña ${promotion.name} · ${promotion.id}`,
+                `Promoción ${promotion.name} · ${promotion.id}`,
                 list,
             );
         });
         card.append(head, synopsis, detail);
+        if (template) {
+            const note = document.createElement("small");
+            note.className = "promotion-catalog-card__note";
+            note.textContent = "Sin vigencia propia todavía: vincúlala y guarda en Campañas para activarla y definir sus fechas.";
+            card.append(note);
+        }
         if (!readOnly) {
             const actions = document.createElement("div");
             actions.className = "promotion-catalog-card__actions";
-            if (["active", "inactive"].includes(promotion.status)) {
+            if (!promotion.managed_campaign_id && !template && ["active", "inactive"].includes(promotion.status)) {
                 const toggle = document.createElement("button");
                 toggle.type = "button";
                 toggle.textContent =

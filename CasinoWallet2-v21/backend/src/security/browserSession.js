@@ -1,5 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import db from "../database/db.js";
+import { recordWebSessionMeta } from "./securityCoordination.service.js";
+import { isUserDisabled } from "./userAccountStatus.js";
 const COOKIE_NAME = "cw_session";
 const hash = (value) => {
     return createHash("sha256").update(value).digest("hex");
@@ -71,16 +73,34 @@ export function revokeBrowserSession(req, res) {
         maxAge: undefined,
     });
 }
-export function createBrowserSession(req, res, user) {
+export function currentSessionTokenHash(req) {
+    const token = tokenFromRequest(req);
+    return token ? hash(token) : null;
+}
+export function createBrowserSession(req, res, user, options = {}) {
     if (isSecureCookie() && !req.secure) {
         throw new Error("HTTPS_REQUIRED_FOR_LOGIN");
     }
     revokeBrowserSession(req, res);
     const token = randomBytes(32).toString("hex");
+    const tokenHash = hash(token);
     const csrfToken = randomBytes(32).toString("hex");
     const now = Date.now();
     const expiresAt = now + absoluteMs();
     db.transaction(() => {
+        // Conserva como máximo una sesión web activa por empleado en el mismo commit atómico.
+        if (options.revokeOtherUserSessions !== false) {
+            db.prepare(
+                `
+            UPDATE web_sessions
+            SET
+                revoked_at = ?
+            WHERE
+                user_id = ?
+                AND revoked_at IS NULL
+            `,
+            ).run(now, user.id);
+        }
         db.prepare(
             `
         DELETE FROM web_sessions
@@ -106,7 +126,7 @@ export function createBrowserSession(req, res, user) {
             (?, ?, ?, ?, ?, ?, ?, ?)
         `,
         ).run(
-            hash(token),
+            tokenHash,
             user.id,
             csrfToken,
             hash(user.password),
@@ -116,6 +136,12 @@ export function createBrowserSession(req, res, user) {
             Math.min(expiresAt, now + idleMs()),
         );
     }).immediate();
+    recordWebSessionMeta(tokenHash, {
+        terminalId: options.terminal?.terminalId ?? null,
+        terminalLabel: options.terminal?.terminalLabel ?? null,
+        ip: options.terminal?.ip ?? req.ip ?? null,
+        userAgent: req.headers?.["user-agent"] ?? null,
+    });
     res.cookie(COOKIE_NAME, token, cookieOptions());
     res.set("Cache-Control", "no-store");
     return {
@@ -136,6 +162,7 @@ export function readBrowserSession(req) {
             s.*,
             u.username,
             u.role,
+            u.cashier_type,
             u.password
         FROM
             web_sessions s
@@ -151,6 +178,7 @@ export function readBrowserSession(req) {
         row.revoked_at ||
         row.expires_at <= now ||
         row.idle_expires_at <= now ||
+        isUserDisabled(row.user_id) ||
         row.password_fingerprint !== hash(row.password)
     ) {
         return null;
@@ -180,6 +208,7 @@ export function readBrowserSession(req) {
             id: row.user_id,
             username: row.username,
             role: row.role,
+            cashier_type: row.cashier_type ?? null,
         },
         csrfToken: row.csrf_token,
         expiresAt: row.expires_at,

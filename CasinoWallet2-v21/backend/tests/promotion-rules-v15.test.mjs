@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { insert } from "./helpers.mjs";
+import { insert, configureSyntheticOperationsFixture } from "./helpers.mjs";
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "cw-rules-v15-"));
 process.env.CASINO_FINANCIAL_TEST = "1";
 process.env.CASINO_DB_PATH = path.join(directory, "test.sqlite");
@@ -40,7 +40,7 @@ beforeEach(() => {
                 "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
             )
             .all())
-            db.exec(`DELETE FROM "${name}"`);
+            if (!["security_metadata", "fiscal_profiles", "fiscal_tax_concepts", "commercial_deposit_policies", "balance_wagering_rules"].includes(name)) db.exec(`DELETE FROM "${name}"`);
         for (const table of [
             "users",
             "clients",
@@ -67,6 +67,7 @@ beforeEach(() => {
             updated_time: "12:00:00",
         });
     }).immediate();
+    if (!db.prepare("SELECT 1 FROM fiscal_profiles WHERE status='active'").get()) configureSyntheticOperationsFixture(db, 3);
 });
 after(() => {
     db.close();
