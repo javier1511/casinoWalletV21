@@ -67,8 +67,9 @@ export const buildBashReprovisionScript = ({
         'STAMP=$(date -u +%Y%m%dT%H%M%SZ)',
         'sudo install -d -m 700 -o "$SVC_USER" -g "$SVC_GROUP" /opt/casino-node/data/env-backups',
         'sudo test -f /opt/casino-node/.env && sudo cp -p /opt/casino-node/.env "/opt/casino-node/data/env-backups/.env.${STAMP}.bak" || true',
-        `if [[ "${allowIdentityChange ? "1" : "0"}" == "1" ]] && sudo test -f /opt/casino-node/data/machine-binding.json; then`,
-        '  sudo mv /opt/casino-node/data/machine-binding.json "/opt/casino-node/data/env-backups/machine-binding.${STAMP}.bak.json"',
+        `if ! sudo test -f /opt/casino-node/data/machine-binding.json; then`,
+        '  LAST=$(sudo sh -c "ls -1t /opt/casino-node/data/env-backups/machine-binding.*.bak.json 2>/dev/null | head -n 1" || true)',
+        '  [[ -n "$LAST" ]] && sudo cp -p "$LAST" /opt/casino-node/data/machine-binding.json && sudo chown "$SVC_USER:$SVC_GROUP" /opt/casino-node/data/machine-binding.json',
         "fi",
         "sudo systemctl stop casino-node.service || true",
         'sudo install -m 600 -o "$SVC_USER" -g "$SVC_GROUP" "$WORK/new.env" /opt/casino-node/.env',
@@ -110,8 +111,9 @@ export const buildPowerShellReprovisionScript = ({
         'STAMP=$(date -u +%Y%m%dT%H%M%SZ)',
         'sudo install -d -m 700 -o "$SVC_USER" -g "$SVC_GROUP" /opt/casino-node/data/env-backups',
         'sudo test -f /opt/casino-node/.env && sudo cp -p /opt/casino-node/.env "/opt/casino-node/data/env-backups/.env.${STAMP}.bak" || true',
-        `if [[ "${allowIdentityChange ? "1" : "0"}" == "1" ]] && sudo test -f /opt/casino-node/data/machine-binding.json; then`,
-        '  sudo mv /opt/casino-node/data/machine-binding.json "/opt/casino-node/data/env-backups/machine-binding.${STAMP}.bak.json"',
+        `if ! sudo test -f /opt/casino-node/data/machine-binding.json; then`,
+        '  LAST=$(sudo sh -c "ls -1t /opt/casino-node/data/env-backups/machine-binding.*.bak.json 2>/dev/null | head -n 1" || true)',
+        '  [[ -n "$LAST" ]] && sudo cp -p "$LAST" /opt/casino-node/data/machine-binding.json && sudo chown "$SVC_USER:$SVC_GROUP" /opt/casino-node/data/machine-binding.json',
         "fi",
         "sudo systemctl stop casino-node.service || true",
         'sudo install -m 600 -o "$SVC_USER" -g "$SVC_GROUP" "$WORK/new.env" /opt/casino-node/.env',
@@ -164,6 +166,7 @@ const copyText = async (text) => {
 
 const STEP_LABELS = {
     upload_package: "Transferencia de paquete casino-node",
+    restore_binding: "Restauración del vínculo de máquina",
     check_install: "Verificación de instalación en Raspberry",
     firstboot: "Arranque de instalador automático",
     sudo: "Permisos administrativos (sudo)",
@@ -431,7 +434,7 @@ export default class GatewayInstallationPanel {
                     </label>
                     <label class="gw-install__check gw-install__full">
                         <input type="checkbox" name="allowIdentityChange" ${this.formState.allowIdentityChange ? "checked" : ""} />
-                        <span><strong>Permitir cambio de Device ID (base nueva / reutilizar Raspberry)</strong> — reemplaza <code>/opt/casino-node/.env</code> aunque tuviera otro Device ID y archiva el vínculo anterior (<code>machine-binding.json</code>) sin borrar diarios SAS.</span>
+                        <span><strong>Permitir cambio de Device ID (base nueva / reutilizar Raspberry)</strong> — reemplaza <code>/opt/casino-node/.env</code> aunque tuviera otro Device ID. Conserva el vínculo de máquina y los diarios SAS para que Diagnóstico ofrezca el <em>traslado conciliado</em> a esta base.</span>
                     </label>
                     <label class="gw-install__check gw-install__full">
                         <input type="checkbox" name="updatePackage" ${this.formState.updatePackage ? "checked" : ""} ${!p.releaseArchiveAvailable ? "disabled" : ""} />

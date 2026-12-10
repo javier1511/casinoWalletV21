@@ -4,6 +4,10 @@ import InputHelp from "./InputHelp.js";
 import { apiFetch as fetch } from "./ApiFetch.js";
 import { API_URL } from "./config.js";
 import CurrencyFormatter from "./CurrencyFormatter.js";
+import {
+    explainRuleCombination,
+    renderRuleCombinationSummary,
+} from "./RuleCombinationExplainer.js";
 export const analysisScopeNames = {
     history: "Historial completo",
     business_day: "Todo el día operativo del evento",
@@ -87,6 +91,14 @@ class RuleDetailsModal {
         const version = this.requestVersion;
         const content = document.createElement("div");
         content.className = "rule-report__details";
+        const summarySection = document.createElement("section");
+        summarySection.className = "rules__explainer rules__explainer--modal";
+        renderRuleCombinationSummary(
+            summarySection,
+            explainRuleCombination({ rule, catalog: this.catalog }),
+            { compact: true },
+        );
+        content.appendChild(summarySection);
         this.addField(
             content,
             "Descripción",

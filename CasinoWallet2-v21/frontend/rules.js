@@ -4,6 +4,14 @@ import RuleDemo from "./RuleDemo.js";
 import DetailsModal from "./DetailsModal.js";
 import { escapeReportText } from "./ReportFields.js";
 import RuleActionValue from "./RuleActionValue.js";
+import {
+    DEFAULT_OPERATORS_BY_TYPE,
+    OPERATOR_LABELS_ES,
+    SCOPE_TYPE_LABELS_ES,
+    explainRuleCombination,
+    getParameterScopeType,
+    renderRuleCombinationSummary,
+} from "./RuleCombinationExplainer.js";
 import "./PageSession.js";
 import { apiFetch as fetch } from "./ApiFetch.js";
 import renderMenu from "./menuItems.js";
@@ -54,6 +62,7 @@ let ruleCatalog = {
     parameters: [],
     events: [],
     operators: [],
+    operatorsByType: DEFAULT_OPERATORS_BY_TYPE,
     actions: [],
 };
 let rules = [];
@@ -65,9 +74,42 @@ const analysisScopeNames = {
     history: "Todo el historial del cliente",
 };
 const thresholdBases = {
-    total_deposits: "Depósitos recibidos acumulados (brutos)",
-    coin_in: "Coin In de sesiones terminadas",
-    machine_win: "Créditos redimibles agotados (sorteos)",
+    total_deposits: "Depósitos acumulados en el periodo (importe bruto)",
+    coin_in: "Coin In acumulado en el periodo (todas las carteras)",
+    machine_win:
+        "Ganancia del casino en máquina / créditos Balance rotados (sorteos)",
+};
+
+const getAllowedOperatorsForParameter = (parameterKey) => {
+    const definition = getParameterDefinition(parameterKey);
+    const map = ruleCatalog.operatorsByType || DEFAULT_OPERATORS_BY_TYPE;
+    if (definition?.type && Array.isArray(map[definition.type])) {
+        return map[definition.type];
+    }
+    return ruleCatalog.operators || [];
+};
+
+const updateEventDescription = () => {
+    const helpNode = document.querySelector("#ruleEventHelp");
+    const eventSelect = document.querySelector("#ruleEvent");
+    if (!helpNode || !eventSelect) return;
+    const definition = ruleCatalog.events.find(
+        (item) => item.key === eventSelect.value,
+    );
+    helpNode.textContent = definition?.description || "";
+    helpNode.hidden = !definition?.description;
+};
+
+const updateCombinationSummary = () => {
+    const summaryContainer = document.querySelector("#ruleCombinationSummary");
+    if (!summaryContainer || !document.querySelector("#ruleEvent")) {
+        return;
+    }
+    const explanation = explainRuleCombination({
+        rule: getRuleFormData(),
+        catalog: ruleCatalog,
+    });
+    renderRuleCombinationSummary(summaryContainer, explanation);
 };
 
 const refreshThresholdBase = (preferred) => {
@@ -326,13 +368,28 @@ const renderGeneralInputs = () => {
         label.before(field);
         field.append(label, control);
     }
+    const eventField = eventInput.select.closest(".rules__field");
+    if (eventField) {
+        const eventHelp = document.createElement("p");
+        eventHelp.id = "ruleEventHelp";
+        eventHelp.className = "rules__event-help";
+        eventField.appendChild(eventHelp);
+    }
     syncPeriodField();
     updateRecurrenceInputs();
     refreshThresholdBase();
+    updateEventDescription();
     eventInput.select.addEventListener("change", () => {
+        updateEventDescription();
         ruleConditionsContainer.replaceChildren();
         addCondition();
+        updateCombinationSummary();
     });
+    const notifySummary = () => {
+        updateCombinationSummary();
+    };
+    ruleGeneralInputs.oninput = notifySummary;
+    ruleGeneralInputs.onchange = notifySummary;
 };
 
 /* =========================================================
@@ -556,7 +613,7 @@ const addCondition = (condition = null) => {
         options: ruleCatalog.operators.map((operator) => {
             return {
                 value: operator,
-                text: operator,
+                text: OPERATOR_LABELS_ES[operator] || operator,
             };
         }),
     });
@@ -568,12 +625,70 @@ const addCondition = (condition = null) => {
     secondValueInput.type = "text";
     secondValueInput.placeholder = "Solo para between";
     secondValueInput.className = "rules__input rules__condition-second-value";
+    const conditionHelp = document.createElement("div");
+    conditionHelp.className = "rules__condition-help";
+
+    const syncOperatorsForParameter = (preferredOperator = null) => {
+        const allowed = getAllowedOperatorsForParameter(parameterSelect.value);
+        const current = preferredOperator || operatorSelect.value;
+        const list = allowed.length ? allowed : ruleCatalog.operators;
+        operatorSelect.replaceChildren();
+        list.forEach((operator) => {
+            const option = document.createElement("option");
+            option.value = operator;
+            option.textContent = OPERATOR_LABELS_ES[operator] || operator;
+            operatorSelect.appendChild(option);
+        });
+        if (current && list.includes(current)) {
+            operatorSelect.value = current;
+        } else if (list.length) {
+            operatorSelect.value = list[0];
+        }
+    };
+
+    const renderConditionHelp = () => {
+        const definition = getParameterDefinition(parameterSelect.value);
+        conditionHelp.replaceChildren();
+        if (!definition) {
+            conditionHelp.hidden = true;
+            return;
+        }
+        conditionHelp.hidden = false;
+        const scopeType = getParameterScopeType(definition);
+        const badges = document.createElement("span");
+        badges.className = "rules__condition-badges";
+        const scopePill = document.createElement("span");
+        scopePill.className = `rules__scope-pill rules__scope-pill--${scopeType}`;
+        scopePill.textContent = SCOPE_TYPE_LABELS_ES[scopeType] || "Dato del cliente";
+        badges.appendChild(scopePill);
+        if (definition.perspective === "casino") {
+            const casinoPill = document.createElement("span");
+            casinoPill.className = "rules__perspective-pill rules__perspective-pill--casino";
+            casinoPill.textContent = "Perspectiva: ganancia del casino";
+            badges.appendChild(casinoPill);
+        } else if (definition.perspective === "player") {
+            const playerPill = document.createElement("span");
+            playerPill.className = "rules__perspective-pill rules__perspective-pill--player";
+            playerPill.textContent = "Perspectiva: jugador";
+            badges.appendChild(playerPill);
+        }
+        const text = document.createElement("span");
+        text.className = "rules__condition-help-text";
+        text.textContent =
+            definition.description ||
+            `Compara el parámetro "${definition.label}" contra el valor capturado.`;
+        conditionHelp.append(badges, text);
+    };
+
     /* =========================================================
      ACTUALIZAR LOS VALORES EDITABLES DE LA FILA
      Lee parámetro y operador de esta condición y adapta sus controles. Se usa
      tanto al cargar una regla guardada como al cambiar una selección.
   ========================================================= */
-    const updateConditionInputs = () => {
+    const updateConditionInputs = ({ syncOperators = false, preferredOperator = null } = {}) => {
+        if (syncOperators) {
+            syncOperatorsForParameter(preferredOperator);
+        }
         configureConditionInput({
             input: valueInput,
             parameterKey: parameterSelect.value,
@@ -592,10 +707,18 @@ const addCondition = (condition = null) => {
         if (secondValueInput.disabled) {
             secondValueInput.value = "";
         }
+        renderConditionHelp();
+        updateCombinationSummary();
     };
-    parameterSelect.addEventListener("change", updateConditionInputs);
-    parameterSelect.addEventListener("change", () => refreshThresholdBase());
-    operatorSelect.addEventListener("change", updateConditionInputs);
+    parameterSelect.addEventListener("change", () => {
+        refreshThresholdBase();
+        updateConditionInputs({ syncOperators: true });
+    });
+    operatorSelect.addEventListener("change", () => updateConditionInputs());
+    valueInput.addEventListener("input", updateCombinationSummary);
+    valueInput.addEventListener("change", updateCombinationSummary);
+    secondValueInput.addEventListener("input", updateCombinationSummary);
+    secondValueInput.addEventListener("change", updateCombinationSummary);
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
     deleteButton.className = "rules__delete-button";
@@ -603,16 +726,20 @@ const addCondition = (condition = null) => {
     deleteButton.addEventListener("click", () => {
         row.remove();
         refreshThresholdBase();
+        updateCombinationSummary();
     });
     if (condition) {
         parameterSelect.value = condition.parameter ?? "";
-        operatorSelect.value = condition.operator ?? "";
+        syncOperatorsForParameter(condition.operator ?? "");
         valueInput.value = condition.value ?? "";
         secondValueInput.value = condition.second_value ?? "";
     }
     const currentValue = valueInput.value;
     const currentSecondValue = secondValueInput.value;
-    updateConditionInputs();
+    updateConditionInputs({
+        syncOperators: !condition,
+        preferredOperator: condition?.operator ?? null,
+    });
     valueInput.value = currentValue;
     if (operatorSelect.value === "between") {
         secondValueInput.value = currentSecondValue;
@@ -624,8 +751,10 @@ const addCondition = (condition = null) => {
     secondValueField.hidden = operatorSelect.value !== "between";
     row.appendChild(secondValueField);
     row.appendChild(deleteButton);
+    row.appendChild(conditionHelp);
     ruleConditionsContainer.appendChild(row);
     refreshThresholdBase();
+    updateCombinationSummary();
     const help = new InputHelp({
         title: "Valor de la condición",
         description:
@@ -657,28 +786,45 @@ const addAction = (action = null) => {
             };
         }),
     });
+    const actionHelp = document.createElement("p");
+    actionHelp.className = "rules__action-help";
+    const renderActionHelp = () => {
+        const def = ruleCatalog.actions.find(
+            (item) => item.key === actionSelect.value,
+        );
+        actionHelp.textContent = def?.description || "";
+        actionHelp.hidden = !def?.description;
+    };
     const actionValue = new RuleActionValue();
     const valueControl = actionValue.render(
         action?.action_type || actionSelect.value,
         action?.action_value,
     );
     actionSelect.addEventListener("change", () => {
-        return actionValue.render(actionSelect.value);
+        actionValue.render(actionSelect.value);
+        renderActionHelp();
+        updateCombinationSummary();
     });
+    valueControl.addEventListener("input", updateCombinationSummary);
+    valueControl.addEventListener("change", updateCombinationSummary);
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
     deleteButton.className = "rules__delete-button";
     deleteButton.textContent = "Eliminar";
     deleteButton.addEventListener("click", () => {
         row.remove();
+        updateCombinationSummary();
     });
     if (action) {
         actionSelect.value = action.action_type ?? "";
     }
+    renderActionHelp();
     row.appendChild(ruleField("Acción adicional", actionSelect));
     row.appendChild(ruleField("Valor", valueControl));
     row.appendChild(deleteButton);
+    row.appendChild(actionHelp);
     ruleActionsContainer.appendChild(row);
+    updateCombinationSummary();
 };
 
 /* =========================================================
@@ -803,6 +949,7 @@ const clearRuleForm = () => {
     ruleActionsContainer.innerHTML = "";
     addCondition();
     document.querySelector("#ruleCopyNotice").hidden = true;
+    updateCombinationSummary();
 };
 
 /* Copia condiciones de una regla histórica para guardar una nueva versión.
@@ -833,6 +980,7 @@ const copyRule = (rule) => {
     const notice = document.querySelector("#ruleCopyNotice");
     notice.textContent = `Copia de regla #${rule.id}. Al guardar tendrá su propio ID. Vincúlala desde Campañas. Las asignaciones de promoción históricas quedan en la regla original.`;
     notice.hidden = false;
+    updateCombinationSummary();
     document.querySelector("#ruleEditor").scrollIntoView?.({ behavior: "smooth", block: "start" });
 };
 
@@ -873,9 +1021,9 @@ const renderRules = (data) => {
                           return `
                             <p class="rules__card-detail-row">
                                 <strong>${escapeReportText(getParameterDefinition(condition.parameter)?.label || condition.parameter || "")}</strong>
-                                ${escapeReportText(condition.operator ?? "")}
+                                ${escapeReportText(OPERATOR_LABELS_ES[condition.operator] || condition.operator || "")}
                                 ${escapeReportText(condition.value ?? "")}
-                                ${condition.second_value !== null && condition.second_value !== undefined ? ` / ${escapeReportText(condition.second_value)}` : ""}
+                                ${condition.second_value !== null && condition.second_value !== undefined ? ` y ${escapeReportText(condition.second_value)}` : ""}
                             </p>
                         `;
                       })
@@ -989,8 +1137,20 @@ const renderRules = (data) => {
         card.querySelector(".rules__copy-rule-button").addEventListener("click", () => copyRule(rule));
         const viewButton = card.querySelector(".rules__view-rule-button");
         viewButton.addEventListener("click", () => {
-            details.hidden = false;
-            ruleDetailsModal.open(rule.name, details);
+            const modalBody = document.createElement("div");
+            modalBody.className = "rules__modal-summary";
+            const summarySection = document.createElement("section");
+            summarySection.className = "rules__explainer rules__explainer--modal";
+            renderRuleCombinationSummary(
+                summarySection,
+                explainRuleCombination({ rule, catalog: ruleCatalog }),
+                { compact: true },
+            );
+            modalBody.appendChild(summarySection);
+            const rawDetails = details.cloneNode(true);
+            rawDetails.hidden = false;
+            modalBody.appendChild(rawDetails);
+            ruleDetailsModal.open(rule.name, modalBody);
         });
         const statusButton = card.querySelector(".rules__status-button");
         statusButton.addEventListener("click", async () => {
@@ -1029,7 +1189,11 @@ const getRuleCatalog = async () => {
             );
             return false;
         }
-        ruleCatalog = { ...data, actions: data.actions.filter(action => action.key !== "assign_promotion") };
+        ruleCatalog = {
+            ...data,
+            operatorsByType: data.operatorsByType || DEFAULT_OPERATORS_BY_TYPE,
+            actions: data.actions.filter(action => action.key !== "assign_promotion"),
+        };
         return true;
     } catch (error) {
         console.error(error);

@@ -17,8 +17,8 @@
     "method": "POST",
     "route": "/auth/signup",
     "authenticated": false,
-    "status": 400,
-    "message": "El usuario es requerido"
+    "status": 401,
+    "message": "Inicia sesión para continuar"
   },
   {
     "method": "GET",

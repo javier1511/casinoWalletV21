@@ -39,7 +39,8 @@ test("generadores de scripts de reprovisionamiento y comando microSD producen sa
     assert.match(sh, /\/opt\/casino-node\/\.env/);
     assert.match(sh, /\/boot\/firmware\/casino-node\.env/);
     assert.match(sh, /systemctl enable --now casino-node\.service/);
-    assert.match(sh, /machine-binding\.json/);
+    assert.match(sh, /machine-binding\.\*\.bak\.json/);
+    assert.doesNotMatch(sh, /mv \/opt\/casino-node\/data\/machine-binding\.json/);
 
     const ps1 = buildPowerShellReprovisionScript({
         deviceId: "raspberry-casino-003",
@@ -62,6 +63,9 @@ test("Gateways integra pestaña de Instalación, aviso en Diagnóstico y asisten
     assert.match(gatewaysJs, /parraf:\s*"Instalación"/);
     assert.match(gatewaysJs, /initialTab:\s*"installation"/);
     assert.match(gatewaysJs, /Abrir asistente de instalación \/ reprovisionamiento/);
+    assert.match(gatewaysJs, /Identidad e historial pendiente sin vínculo local/);
+    assert.match(gatewaysJs, /Traslado conciliado en curso/);
+    assert.match(gatewaysJs, /hasBindingConflict/);
     assert.match(gatewaysJs, /activeInstallationPanel\.updateGateway\(liveGateway\)/);
 
     assert.match(panelJs, /\/installation\/probe/);

@@ -101,7 +101,7 @@ function fixtureDay(date, status) {
 function registerCustomer(index) {
     const suffix = String(index + 1).padStart(3, "0");
     let status, body;
-    createClient({ body: { nombre: `QA CLIENTE ${suffix}`, celular: `QA300-${suffix}`, curp: `QA300-${suffix}`, card_uid: (0xCA000000 + index).toString(16).toUpperCase(), nacimiento: "1990-01-01", genero: index % 2 ? "F" : "M" } }, {
+    createClient({ body: { nombre: `QA CLIENTE ${suffix}`, celular: `5550000${suffix}`, email: `qa300-${suffix}@example.com`, curp: `QA300-${suffix}`, card_uid: (0xCA000000 + index).toString(16).toUpperCase(), nacimiento: "1990-01-01", genero: index % 2 ? "F" : "M" } }, {
         status(value) { status = value; return this; }, json(value) { body = value; },
     });
     assert.equal(status, 201, body?.message);

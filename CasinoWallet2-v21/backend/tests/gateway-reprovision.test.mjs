@@ -186,6 +186,11 @@ test("applyReprovisionViaSsh valida entradas, aplica env por stdin, limpia secre
     assert.ok(!capturedArgs.join(" ").includes(currentSecret));
     assert.ok(!capturedArgs.join(" ").includes(fakePassword));
     assert.match(capturedStdin, /ALLOW_IDENTITY_CHANGE='1'/);
+    // El vínculo de máquina nunca se retira (habilita el traslado conciliado) y se restaura si faltaba.
+    assert.doesNotMatch(capturedStdin, /mv \/opt\/casino-node\/data\/machine-binding\.json/);
+    assert.match(capturedStdin, /restore_binding/);
+    assert.match(capturedStdin, /aft-state-v2\.sqlite/);
+    assert.match(capturedStdin, /chmod 755 \/opt\/casino-node\/scripts\/\*\.sh/);
     assert.doesNotMatch(JSON.stringify(result), new RegExp(currentSecret));
     assert.doesNotMatch(JSON.stringify(result), new RegExp(fakePassword));
 

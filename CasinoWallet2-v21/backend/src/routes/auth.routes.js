@@ -18,6 +18,8 @@ import { ROLES } from "../config/roles.js";
 router.post("/signin", limitRequests("signin", 10), signIn);
 router.post(
     "/signup",
+    verifyAccountToken,
+    allowRoles(ROLES.ADMIN),
     checkRolesExisted,
     checkDuplicateUsername,
     signUp,

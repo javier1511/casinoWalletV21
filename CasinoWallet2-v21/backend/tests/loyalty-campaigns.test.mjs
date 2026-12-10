@@ -295,7 +295,7 @@ test("registro real de cliente y actividad conservan la jornada abierta al cruza
         for (const [i,now,civilDay] of [[1,"2026-11-27T05:59:00Z",date],[2,"2026-11-27T06:01:00Z","2026-11-27"]]) {
             process.env.CASINO_TEST_NOW=now;
             let status;
-            const result=createClient({body:{nombre:"Cliente nocturno",celular:`NOCTURNO${i}`,curp:`NOCTURNO${i}`,nacimiento:"1990-01-01",genero:"M",card_uid:`BBCCDD0${i}`}}, {status(code){status=code;return this;},json(data){return data;}});
+            const result=createClient({body:{nombre:"Cliente nocturno",celular:`555100000${i}`,email:`nocturno${i}@example.com`,curp:`NOCTURNO${i}`,nacimiento:"1990-01-01",genero:"M",card_uid:`BBCCDD0${i}`}}, {status(code){status=code;return this;},json(data){return data;}});
             assert.equal(status,201,JSON.stringify(result));
             const client=result.data.client;
             assert.equal(client.registro,date);

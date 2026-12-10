@@ -10,7 +10,10 @@ import rulesRepository from "../repositories/rules.repository.js";
 import rulesService from "../services/rules.service.js";
 import { allowedRuleParameters } from "../rules/ruleParameters.js";
 import { allowedRuleEvents, findRuleEvent } from "../rules/ruleEvents.js";
-import { allowedRuleOperators } from "../rules/ruleOperators.js";
+import {
+    allowedRuleOperators,
+    operatorsByType,
+} from "../rules/ruleOperators.js";
 import { allowedRuleActions } from "../rules/ruleActions.js";
 import { sendOperationConfigurationError } from "../services/operationReadiness.service.js";
 export const getRuleCatalog = (req, res) => {
@@ -18,6 +21,7 @@ export const getRuleCatalog = (req, res) => {
         parameters: allowedRuleParameters,
         events: allowedRuleEvents,
         operators: allowedRuleOperators,
+        operatorsByType,
         actions: allowedRuleActions,
         promotions: reportDatabase
             .prepare(

@@ -481,13 +481,48 @@ const renderDiagnosticSummary = (result, gateway) => {
         reprovCallout.append(reprovTitle, reprovDesc, reprovBtn);
         result.appendChild(reprovCallout);
     }
-    if (provisioning.requiresTransfer) {
+    const hasBindingConflict = Boolean(
+        provisioning.report?.binding &&
+            provisioning.report?.checks?.history === false &&
+            !provisioning.transfer,
+    );
+    if (provisioning.requiresTransfer || hasBindingConflict) {
         const transferStatus = document.createElement("p");
         transferStatus.setAttribute("role", "status");
         transferStatus.textContent = provisioning.report?.transferSafe === true
             ? "Traslado disponible: el diagnóstico local confirma que no hay crédito ni evidencia pendiente. Comprueba además la conciliación en la base anterior antes de preparar el traslado."
             : "Traslado bloqueado: se necesita un diagnóstico reciente, crédito SAS verificado en cero y ninguna entrega u operación local pendiente. Revisa las comprobaciones y concilia la base anterior; el historial se conserva.";
         result.appendChild(transferStatus);
+    }
+    if (provisioning.transfer) {
+        const transferProgress = document.createElement("p");
+        transferProgress.setAttribute("role", "status");
+        transferProgress.textContent =
+            "Traslado conciliado en curso: guarda los datos obligatorios en Datos de máquina (si falta) y espera ~15 segundos a que la Raspberry confirme la nueva asignación.";
+        result.appendChild(transferProgress);
+    }
+    if (
+        provisioning.reportedAt &&
+        !provisioning.report?.binding &&
+        provisioning.report?.checks?.history === false
+    ) {
+        const missingBinding = document.createElement("div");
+        missingBinding.className = "gw-install__diag-callout";
+        const missingBindingTitle = document.createElement("strong");
+        missingBindingTitle.textContent =
+            "Identidad e historial pendiente sin vínculo local (machine-binding.json)";
+        const missingBindingDesc = document.createElement("p");
+        missingBindingDesc.textContent =
+            "La Raspberry conserva historial local SAS de una base anterior, pero no tiene el archivo machine-binding.json necesario para habilitar el traslado conciliado. Ejecuta de nuevo el reprovisionamiento por SSH desde Instalación para restaurar su respaldo automáticamente.";
+        const missingBindingBtn = document.createElement("button");
+        missingBindingBtn.type = "button";
+        missingBindingBtn.className = "gw-install__btn gw-install__btn--primary";
+        missingBindingBtn.textContent = "Ir a Instalación para restaurar vínculo";
+        missingBindingBtn.addEventListener("click", () => {
+            void renderInstallationData();
+        });
+        missingBinding.append(missingBindingTitle, missingBindingDesc, missingBindingBtn);
+        result.appendChild(missingBinding);
     }
     if(gateway.machine_id) {
         const identity=document.createElement("p");

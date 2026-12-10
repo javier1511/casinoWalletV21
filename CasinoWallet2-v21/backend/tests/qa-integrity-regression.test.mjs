@@ -39,7 +39,7 @@ test("jornadas validan el calendario, sólo una abierta y reapertura conserva ho
 });
 
 test("alta de cliente conserva carteras en cero y no registra abonos ajenos al flujo contable",()=>{
-    const registration={nombre:"CLIENTE FICTICIO",primer_apellido:"QA",celular:"5550000000",curp:"TESTONLY0000000000",card_uid:"AB000099",genero:"M",nacimiento:"1990-01-01"};
+    const registration={nombre:"CLIENTE FICTICIO",primer_apellido:"QA",celular:"5550000000",email:"cliente.qa@example.com",curp:"TESTONLY0000000000",card_uid:"AB000099",genero:"M",nacimiento:"1990-01-01"};
     for(const field of ["balance","promotion_balance","promotion_withdrawable_balance","courtesy_balance"]){
         assert.equal(invoke(createClient,{user:actor,body:{...registration,[field]:1}}).status,400);
     }
